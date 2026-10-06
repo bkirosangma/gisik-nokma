@@ -8,7 +8,8 @@ import { Popover, Sheet } from '@gisik-nokma/ui';
  * Add link's picker as the ticket sheet hosts it (release walk row 5, cases 27.705–27.706): the ui `Sheet` (its body is the
  * scroller) with a tall body and, at its end, a trigger that opens the ui `Popover`, as `ticket-links-section.tsx` does
  * on a desktop (`aria-haspopup="dialog"`, `aria-expanded`, a toggle). The harness cannot import app-core; this is the same
- * two ui components and the same wiring. `window.__pop.opens` counts the opens.
+ * two ui components and the same wiring. `window.__pop.opens` counts the opens. `?tall` puts a page taller than the window
+ * behind the sheet, so the page itself can scroll under an open picker (27.706's page control).
  */
 const style = document.createElement('style');
 style.textContent = themeStylesheet();
@@ -47,11 +48,16 @@ function AddLink() {
   );
 }
 
+const tall = new URLSearchParams(location.search).has('tall');
+
 createRoot(document.getElementById('root')!).render(
-  <Sheet open title="A ticket" onClose={() => undefined}>
-    {Array.from({ length: 40 }, (_, i) => (
-      <p key={i}>Description paragraph {i + 1}: enough text to make the sheet body scroll past its fold.</p>
-    ))}
-    <AddLink />
-  </Sheet>,
+  <>
+    {tall && <div style={{ height: '300vh' }} aria-hidden="true" />}
+    <Sheet open title="A ticket" onClose={() => undefined}>
+      {Array.from({ length: 40 }, (_, i) => (
+        <p key={i}>Description paragraph {i + 1}: enough text to make the sheet body scroll past its fold.</p>
+      ))}
+      <AddLink />
+    </Sheet>
+  </>,
 );

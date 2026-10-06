@@ -39,3 +39,21 @@ test('27.706 20 fresh loads: Enter on Add link, just scrolled into view, opens t
   await expect(page.getByRole('dialog', { name: 'Add link' })).toHaveCount(0);
   expect(await page.getByRole('button', { name: 'Add link' }).getAttribute('aria-expanded')).toBe('false');
 });
+
+test('27.706 CONTROL: a scroll of the PAGE under the sheet (the trigger, in the fixed sheet, does not move; the picker, absolute in the page, does) closes the picker', async ({ page }) => {
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/popover.html?tall');
+  const add = page.getByRole('button', { name: 'Add link' });
+  await add.scrollIntoViewIfNeeded();
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(page.getByRole('dialog', { name: 'Add link' })).toBeVisible(); // the haystack: it opened
+  const before = await add.boundingBox();
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await settle(page);
+  // the haystack: the page moved and the trigger did not
+  expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  expect(await add.boundingBox()).toEqual(before);
+  await expect(page.getByRole('dialog', { name: 'Add link' })).toHaveCount(0);
+});

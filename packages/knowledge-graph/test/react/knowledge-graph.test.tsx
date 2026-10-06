@@ -723,6 +723,58 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
   });
 });
 
+describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s walk note, 16:50)', () => {
+  // A centre with k linked items in scope and one out of it (so the count shows, not the empty state): a fan, one hop deep.
+  const hub = item('fan', { label: 'GN-5', ws: 'gn', project: 'j_mw' });
+  const far = item('far', { label: 'GN-77', ws: 'zz', project: null });
+  const rel = (to: string): GraphEdgeView => ({ id: `relates|${hub.ref}|${to}`, kind: 'relates', from: hub.ref, to, snippet: null, addedBy: null, addedAt: null, origin: null, suggested: false });
+  const fan = (k: number): GraphSource => {
+    const near = Array.from({ length: k }, (_, i) => item(`f${i}`, { ws: 'gn', project: 'j_mw' }));
+    return {
+      ring: async (q): Promise<GraphRingResponse> => q.hops === 1
+        ? { hop: 1, center: { ...hub, hop: 0 }, items: [...near.map((x) => ({ ...x, hop: 1 })), { ...far, hop: 1, out: true }], edges: [...near, far].map((x) => rel(x.ref)), frontier: [], truncated: false, cursor: null }
+        : { hop: q.hops, center: { ...hub, hop: 0 }, items: [], edges: [], frontier: [], truncated: false, cursor: null },
+    };
+  };
+  // CONTROL in the same table: 2 items reads as it always did
+  it.each([
+    [0, '0 items'],
+    [1, '1 item'],
+    [2, '2 items'],
+  ])('27.707 %i linked: "%s within 1 hop / 2 hops", and with every hop', async (k, noun) => {
+    for (const [hops, tail] of [[1, ' within 1 hop'], [2, ' within 2 hops'], ['all', ', everything connected']] as const) {
+      setup({ centre: hub.ref, hops }, { source: fan(k) });
+      await waitFor(() => expect(count()).toBe(`${noun}${tail}, 1 more in the fog (1 outside the scope)`));
+      cleanup();
+    }
+  });
+
+  it('27.707 the "further out" sentence agrees with its number: 1 item is, 2 items are', async () => {
+    // the 600-star above, smaller: k children, each with one child. The centre and 499 children are the 500 clear; the other
+    // k - 499 children and the 499 clear children's children are fog (a clear parent, `zones.ts:36-40`); the k - 499 fogged
+    // children's children have no clear parent: k - 499 further out
+    const star = (k: number): GraphSource => {
+      const kids = Array.from({ length: k }, (_, i) => item(`s${String(i).padStart(4, '0')}`, { ws: 'gn', project: null }));
+      const grand = kids.map((x) => item(`g${x.id}`, { ws: 'gn', project: null }));
+      const edge = (from: string, to: string): GraphEdgeView => ({ ...rel(to), id: `relates|${from}|${to}`, from });
+      return {
+        ring: async (q): Promise<GraphRingResponse> => {
+          const items = q.hops === 1 ? kids : q.hops === 2 ? grand : [];
+          const edges = q.hops === 1 ? kids.map((x) => rel(x.ref)) : q.hops === 2 ? kids.map((x, i) => edge(x.ref, grand[i]!.ref)) : [];
+          return { hop: q.hops, center: { ...hub, hop: 0 }, items: items.map((x) => ({ ...x, hop: q.hops })), edges, frontier: items.map((x) => x.ref), truncated: false, cursor: null };
+        },
+      };
+    };
+    const user = userEvent.setup();
+    for (const [k, said] of [[500, '1 item is'], [501, '2 items are']] as const) {
+      setup({ centre: hub.ref }, { source: star(k) });
+      await user.click(await screen.findByRole('button', { name: `+${k - 499} further out` }, { timeout: 10_000 }));
+      expect(document.querySelector('.gn-kg__status')!.textContent).toBe(`${said} further than the 500 nearest. Turn off a link type, or Center closer to them.`);
+      cleanup();
+    }
+  });
+});
+
 describe('KnowledgeGraph: Home\'s list box (release walk row 8)', () => {
   it('27.700 jsdom: listBox puts the "Linked to" rows in the bounded box (.gn-kg-list__box), and only the rows; control: the default list is unboxed', async () => {
     const a = setup({ listBox: true });

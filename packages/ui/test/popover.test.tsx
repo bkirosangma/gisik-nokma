@@ -89,6 +89,28 @@ describe('Popover: close-on-scroll needs the trigger to have moved', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('27.705 control: a page scroll with the trigger unmoved in the viewport (a trigger in a fixed sheet; the popover, absolute in body, moves) closes it', async () => {
+    const user = userEvent.setup();
+    render(<Scrolled />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    trigger.getBoundingClientRect = () => ({ top: 300, left: 40, right: 160, bottom: 344, width: 120, height: 44, x: 40, y: 300, toJSON: () => ({}) }) as DOMRect;
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    act(() => {
+      fireEvent.scroll(document);
+    });
+    expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument(); // the haystack: the page did not move, it stays
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 200 });
+    try {
+      act(() => {
+        fireEvent.scroll(document);
+      });
+      expect(screen.queryByRole('dialog', { name: 'Choices' })).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+    }
+  });
+
   it('27.705 control: a sideways scroll that moved the trigger only across (left 40 → 160) closes it too', async () => {
     const user = userEvent.setup();
     render(<Scrolled />);

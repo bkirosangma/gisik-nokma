@@ -255,8 +255,8 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
     : phone
       ? `${n} linked${fogTxt}${outTxt}`
       : reach === Number.POSITIVE_INFINITY
-        ? `${n} items, everything connected${fogTxt}${outTxt}`
-        : `${n} items within ${reach} hop${reach > 1 ? 's' : ''}${fogTxt}${outTxt}`;
+        ? `${n} item${n === 1 ? '' : 's'}, everything connected${fogTxt}${outTxt}`
+        : `${n} item${n === 1 ? '' : 's'} within ${reach} hop${reach > 1 ? 's' : ''}${fogTxt}${outTxt}`;
   const firstLoad = rings.loading && rings.store.items.size === 0;
   const edgeView = selectedEdge === null ? undefined : (rings.store.edges.get(selectedEdge) ?? (removedEdge?.id === selectedEdge ? removedEdge : undefined));
   const selectedItem = selected === null ? undefined : rings.store.items.get(selected);
@@ -353,7 +353,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
             </div>
           )}
           {z.beyond > 0 && (
-            <button type="button" className="gn-button gn-kg__further" onClick={() => setStatus(`${z.beyond} items are further than the ${CLEAR_CAP} nearest. Turn off a link type, or Center closer to them.`)}>
+            <button type="button" className="gn-button gn-kg__further" onClick={() => setStatus(`${z.beyond} item${z.beyond > 1 ? 's are' : ' is'} further than the ${CLEAR_CAP} nearest. Turn off a link type, or Center closer to them.`)}>
               {`+${z.beyond} further out`}
             </button>
           )}

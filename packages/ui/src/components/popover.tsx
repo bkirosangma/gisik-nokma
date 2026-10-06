@@ -36,7 +36,9 @@ export type PopoverProps = {
  * scroll. So the event for a scroll made just before the popover opened (Add
  * link brought into view, then Enter) arrives after it opened and closed it at
  * once: the release walk's "first key ignored" (row 5). Only a scroll that
- * MOVED the trigger closes it now; the trigger's place is read when it opens.
+ * MOVED something closes it now: the trigger in the viewport, or the page
+ * (the popover is absolute in `body`, so a page scroll moves IT even when the
+ * trigger sits in a fixed sheet). Both are read when it opens.
  */
 export function Popover(props: PopoverProps): ReactElement | null {
   if (!props.open) return null;
@@ -45,15 +47,16 @@ export function Popover(props: PopoverProps): ReactElement | null {
 
 function OpenPopover({ triggerRef, onClose, 'aria-label': ariaLabel, children }: PopoverProps): ReactElement {
   const overlayRef = useRef<HTMLDivElement>(null);
-  const openedAt = useRef<{ top: number; left: number } | null>(null);
+  const openedAt = useRef<{ top: number; left: number; pageX: number; pageY: number } | null>(null);
   useLayoutEffect(() => {
     const r = triggerRef.current?.getBoundingClientRect();
-    openedAt.current = r === undefined ? null : { top: r.top, left: r.left };
+    openedAt.current = r === undefined ? null : { top: r.top, left: r.left, pageX: window.scrollX, pageY: window.scrollY };
   }, [triggerRef]);
   const closeOnScroll = () => {
     const at = openedAt.current;
     const r = triggerRef.current?.getBoundingClientRect();
-    if (at !== null && r !== undefined && Math.abs(r.top - at.top) < 0.5 && Math.abs(r.left - at.left) < 0.5) return; // nothing moved
+    const still = at !== null && r !== undefined && Math.abs(r.top - at.top) < 0.5 && Math.abs(r.left - at.left) < 0.5;
+    if (still && window.scrollX === at.pageX && window.scrollY === at.pageY) return; // nothing moved
     onClose();
   };
   const { overlayProps: positionProps, placement } = useOverlayPosition({
