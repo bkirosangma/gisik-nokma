@@ -123,3 +123,29 @@ describe('27.517–27.518, 27.671–27.672 the D2 audit: rendered by history, on
     expect(failuresByKey(fixed)['update_ticket']).toEqual(failuresByKey(MCP_WRITE_AUDIT)['update_ticket']); // the tool's own legs unmoved
   });
 });
+
+describe('27.532 KG-D Task 8: the concept inspector is three tools\' app surface', () => {
+  it('27.532 manage_concept, link_concepts and resolve_suggestion each pass all three legs on concept-inspector.tsx and none is left in the ratchet; control: the same row with its marker renamed fails surface alone', () => {
+    for (const tool of ['manage_concept', 'link_concepts', 'resolve_suggestion']) {
+      expect(MCP_WRITE_AUDIT[tool]!.surface?.file, tool).toBe('packages/app-core/src/views/concept-inspector.tsx');
+      expect(failuresOf(tool), tool).toEqual([]);
+      expect(Object.keys(KNOWN_D2_GAPS).filter((key) => key.split('#')[0] === tool), tool).toEqual([]);
+    }
+    // Control: the file read can fail; the links list's class renamed is exactly a missing surface.
+    const links = MCP_WRITE_AUDIT['link_concepts']!;
+    expect(legsOf({ ...links, surface: { ...links.surface!, marker: 'gn-kg-concept__links' } })).toEqual(['surface']);
+  });
+});
+
+describe('27.547 KG-D Task 9: the Concepts row is tag_items\' app surface, so the ratchet holds no concept tool', () => {
+  it('27.547 KNOWN_D2_GAPS holds no concept tool and tag_items passes all three legs on concepts-row.tsx; control: the same row with its marker renamed fails surface alone', () => {
+    const conceptTools = ['manage_concept', 'tag_items', 'link_concepts', 'resolve_suggestion'];
+    // precondition: these four are the audit's concept write tools, each with a row
+    expect(Object.keys(MCP_WRITE_AUDIT).filter((tool) => MCP_WRITE_AUDIT[tool]!.events.some((type) => type.startsWith('concept.') || type.includes('concept_suggestion'))).sort()).toEqual([...conceptTools].sort());
+    expect(Object.keys(KNOWN_D2_GAPS).filter((key) => conceptTools.includes(key.split('#')[0]!))).toEqual([]);
+    expect(MCP_WRITE_AUDIT['tag_items']!.surface).toEqual({ file: 'packages/app-core/src/views/concepts-row.tsx', marker: 'Remove from concept' });
+    expect(failuresOf('tag_items')).toEqual([]);
+    const tag = MCP_WRITE_AUDIT['tag_items']!;
+    expect(legsOf({ ...tag, surface: { ...tag.surface!, marker: 'Untag from concept' } })).toEqual(['surface']);
+  });
+});
