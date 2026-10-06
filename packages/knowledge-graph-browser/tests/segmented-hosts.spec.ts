@@ -18,7 +18,7 @@ import { dropRules } from './css-controls.js';
  */
 
 type Box = { sw: number; cw: number };
-type Track = Box & { left: number; right: number; overflowX: string; faded: boolean; atStart: string | undefined; atEnd: string | undefined; fade: number };
+type Track = Box & { left: number; right: number; overflowX: string; scrollbar: string; overscroll: string; faded: boolean; atStart: string | undefined; atEnd: string | undefined; fade: number };
 type Item = { name: string; selected: boolean; lines: number; left: number; right: number; padLeft: number };
 type Hosts = {
   style: { track: Track; group: Box; card: Box; items: Item[] };
@@ -38,6 +38,8 @@ function measure(page: Page): Promise<Hosts> {
         left: r.left,
         right: r.right,
         overflowX: getComputedStyle(element).overflowX,
+        scrollbar: getComputedStyle(element).scrollbarWidth,
+        overscroll: getComputedStyle(element).overscrollBehaviorX,
         faded: element.classList.contains('gn-scroll-fade'),
         atStart: element.dataset['atStart'],
         atEnd: element.dataset['atEnd'],
@@ -104,6 +106,8 @@ for (const width of [320, 359, 360, 361, 390, 412, 416, 417, 1280] as const) {
     if (width <= 359) {
       expect(m.style.track.sw, 'and it really scrolls').toBeGreaterThan(m.style.track.cw);
       expect(m.style.track.faded, 'the scrolling track fades the side it hides').toBe(true);
+      // Read off the computed style: headless Chromium hides every scrollbar, and the page has nothing to chain into.
+      expect([m.style.track.scrollbar, m.style.track.overscroll], 'the scroller: no scrollbar, no scroll chaining').toEqual(['none', 'contain']);
       // The reveal scrolls smoothly (no reduced motion here), so the arrival is polled.
       await expect.poll(async () => {
         const now = (await measure(page)).style;

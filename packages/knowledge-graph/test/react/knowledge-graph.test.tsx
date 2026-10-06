@@ -250,6 +250,7 @@ describe('27.689 a failed FIRST ring is the graph\'s failure, and the view state
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't load the graph. Retry");
     expect(alert.textContent).not.toContain('next hop');
+    expect(screen.queryByText('Loading the Knowledge Graph'), 'a failed ring is not still loading').toBeNull();
     expect(count()).toBe('\u00a0'); // no count, but the line is held (a no-break space), so the bar keeps its height
     expect(chips()).toBe(CHIP_GROUPS.length); // the chips are there…
     expect(chipCounts()).toEqual([]); // …and say no count

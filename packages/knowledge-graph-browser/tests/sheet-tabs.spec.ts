@@ -25,7 +25,7 @@ const NAMES = ['Details', 'History', 'Attachments', 'Knowledge Graph'] as const;
 type Tab = { name: string; selected: boolean; left: number; right: number; lines: number; textLeft: number; textRight: number; textBottom: number; padLeft: number; bar: { top: number; centre: number } | null };
 type Measure = {
   body: { sw: number; cw: number };
-  track: { left: number; right: number; sw: number; cw: number; sl: number; overflowX: string; atStart: string | undefined; atEnd: string | undefined; fade: number };
+  track: { left: number; right: number; sw: number; cw: number; sl: number; overflowX: string; scrollbar: string; overscroll: string; atStart: string | undefined; atEnd: string | undefined; fade: number };
   tabs: Tab[];
 };
 
@@ -63,7 +63,7 @@ function measure(page: Page): Promise<Measure> {
     });
     return {
       body: { sw: body.scrollWidth, cw: body.clientWidth },
-      track: { left: t.left, right: t.right, sw: track.scrollWidth, cw: track.clientWidth, sl: track.scrollLeft, overflowX: getComputedStyle(track).overflowX, atStart: track.dataset['atStart'], atEnd: track.dataset['atEnd'], fade },
+      track: { left: t.left, right: t.right, sw: track.scrollWidth, cw: track.clientWidth, sl: track.scrollLeft, overflowX: getComputedStyle(track).overflowX, scrollbar: getComputedStyle(track).scrollbarWidth, overscroll: getComputedStyle(track).overscrollBehaviorX, atStart: track.dataset['atStart'], atEnd: track.dataset['atEnd'], fade },
       tabs,
     };
   });
@@ -115,6 +115,9 @@ for (const width of WIDTHS) {
       expect(on.bar!.centre, `${name}: the bar is under the label`).toBeLessThanOrEqual(on.textRight);
       expect(m.track.overflowX, phone ? 'the track scrolls inside itself below 40rem' : 'no scroller from 641px').toBe(phone ? 'auto' : 'visible');
       if (width <= 390) expect(m.track.sw, 'the four are wider than the track: it really scrolls').toBeGreaterThan(m.track.cw);
+      // Headless Chromium hides every scrollbar and has no page to chain a sideways scroll into, so these two are read
+      // off the computed style: the scroller draws no bar under the tabs and keeps a sideways pan to itself.
+      if (phone) expect([m.track.scrollbar, m.track.overscroll], 'the phone scroller: no scrollbar, no scroll chaining').toEqual(['none', 'contain']);
       if (!phone) expect(m.track.sw, 'the four fit from 641px').toBe(m.track.cw);
     }
     if (width === 360) {

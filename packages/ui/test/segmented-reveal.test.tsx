@@ -108,6 +108,12 @@ describe('27.684 SegmentedControl keepSelectedInView', () => {
     expect(scrollTo).toHaveBeenCalledWith({ left: 44, behavior: 'auto' });
   });
 
+  it('27.684 a window with no matchMedia (bare jsdom) still reveals, smoothly, and does not throw', () => {
+    delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+    expect(() => mount('c')).not.toThrow();
+    expect(scrollTo).toHaveBeenCalledWith({ left: 44, behavior: 'smooth' });
+  });
+
   it('27.684 CONTROL: without the prop nothing scrolls, on mount or on a change; a value no option has scrolls nothing; and a track with no scrollTo (jsdom) is left alone', () => {
     const { rerender } = mount('c', false);
     rerender(<SegmentedControl options={OPTIONS} value="a" onChange={() => {}} aria-label="View" fade />);
