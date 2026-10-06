@@ -89,25 +89,36 @@ describe('Popover: close-on-scroll needs the trigger to have moved', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('27.705 control: a page scroll with the trigger unmoved in the viewport (a trigger in a fixed sheet; the popover, absolute in body, moves) closes it', async () => {
-    const user = userEvent.setup();
-    render(<Scrolled />);
-    const trigger = screen.getByRole('button', { name: 'Trigger' });
-    trigger.getBoundingClientRect = () => ({ top: 300, left: 40, right: 160, bottom: 344, width: 120, height: 44, x: 40, y: 300, toJSON: () => ({}) }) as DOMRect;
-    trigger.focus();
-    await user.keyboard('{Enter}');
-    act(() => {
-      fireEvent.scroll(document);
-    });
-    expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument(); // the haystack: the page did not move, it stays
-    Object.defineProperty(window, 'scrollY', { configurable: true, value: 200 });
+  // The page was already scrolled to (40, 200) when it opened, so a check against 0 instead of the offset read at open fails
+  // the stay-open leg; each axis alone then closes it.
+  it.each([
+    ['down', 'scrollY', 260],
+    ['across', 'scrollX', 90],
+  ] as const)('27.705 control: a page scroll %s with the trigger unmoved in the viewport (a trigger in a fixed sheet; the popover, absolute in body, moves) closes it', async (_, axis, to) => {
+    const page = (x: number, y: number) => {
+      Object.defineProperty(window, 'scrollX', { configurable: true, value: x });
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+    };
+    page(40, 200);
     try {
+      const user = userEvent.setup();
+      render(<Scrolled />);
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+      trigger.getBoundingClientRect = () => ({ top: 300, left: 40, right: 160, bottom: 344, width: 120, height: 44, x: 40, y: 300, toJSON: () => ({}) }) as DOMRect;
+      trigger.focus();
+      await user.keyboard('{Enter}');
+      act(() => {
+        fireEvent.scroll(document);
+      });
+      expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument(); // the haystack: the page did not move, it stays
+      if (axis === 'scrollY') page(40, to);
+      else page(to, 200);
       act(() => {
         fireEvent.scroll(document);
       });
       expect(screen.queryByRole('dialog', { name: 'Choices' })).toBeNull();
     } finally {
-      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      page(0, 0);
     }
   });
 
