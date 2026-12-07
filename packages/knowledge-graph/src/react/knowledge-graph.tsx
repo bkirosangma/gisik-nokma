@@ -163,9 +163,14 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
     setSelected(ref);
     setStatus('');
   }
+  const trailRef = useRef<HTMLDivElement>(null);
   function goTrail(i: number) {
     const to = trail[i]!;
     const next = trail.slice(0, i + 1);
+    // Back to the first centre empties the trail, which unmounts with the button that has focus (Back, the first crumb, or Esc
+    // pressed on either), and focus would fall out of the view: in a Sheet, to its first breadcrumb (release walk row 10). It
+    // goes to the canvas first, while the button still exists. A click that left focus elsewhere (Safari's buttons) moves none.
+    if (next.length <= 1 && trailRef.current?.contains(document.activeElement)) mountRef.current?.focus({ preventScroll: true });
     setTrail(next.length <= 1 ? [] : next);
     setCentre(to);
     setSelected(to);
@@ -250,8 +255,8 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
     : phone
       ? `${n} linked${fogTxt}${outTxt}`
       : reach === Number.POSITIVE_INFINITY
-        ? `${n} items, everything connected${fogTxt}${outTxt}`
-        : `${n} items within ${reach} hop${reach > 1 ? 's' : ''}${fogTxt}${outTxt}`;
+        ? `${n} item${n === 1 ? '' : 's'}, everything connected${fogTxt}${outTxt}`
+        : `${n} item${n === 1 ? '' : 's'} within ${reach} hop${reach > 1 ? 's' : ''}${fogTxt}${outTxt}`;
   const firstLoad = rings.loading && rings.store.items.size === 0;
   const edgeView = selectedEdge === null ? undefined : (rings.store.edges.get(selectedEdge) ?? (removedEdge?.id === selectedEdge ? removedEdge : undefined));
   const selectedItem = selected === null ? undefined : rings.store.items.get(selected);
@@ -336,7 +341,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
             </div>
           )}
           {trail.length > 0 && (
-            <div className="gn-kg__trail">
+            <div className="gn-kg__trail" ref={trailRef}>
               <button type="button" className="gn-button gn-kg__back" aria-label={`Back to ${label(trail[trail.length - 2]!)}`} onClick={() => goTrail(trail.length - 2)}>
                 ‹ Back
               </button>
@@ -348,7 +353,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
             </div>
           )}
           {z.beyond > 0 && (
-            <button type="button" className="gn-button gn-kg__further" onClick={() => setStatus(`${z.beyond} items are further than the ${CLEAR_CAP} nearest. Turn off a link type, or Center closer to them.`)}>
+            <button type="button" className="gn-button gn-kg__further" onClick={() => setStatus(`${z.beyond} item${z.beyond > 1 ? 's are' : ' is'} further than the ${CLEAR_CAP} nearest. Turn off a link type, or Center closer to them.`)}>
               {`+${z.beyond} further out`}
             </button>
           )}
@@ -432,7 +437,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
           {!phone && props.showHops !== false && (
             <p className="gn-kg__keys">Keys: 1–4 hops, C center on the selected item, Esc back. Scroll or pinch to zoom, drag to pan, double-click an item to center on it.</p>
           )}
-          {centreItem !== undefined && <GraphList centre={centre} store={rings.store} zones={z} selected={selectedEdge === null ? selected : null} label={label} onPick={pick} />}
+          {centreItem !== undefined && <GraphList centre={centre} store={rings.store} zones={z} selected={selectedEdge === null ? selected : null} label={label} onPick={pick} box={props.listBox === true} />}
         </div>
       </div>
     </div>
