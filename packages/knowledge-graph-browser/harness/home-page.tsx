@@ -98,6 +98,7 @@ function HomeBody() {
             scope={SCOPE}
             onOpen={() => undefined}
             canOpen={() => false}
+            renderConceptPanel={() => null}
           />
         )}
       </div>
