@@ -92,6 +92,17 @@ export function mayAdminister(role: string): boolean {
 }
 
 /**
+ * May this viewer take an item out of a concept (the Concepts row's Remove; Knowledge Graph spec D §3.3: "Guests:
+ * read only")? A DISPLAY decision like `mayAdminister`: the ingest door refuses a guest's `concept.item_untagged`
+ * on its own (`check-concept.ts`). `undefined` is a role not yet read (or a workspace not in the viewer's list), and
+ * it withholds: the row shows its pills and offers Remove once the role says member. Every Concepts row on the web
+ * reads this one function — the note's own row and the ticket sheet's, wherever the sheet is mounted.
+ */
+export function mayChangeConcepts(role: string | undefined): boolean {
+  return role !== undefined && role !== 'guest';
+}
+
+/**
  * *"1 project, name restricted"* — or nothing at all.
  *
  * Zero renders NOTHING, and that is the same rule the invitation banner keeps:
