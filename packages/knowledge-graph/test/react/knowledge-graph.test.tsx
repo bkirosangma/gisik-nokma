@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -460,6 +462,53 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
     expect(b.onClose).not.toHaveBeenCalled();
   });
 
+  it('27.703 in a ui Sheet, Back by keyboard and the first crumb by keyboard leave focus on the canvas (the trail unmounts); control: a crumb that keeps the trail leaves focus on itself', async () => {
+    const fake = fakeRenderer();
+    const props: KnowledgeGraphProps = {
+      centre: T('t142'), config: 'desktop', source: fixtureSource({}).source, scope: SCOPE, defaultWorkspaceIds: ['gn', 'st'], onOpen: vi.fn(),
+      createRenderer: fake.createRenderer,
+    };
+    render(<Sheet open title="Knowledge Graph" onClose={vi.fn()}><KnowledgeGraph {...props} /></Sheet>);
+    const user = userEvent.setup();
+    const canvas = () => document.querySelector('.gn-kg__mount');
+    await drawn(fake, T('t126'));
+    doubleClick(fake, T('t133'));
+    const back = await screen.findByRole('button', { name: 'Back to GN-142' });
+    back.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to GN-142' })).toBeNull());
+    expect(document.activeElement).toBe(canvas());
+    // the first crumb, by Space
+    doubleClick(fake, T('t133'));
+    await screen.findByRole('button', { name: 'Back to GN-142' });
+    screen.getByRole('button', { name: 'GN-142' }).focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to GN-142' })).toBeNull());
+    expect(document.activeElement).toBe(canvas());
+    // CONTROL: t142 → t133 → t131, then the GN-133 crumb: the trail stays (Back and two crumbs), and so does focus on that crumb
+    doubleClick(fake, T('t133'));
+    await drawn(fake, T('t128'));
+    doubleClick(fake, T('t131'));
+    await screen.findByRole('button', { name: 'Back to GN-133' });
+    const crumb = screen.getByRole('button', { name: 'GN-133' });
+    crumb.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Back to GN-142' })).toBeInTheDocument());
+    expect(document.activeElement).toBe(crumb);
+  });
+
+  it('27.704 control (jsdom): Esc pressed on Zoom in (focus in the view, not in the trail) empties the trail and leaves focus on Zoom in', async () => {
+    const { fake } = setup();
+    await drawn(fake, T('t126'));
+    doubleClick(fake, T('t133'));
+    await screen.findByRole('button', { name: 'Back to GN-142' });
+    const zoom = screen.getByRole('button', { name: 'Zoom in' });
+    zoom.focus();
+    await userEvent.setup().keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to GN-142' })).toBeNull());
+    expect(document.activeElement).toBe(zoom);
+  });
+
   it('27.323 the trail: t142 → t133 → t131 shows Back and three crumbs, a crumb past the loaded rings keeps its label, and the first crumb goes back two steps; control: a new centre prop resets the trail', async () => {
     const { fake, fx, rerender } = setup();
     await drawn(fake, T('t126'));
@@ -729,6 +778,115 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
     const one = setup({ hops: 1 });
     await drawn(one.fake, T('t125'));
     expect(count()).toBe('11 items within 1 hop, 11 more in the fog');
+  });
+});
+
+describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s walk note, 16:50)', () => {
+  // A centre with k linked items in scope and one out of it (so the count shows, not the empty state): a fan, one hop deep.
+  const hub = item('fan', { label: 'GN-5', ws: 'gn', project: 'j_mw' });
+  const far = item('far', { label: 'GN-77', ws: 'zz', project: null });
+  const rel = (to: string): GraphEdgeView => ({ id: `relates|${hub.ref}|${to}`, kind: 'relates', from: hub.ref, to, snippet: null, addedBy: null, addedAt: null, origin: null, suggested: false });
+  const fan = (k: number): GraphSource => {
+    const near = Array.from({ length: k }, (_, i) => item(`f${i}`, { ws: 'gn', project: 'j_mw' }));
+    return {
+      ring: async (q): Promise<GraphRingResponse> => q.hops === 1
+        ? { hop: 1, center: { ...hub, hop: 0 }, items: [...near.map((x) => ({ ...x, hop: 1 })), { ...far, hop: 1, out: true }], edges: [...near, far].map((x) => rel(x.ref)), frontier: [], truncated: false, cursor: null }
+        : { hop: q.hops, center: { ...hub, hop: 0 }, items: [], edges: [], frontier: [], truncated: false, cursor: null },
+    };
+  };
+  // CONTROL in the same table: 2 items reads as it always did
+  it.each([
+    [0, '0 items'],
+    [1, '1 item'],
+    [2, '2 items'],
+  ])('27.707 %i linked: "%s within 1 hop / 2 hops", and with every hop', async (k, noun) => {
+    for (const [hops, tail] of [[1, ' within 1 hop'], [2, ' within 2 hops'], ['all', ', everything connected']] as const) {
+      setup({ centre: hub.ref, hops }, { source: fan(k) });
+      await waitFor(() => expect(count()).toBe(`${noun}${tail}, 1 more in the fog (1 outside the scope)`));
+      cleanup();
+    }
+  });
+
+  it('27.707 the "further out" sentence agrees with its number: 1 item is, 2 items are', async () => {
+    // the 600-star above, smaller: k children, each with one child. The centre and 499 children are the 500 clear; the other
+    // k - 499 children and the 499 clear children's children are fog (a clear parent, `zones.ts:36-40`); the k - 499 fogged
+    // children's children have no clear parent: k - 499 further out
+    const star = (k: number): GraphSource => {
+      const kids = Array.from({ length: k }, (_, i) => item(`s${String(i).padStart(4, '0')}`, { ws: 'gn', project: null }));
+      const grand = kids.map((x) => item(`g${x.id}`, { ws: 'gn', project: null }));
+      const edge = (from: string, to: string): GraphEdgeView => ({ ...rel(to), id: `relates|${from}|${to}`, from });
+      return {
+        ring: async (q): Promise<GraphRingResponse> => {
+          const items = q.hops === 1 ? kids : q.hops === 2 ? grand : [];
+          const edges = q.hops === 1 ? kids.map((x) => rel(x.ref)) : q.hops === 2 ? kids.map((x, i) => edge(x.ref, grand[i]!.ref)) : [];
+          return { hop: q.hops, center: { ...hub, hop: 0 }, items: items.map((x) => ({ ...x, hop: q.hops })), edges, frontier: items.map((x) => x.ref), truncated: false, cursor: null };
+        },
+      };
+    };
+    const user = userEvent.setup();
+    for (const [k, said] of [[500, '1 item is'], [501, '2 items are']] as const) {
+      setup({ centre: hub.ref }, { source: star(k) });
+      await user.click(await screen.findByRole('button', { name: `+${k - 499} further out` }, { timeout: 10_000 }));
+      expect(document.querySelector('.gn-kg__status')!.textContent).toBe(`${said} further than the 500 nearest. Turn off a link type, or Center closer to them.`);
+      cleanup();
+    }
+  });
+});
+
+describe('KnowledgeGraph: Home\'s list box (release walk row 8)', () => {
+  it('27.700 jsdom: listBox puts the "Linked to" rows in the bounded box (.gn-kg-list__box), and only the rows; control: the default list is unboxed', async () => {
+    const a = setup({ listBox: true });
+    await drawn(a.fake, T('t126'));
+    const boxed = document.querySelector('.gn-kg-list__box')!;
+    expect(boxed).not.toBeNull();
+    expect(boxed.matches('ul.gn-kg-links')).toBe(true);
+    expect(boxed.querySelectorAll('.gn-kg-list__row').length).toBe(document.querySelectorAll('.gn-kg-list__row').length);
+    expect(boxed.querySelectorAll('.gn-kg-list__row').length).toBeGreaterThan(0);
+    cleanup();
+    const b = setup();
+    await drawn(b.fake, T('t126'));
+    expect(document.querySelectorAll('.gn-kg-list__row').length).toBeGreaterThan(0); // the haystack: a list is there
+    expect(document.querySelector('.gn-kg-list__box')).toBeNull();
+  });
+});
+
+describe('KnowledgeGraph: the manual\'s link-type buttons are the chips each host offers (release walk row 9)', () => {
+  /**
+   * The manual's §17 "Link types" bullet (`docs/manual.md`), read from the file: its bold names before "Home's graph" are
+   * every host's buttons, and the ones after it are what Home adds. Spec C names its mockups "the bar" (spec :11), and the
+   * mockup offers Projects only on a workspace centre (`GROUPS = GROUPS_ALL.slice(1)` at `:556`, `GROUPS_ALL` only when the
+   * home item is a workspace at `:713`), as plan C decided (item 14, `2026-10-03-knowledge-graph-view.md:5105`).
+   */
+  function manualButtons(): { every: string[]; home: string[] } {
+    // the repo root above the package (vitest runs in the package; this jsdom file has no file: import.meta.url)
+    let root = process.cwd();
+    while (!existsSync(join(root, 'docs/manual.md')) && dirname(root) !== root) root = dirname(root);
+    const manual = readFileSync(join(root, 'docs/manual.md'), 'utf8');
+    const start = manual.indexOf('- **Link types.**');
+    expect(start).toBeGreaterThan(-1);
+    const end = manual.indexOf('\n- **', start + 1);
+    const bullet = manual.slice(start, end).replace(/\s+/g, ' ');
+    const at = bullet.indexOf("Home's graph");
+    expect(at).toBeGreaterThan(-1);
+    const bold = (s: string) => [...s.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]!);
+    return { every: bold(bullet.slice(0, at)).slice(1), home: bold(bullet.slice(at)) }; // .slice(1): the bullet's own title
+  }
+  /** Each chip's label: its own text, without the swatch (empty) and the count span. */
+  const chips = () => [...document.querySelectorAll('.gn-kg__chips .gn-kg__chip')].map((b) => [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(''));
+
+  it('27.702 per host: the ticket tab and the note panel (the view\'s default groups) offer exactly the manual\'s buttons; Home (GRAPH_CHIP_ORDER) offers Projects first and then those, as the manual says', async () => {
+    const m = manualButtons();
+    expect(m.every.length).toBe(8); // the haystack: the parse found the list, not an empty one
+    expect(m.home).toEqual(['Projects']);
+    // the ticket tab and the note panel: GraphPanel passes no `groups` (27.701), so the view's default
+    const tab = setup();
+    await drawn(tab.fake, T('t126'));
+    expect(chips()).toEqual(m.every);
+    cleanup();
+    // Home: `groups={HOME_GROUPS}`, which is GRAPH_CHIP_ORDER (27.646)
+    const home = setup({ centre: 'workspace:wgn', config: 'home', groups: GRAPH_CHIP_ORDER });
+    await waitFor(() => expect(home.fake.calls.length).toBeGreaterThan(0));
+    expect(chips()).toEqual([...m.home, ...m.every]);
   });
 });
 
