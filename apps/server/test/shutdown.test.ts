@@ -69,6 +69,13 @@ type Child = {
 
 let db: TestDatabase;
 const running: Child[] = [];
+let seededWorld: Awaited<ReturnType<typeof seedNotesFixture>> | undefined;
+
+/** `seedNotesFixture` seeds once per process, so the cases that need it share one world. */
+async function notesWorld(): Promise<Awaited<ReturnType<typeof seedNotesFixture>>> {
+  seededWorld ??= await seedNotesFixture(db.pool);
+  return seededWorld;
+}
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -379,7 +386,7 @@ describe('the boot starts the one-shot backfills', () => {
     async () => {
       // One note of W2 linked before 18.500 to the fixture's WS ticket: the bind pass's one note, whose entity lock
       // this test holds, so the child's bind pass waits on it.
-      const world = await seedNotesFixture(db.pool);
+      const world = await notesWorld();
       const W2 = newUlid();
       const note = newUlid();
       const inW2 = { workspaceId: W2, actorId: world.ids.author };
@@ -431,6 +438,72 @@ describe('the boot starts the one-shot backfills', () => {
         expect(at('proj_note_lexemes:rederive-all')).toBeGreaterThanOrEqual(at('proj_note_search:workspace-bind'));
         child.process.kill('SIGTERM');
         expect(await child.exit).toEqual({ code: 0, signal: null });
+      } finally {
+        await holder.end();
+        await client.end();
+      }
+    },
+    90_000,
+  );
+
+  it(
+    '18.532 a SIGTERM while the bind re-derive waits on its first of two notes ends it between notes: the first re-indexed, the second left as it was, neither marker, exit 0',
+    async () => {
+      // Fastify runs `onClose` hooks last-registered-first, so a vocabulary stop registered after the bind stop would
+      // run first, wait on the bind pass's settled() and let that pass finish every note and write its marker.
+      const world = await notesWorld();
+      const W2 = newUlid();
+      const nA = newUlid();
+      const nB = newUlid();
+      const inW2 = { workspaceId: W2, actorId: world.ids.author };
+      await applyCommitted(db.pool, [
+        makeCommitted({ ...inW2, entity: { kind: 'workspace', id: W2 }, type: 'workspace.created', payload: { name: 'Elsewhere' } }),
+        makeCommitted({ ...inW2, entity: { kind: 'membership', id: `${W2}:${world.ids.author}` }, type: 'membership.granted', payload: { userId: world.ids.author, role: 'owner' } }),
+        makeCommitted({ ...inW2, entity: { kind: 'note', id: nA }, type: 'note.created', payload: { title: 'First linked', homeProjectId: '', scope: { mode: 'workspace' } } }),
+        makeCommitted({ ...inW2, entity: { kind: 'note', id: nA }, type: 'note.attached', payload: { ticketId: world.TP } }),
+        makeCommitted({ ...inW2, entity: { kind: 'note', id: nB }, type: 'note.created', payload: { title: 'Second linked', homeProjectId: '', scope: { mode: 'workspace' } } }),
+        makeCommitted({ ...inW2, entity: { kind: 'note', id: nB }, type: 'note.attached', payload: { ticketId: world.TP } }),
+      ]);
+      // An earlier case's cross-workspace note would be visited too, and sort first: unlink it.
+      await db.pool.query('DELETE FROM proj_note_attachments WHERE note_id NOT IN ($1, $2)', [nA, nB]);
+      // The bind pass takes its notes in this order (workspace, then note id): hold the FIRST one.
+      const [first, second] = [nA, nB].sort() as [typeof nA, typeof nB];
+      // A line only the old index would carry: a re-index shows as ticket_text = ''.
+      await db.pool.query("UPDATE proj_note_search SET ticket_text = 'stale line' WHERE note_id = ANY($1::text[])", [[nA, nB]]);
+      const names = ['proj_note_search:workspace-bind', 'proj_note_lexemes:rederive-all'];
+      const client = new pg.Client({ connectionString: db.url });
+      const holder = new pg.Client({ connectionString: db.url });
+      await client.connect();
+      await holder.connect();
+      try {
+        await client.query('DELETE FROM projection_backfills WHERE name = ANY($1::text[])', [names]);
+        await holder.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [`note:${first}`]);
+        const child = await startServer();
+        // The haystack: a backend of the child waits on an advisory lock in THIS database, the held note lock.
+        const waitingDeadline = Date.now() + 20_000;
+        let waiting = 0;
+        while (Date.now() < waitingDeadline && waiting === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          waiting =
+            (
+              await client.query<{ n: number }>(
+                "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+              )
+            ).rows[0]?.n ?? 0;
+        }
+        expect(waiting).toBeGreaterThan(0);
+        child.process.kill('SIGTERM');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await holder.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`note:${first}`]);
+        const exit = await child.exit;
+        const rows = (await client.query<{ note_id: string; ticket_text: string }>('SELECT note_id, ticket_text FROM proj_note_search WHERE note_id = ANY($1::text[])', [[nA, nB]])).rows;
+        const text = (id: string) => rows.find((row) => row.note_id === id)?.ticket_text;
+        const markers = (await client.query<{ name: string }>('SELECT name FROM projection_backfills WHERE name = ANY($1::text[]) ORDER BY name', [names])).rows.map((row) => row.name);
+        expect(exit).toEqual({ code: 0, signal: null });
+        // Control: the bind pass did run the note it was held on.
+        expect(text(first)).toBe('');
+        // The stop ended it before the second note, and no marker says it finished.
+        expect({ markers, second: text(second) }).toEqual({ markers: [], second: 'stale line' });
       } finally {
         await holder.end();
         await client.end();

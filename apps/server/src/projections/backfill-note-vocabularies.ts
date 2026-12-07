@@ -33,7 +33,10 @@ import { rederiveWorkspaceLexemes } from './note-search.js';
  * Each workspace is re-derived in its own short transaction under `lockWorkspace`, the lock ingest takes first for any
  * event of the workspace and a purge holds throughout. The bind re-derive re-indexes notes under their entity lock
  * only, so run beside it, both would insert words of one workspace in no common order, and a deadlock would end one
- * run (no marker); after it, every row this reads is already re-indexed. One server instance runs
+ * run (no marker); after it, every row this reads is already re-indexed, unless the bind pass FAILED: `settled()` resolves
+ * however the run ended, so the rows it did not reach still hold their foreign line and this pass re-derives from them
+ * (and writes its marker). That is safe because a failed bind pass leaves no marker, so its next run re-indexes
+ * those notes and re-derives each such workspace's vocabulary again. One server instance runs
  * (`deploy/do/app.yaml`), so the in-process order is the order.
  *
  * ## Restart-safe and idempotent
@@ -90,7 +93,8 @@ export async function backfillNoteVocabularies(pool: Pool, deps: NoteVocabularyD
 /**
  * The boot wiring, as `startNoteSearchBindBackfill`, except that `run()` first waits for `after` (the bind
  * re-derive's `settled()`, see "why after" above). A `stop()` during that wait ends the run before its first
- * workspace, with no marker. `settled()` resolves when the run has ended, however it ended.
+ * workspace, with no marker. `stop()` returns only once the bind pass has ended (it awaits `after`), which is why
+ * `index.ts` stops the bind pass first, in one hook. `settled()` resolves when the run has ended, however it ended.
  */
 export function startNoteVocabularyBackfill(
   pool: Pool,

@@ -373,14 +373,12 @@ async function main(): Promise<void> {
     await referencesBackfill.stop();
   });
   // task/notes-cross-workspace-followup (18.522): the one-shot re-derive of note search rows a cross-workspace link
-  // wrote before the index bound its tickets to the note's workspace. Wired exactly as the backfill above.
+  // wrote before the index bound its tickets to the note's workspace. Started as the backfill above; its stop() is NOT
+  // a hook of its own, it runs inside the combined hook below.
   const noteSearchBindBackfill = startNoteSearchBindBackfill(pool, {
     log: (msg) => {
       app.log.warn(msg);
     },
-  });
-  app.addHook('onClose', async () => {
-    await noteSearchBindBackfill.stop();
   });
   // task/kg-vocab-rederive-all (18.526-18.530): the one-shot re-derive of EVERY workspace's spelling vocabulary, for the
   // words a pre-fix link left behind once it was detached or its ticket purged. It waits for the run above to end
@@ -391,7 +389,12 @@ async function main(): Promise<void> {
       app.log.warn(msg);
     },
   });
+  // ONE hook for both stops, in this order. Fastify runs `onClose` hooks LAST-registered-first, so two hooks would run
+  // the vocabulary stop first: it awaits `after` (the bind pass's settled()) before the bind pass has been told to
+  // stop, and a SIGTERM mid-run would let the bind pass finish every note and write its marker (18.532). Stopping the
+  // bind pass first ends it between notes (no marker); the vocabulary pass then ends before its first workspace.
   app.addHook('onClose', async () => {
+    await noteSearchBindBackfill.stop();
     await noteVocabularyBackfill.stop();
   });
 
