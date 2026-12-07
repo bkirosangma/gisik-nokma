@@ -289,7 +289,12 @@ function read(): TicketRead {
     visibility: { ownMode: 'inherit', resolvedMode: 'project' },
   } as TicketRead;
 }
-async function renderSheet(concepts: ConceptSummary[], slot?: KnowledgeGraphSlotComponent, editable = true) {
+/** `canChange` is the host's `canChangeConcepts` (`'absent'` passes none); `editor` mounts an editor slot or not. */
+async function renderSheet(
+  concepts: ConceptSummary[],
+  slot?: KnowledgeGraphSlotComponent,
+  { canChange = true, editor = true }: { canChange?: boolean | 'absent'; editor?: boolean } = {},
+) {
   const getItemConcepts = vi.fn(async () => concepts);
   const source = createFakeDataSource({
     getTicket: async () => read(),
@@ -307,7 +312,8 @@ async function renderSheet(concepts: ConceptSummary[], slot?: KnowledgeGraphSlot
       ticketId={TICKET}
       currentUserId="user_kiro"
       onClose={vi.fn()}
-      {...(editable ? { editorSlot: () => <div /> } : {})}
+      {...(editor ? { editorSlot: () => <div /> } : {})}
+      {...(canChange === 'absent' ? {} : { canChangeConcepts: canChange })}
       {...(slot === undefined ? {} : { knowledgeGraphSlot: slot })}
     />,
   );
@@ -346,13 +352,20 @@ describe('27.543 the ticket sheet mounts the row directly above Notes', () => {
 });
 
 describe('27.549 the ticket sheet\'s reader', () => {
-  it('27.549 a sheet with no editor (the reader may not write) shows the pills with no remove button; CONTROL: with an editor each pill has one', async () => {
+  it('27.549 the host\'s canChangeConcepts decides Remove, never the editor: absent or false shows the pills with no remove button; CONTROL: true has one per pill, with an editor and without', async () => {
     viewport(false);
-    await renderSheet([CP, CW], undefined, false);
+    await renderSheet([CP, CW], undefined, { canChange: 'absent' });
+    expect(pillNames()).toEqual([CP.name, CW.name]);
+    expect(within(row()!).queryAllByRole('button', { name: /^Remove from concept/ })).toHaveLength(0);
+    cleanup();
+    await renderSheet([CP, CW], undefined, { canChange: false });
     expect(pillNames()).toEqual([CP.name, CW.name]);
     expect(within(row()!).queryAllByRole('button', { name: /^Remove from concept/ })).toHaveLength(0);
     cleanup();
     await renderSheet([CP, CW]);
+    expect(within(row()!).getAllByRole('button', { name: /^Remove from concept/ })).toHaveLength(2);
+    cleanup();
+    await renderSheet([CP, CW], undefined, { editor: false });
     expect(within(row()!).getAllByRole('button', { name: /^Remove from concept/ })).toHaveLength(2);
   });
 });

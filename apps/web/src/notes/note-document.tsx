@@ -35,6 +35,7 @@ import { docToPlainText, type NoteDetail, type NoteSummary } from '@gisik-nokma/
 import { useAppServices, useCurrentUser, useSessionStatus } from '../providers.js';
 import { ShellRefusal } from '../shell-refusal.js';
 import { peopleProps } from '../people-props.js';
+import { mayChangeConcepts } from '../workspace-viewer.js';
 import { buildProjectPageQueryTickets, buildWorkspaceQueryTickets, ticketRefHrefIn } from '../ticket-ref-callbacks.js';
 import { DraftRestoreBanner } from './draft-restore-banner.js';
 import { HistoryPanel } from './history-panel.js';
@@ -810,7 +811,7 @@ function NoteDocumentBody({
           dataSource={dataSource}
           make={makeSubmittedFactory({ actorId: user.id, origin: 'web' })}
           onRefusal={(r) => setConceptRefusal(r.reason)}
-          readOnly={workspace === null || workspace.role === 'guest'}
+          readOnly={!mayChangeConcepts(workspace?.role)}
           onOpenConcept={() => setGraphOpen(true)}
         />
       )}
@@ -961,6 +962,7 @@ function NoteDocumentBody({
           ticketId={openTicketId}
           currentUserId={currentUserId}
           canModerateComments={workspace?.role === 'owner' || workspace?.role === 'admin'}
+          canChangeConcepts={mayChangeConcepts(workspace?.role)}
           attachments={openTicketAttachments.data ?? undefined}
           attachmentsUnavailable={openTicketAttachments.error ?? undefined}
           onClose={closeTicket}
