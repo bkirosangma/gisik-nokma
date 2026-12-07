@@ -51,8 +51,8 @@ function inMedia(css: string, query: string, selector: string): string[] {
 }
 
 describe('20.661 the Appearance segmented items fit their card at 320 px', () => {
-  it('20.661 below 23rem the Appearance items take 0.5rem side padding; the shared item keeps 0 1rem and no other site changes', () => {
-    const narrow = inMedia(WEB, '(max-width: 23rem)', '.gn-account__appearance .gn-segmented__item');
+  it('20.661 below 26rem the Appearance items take 0.5rem side padding, and below 22.4375rem the track scrolls inside the card; the shared item keeps 0 1rem and no other site changes', () => {
+    const narrow = inMedia(WEB, '(max-width: 26rem)', '.gn-account__appearance .gn-segmented__item');
     expect(narrow).toHaveLength(1);
     expect(narrow[0]).toMatch(/padding:\s*0 0\.5rem;/);
     // CONTROL — the shared rule is untouched (this is not a global squeeze), so the override above is a reading of a real
@@ -61,7 +61,13 @@ describe('20.661 the Appearance segmented items fit their card at 320 px', () =>
     expect(/\.gn-account__appearance \.gn-segmented__item\s*\{/.test(WEB.replace(/@media[^{]*\{[\s\S]*?\}\s*\}/g, ''))).toBe(false);
     // The 44px tap floor is height, and is not touched by the narrowing.
     expect(narrow[0]).not.toMatch(/min-height/);
-    // The breakpoint is pinned EXACTLY by the lookup above: 23rem (368px) is wider than the ~356px at which the card starts to be
-    // narrower than its labels, so 320 and 360 are covered; a narrower query finds no rule and the length check goes red.
+    // Item 1 (27.686) made every label one line, so the track is wider (319px at 0 1rem, 271px at 0 0.5rem in neo): the padding
+    // query widened from 23rem to 26rem (416px, card content viewport-88px) and, below 22.4375rem where even 271px exceeds the
+    // 232px at 320, the track scrolls inside the card instead of spilling out of it.
+    const scroll = inMedia(WEB, '(max-width: 22.4375rem)', '.gn-account__appearance .gn-segmented');
+    expect(scroll).toHaveLength(1);
+    expect(scroll[0]).toMatch(/overflow-x:\s*auto;/);
+    // The old 23rem query is gone (a query narrower than 26rem finds no rule and the length check above goes red).
+    expect(inMedia(WEB, '(max-width: 23rem)', '.gn-account__appearance .gn-segmented__item')).toHaveLength(0);
   });
 });

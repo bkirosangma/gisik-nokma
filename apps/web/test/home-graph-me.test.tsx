@@ -118,10 +118,10 @@ describe('27.694 Home, Start from: Me, for a guest', () => {
 
     // CONTROL first: the refused answer. Nothing names her, and the view says so.
     await user.click(within(startFrom).getByRole('tab', { name: 'Me' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the next hop."));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the graph."));
     expect(asked.some((q) => q.center === SELF && q.workspaceIds.join() === WS)).toBe(true);
     expect(screen.queryByRole('img', { name: /Gita Guest/ })).toBeNull();
-    expect(screen.getByRole('img', { name: 'Knowledge Graph of items linked to' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Knowledge Graph' })).toBeInTheDocument();
 
     // The fixed answer: Retry asks again and the view draws her.
     refused = false;
