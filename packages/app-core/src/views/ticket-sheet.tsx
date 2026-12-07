@@ -214,6 +214,13 @@ export type TicketSheetProps = {
    * controls — the permission gate decides what commits.
    */
   canModerateComments?: boolean;
+  /**
+   * The viewer may take this ticket out of a concept (Knowledge Graph spec D §3.3: a member may, a guest reads only).
+   * The host reads it off the viewer's workspace role; the sheet has no role of its own to read. Absent = false: the
+   * Concepts row shows its pills with no Remove, so a host that cannot resolve the role never offers a guest a button
+   * the ingest door refuses (`check-concept.ts`). Whether an editor is mounted plays no part.
+   */
+  canChangeConcepts?: boolean;
   onClose: () => void;
   editorSlot?: EditorSlotComponent;
   /**
@@ -717,6 +724,7 @@ export function TicketSheet({
   hint,
   currentUserId,
   canModerateComments,
+  canChangeConcepts,
   onClose,
   editorSlot,
   knowledgeGraphSlot,
@@ -4487,11 +4495,11 @@ export function TicketSheet({
             D §6's (KG-D Task 9), directly above Notes, and draws nothing while
             the semantic layer is off or the ticket is in no concept. Its name
             opens the Knowledge Graph tab, where the concept sits on the
-            ticket's first ring. `canEdit` (and the row's `readOnly`) is
-            `editorSlot !== undefined`, the same expression
-            `canEditDescription` below uses for the same reason: no
-            client-side edit flag exists, and the ingest door is the one
-            place that actually knows.
+            ticket's first ring. The row's `readOnly` is the host's
+            `canChangeConcepts` (the viewer's workspace role: a guest reads
+            only, spec D §3.3), never `editorSlot`: every web host mounts an
+            editor for every viewer, so "no editor" never meant "a guest".
+            Notes' `canEdit` below is still `editorSlot !== undefined`.
           */}
           <ConceptsRow
             workspaceId={workspaceId}
@@ -4499,7 +4507,7 @@ export function TicketSheet({
             dataSource={dataSource}
             make={make}
             onRefusal={(r) => setServerRefusal(r)}
-            readOnly={editorSlot === undefined}
+            readOnly={canChangeConcepts !== true}
             {...(KnowledgeGraphSlot === undefined ? {} : { onOpenConcept: () => setTab('graph') })}
           />
           <TicketNotesSection

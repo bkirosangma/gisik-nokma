@@ -12,6 +12,7 @@ import { buildServerGates } from './gates/index.js';
 import { signInMaxFor } from './http/rate-limit.js';
 import { createIngestService } from './ingest/ingest-service.js';
 import { startNoteSearchBindBackfill } from './projections/backfill-note-search-binds.js';
+import { startNoteVocabularyBackfill } from './projections/backfill-note-vocabularies.js';
 import { startReferencesBackfill } from './projections/backfill-references.js';
 import { buildProjectionRegistry } from './projections/index.js';
 import { installShutdownHandlers, isShuttingDown } from './shutdown.js';
@@ -372,14 +373,29 @@ async function main(): Promise<void> {
     await referencesBackfill.stop();
   });
   // task/notes-cross-workspace-followup (18.522): the one-shot re-derive of note search rows a cross-workspace link
-  // wrote before the index bound its tickets to the note's workspace. Wired exactly as the backfill above.
+  // wrote before the index bound its tickets to the note's workspace. Started as the backfill above; its stop() is NOT
+  // a hook of its own, it runs inside the combined hook below.
   const noteSearchBindBackfill = startNoteSearchBindBackfill(pool, {
     log: (msg) => {
       app.log.warn(msg);
     },
   });
+  // task/kg-vocab-rederive-all (18.526-18.530): the one-shot re-derive of EVERY workspace's spelling vocabulary, for the
+  // words a pre-fix link left behind once it was detached or its ticket purged. It waits for the run above to end
+  // (`after`); `run()` below must follow `noteSearchBindBackfill.run()`, whose run `settled()` answers for.
+  const noteVocabularyBackfill = startNoteVocabularyBackfill(pool, {
+    after: () => noteSearchBindBackfill.settled(),
+    log: (msg) => {
+      app.log.warn(msg);
+    },
+  });
+  // ONE hook for both stops, in this order. Fastify runs `onClose` hooks LAST-registered-first, so two hooks would run
+  // the vocabulary stop first: it awaits `after` (the bind pass's settled()) before the bind pass has been told to
+  // stop, and a SIGTERM mid-run would let the bind pass finish every note and write its marker (18.532). Stopping the
+  // bind pass first ends it between notes (no marker); the vocabulary pass then ends before its first workspace.
   app.addHook('onClose', async () => {
     await noteSearchBindBackfill.stop();
+    await noteVocabularyBackfill.stop();
   });
 
   // BEFORE `listen`, so there is no window in which this process is alive and
@@ -391,6 +407,7 @@ async function main(): Promise<void> {
   await app.listen({ port: config.port, host: config.host });
   referencesBackfill.run();
   noteSearchBindBackfill.run();
+  noteVocabularyBackfill.run();
 }
 
 main().catch((error: unknown) => {
