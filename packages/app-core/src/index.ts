@@ -150,6 +150,7 @@ export { TicketNotesSection, type TicketNotesSectionProps } from './views/ticket
 export { ConceptInspector, type ConceptInspectorProps } from './views/concept-inspector.js';
 export { ConceptsRow, type ConceptsRowProps } from './views/concepts-row.js';
 export { LinkedFromSection, linkedFromHref, type LinkedFromSectionProps } from './views/linked-from-section.js';
+export { TicketLinksSection, type TicketLinksSectionProps } from './views/ticket-links-section.js';
 export {
   UnansweredClaimError,
   reopenAndProceed,
