@@ -1622,6 +1622,12 @@ for (const route of UNAUTHED_ROUTES) {
  * settles on `next=/workspaces`).
  */
 test('27.629 / renders Home (no redirect), and the brand reached by Tab + Enter from /help lands on /', async ({ page }, testInfo) => {
+  // Hermetic: this suite has no API, so the reads' answer would depend on whatever listens on :3000 (a dev stack's API
+  // answers 401, which sends the signed-out reader to /sign-in; CI has nothing there and the proxy fails with a 500-ish
+  // refusal instead). Answer the two reads as a signed-out visitor gets them, wherever the suite runs.
+  await page.route(/\/(v1\/me\/workspaces|api\/auth\/get-session)/, (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }),
+  );
   const response = await page.goto('/', { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   expect(new URL(page.url()).pathname).not.toBe('/workspaces');
