@@ -1157,7 +1157,7 @@ input, textarea, select { font-family: inherit; }
    `keepSelectedInView`) rather than spilling out of the card. Scoped to this card and these widths: the shared item keeps
    `0 1rem` for sign-in, inbox, help and the ticket-type editor (20.661). */
 @media (max-width: 26rem) {
-  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; }
+  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; flex-basis: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 22.4375rem) {
   .gn-account__appearance .gn-segmented {
@@ -1166,6 +1166,20 @@ input, textarea, select { font-family: inherit; }
     scrollbar-width: none;
     scroll-padding-inline: var(--gn-scroll-fade-size);
   }
+}
+/* The widths above are measured in SF (macOS). The system stack falls to a WIDER face elsewhere (DejaVu Sans on Linux, measured in
+   Playwright's Linux Chromium: the half-padded track is 315px against a 312px card at 360, the full-padded one 343 against 329 at
+   417), so from 360px up the labels yield instead of spilling the card: sized from their text (`flex-basis: auto`, the three share
+   what is left) and ellipsised past it (`min-width: 0`). Up to 26rem that sits in the half-padding rule above, so the 27.686 control
+   that deletes the padding arm sees the spill; from 26.0625rem it has its own rule here. Where the three fit, as in SF, nothing yields and nothing is clipped. Up to
+   359px the item keeps its one-line width, because there the track scrolls. The wider arm stops at 30rem: past it the card has room
+   and the three keep their equal thirds. (Case 27.686.) Selectors avoid `.gn-account__appearance .gn-segmented`, the string the
+   27.686 controls delete the padding and scroller arms by. */
+@media (min-width: 26.0625rem) and (max-width: 30rem) {
+  .gn-account__appearance-group .gn-segmented__item { flex-basis: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 22.4375rem) {
+  .gn-account__appearance-group .gn-segmented__item { flex: 0 0 auto; min-width: auto; overflow: visible; }
 }
 
 .gn-account__appearance-group {

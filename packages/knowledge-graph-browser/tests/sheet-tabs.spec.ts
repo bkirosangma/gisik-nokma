@@ -156,7 +156,13 @@ test('27.682 at a literal 360px the keyboard reaches all four, and the selected 
   // Back from the end: History sits under the START fade unless it is brought in clear of it (the scroll-padding).
   await step('ArrowLeft', 'Attachments');
   await step('ArrowLeft', 'History');
-  expect((await measure(page)).track.atStart, 'the track is still scrolled, so its start is faded').toBe('false');
+  // Whether the track is still scrolled here depends on the system font. With SF it is, and `step` has just asserted the reveal
+  // cleared the start fade. With DejaVu Sans (Linux CI, measured: History starts 79px in) Chrome's own focus scroll returns the
+  // track to 0 before the reveal runs, so there is no start fade to clear. Either way the fade must follow the scroll.
+  await expect.poll(async () => {
+    const { track } = await measure(page);
+    return track.atStart === (track.sl > 1 ? 'false' : 'true');
+  }, 'the start is faded exactly when the track is scrolled off it (the scroll event lags a smooth scroll)').toBe(true);
   await step('ArrowRight', 'Attachments');
   await step('ArrowRight', 'Knowledge Graph');
   await step('ArrowRight', 'Details'); // wraps

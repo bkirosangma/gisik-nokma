@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { GRAPH_CHIP_ORDER, GRAPH_MAX_HOPS, inGraphScope, type GraphEdgeView, type GraphGroup } from '@gisik-nokma/domain';
 import { Skeleton, SkeletonRegion } from '@gisik-nokma/ui';
 import { RING_CONFIGS } from '../engine/layout.js';
@@ -47,6 +47,14 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
   const [ownHops, setOwnHops] = useState<HopChoice>(2);
   const [semantic, setSemanticState] = useState(true);
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  /** The sentence's REAL box width, read off the tip once it is in the DOM (27.329): the `length * 7 + 20` estimate is only the first frame's guess, because the system font decides how wide a sentence runs (DejaVu Sans on Linux is wider than SF). */
+  const tipRef = useRef<HTMLDivElement>(null);
+  const [tipWidth, setTipWidth] = useState<{ text: string; width: number } | null>(null);
+  const tipText = tip?.text ?? null;
+  useLayoutEffect(() => {
+    const width = tipRef.current?.getBoundingClientRect().width;
+    if (tipText !== null && width) setTipWidth((was) => (was !== null && was.text === tipText && was.width === width ? was : { text: tipText, width }));
+  }, [tipText]);
   /** The link "Remove link" just took out of the store: its inspector stays up, with Undo, until another selection. */
   const [removedEdge, setRemovedEdge] = useState<GraphEdgeView | null>(null);
   const hops: HopChoice = phone ? 1 : props.hops ?? ownHops;
@@ -283,7 +291,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
     : outOfProjects
       ? `${label(centre)} is outside the projects you picked. It stays in the middle, and its links follow your scope.`
       : null;
-  const tipPos = tip === null || mountRef.current === null ? null : tooltipPosition(tip.x, tip.y, { width: Math.min(320, tip.text.length * 7 + 20), height: 28 }, mountRef.current.clientWidth);
+  const tipPos = tip === null || mountRef.current === null ? null : tooltipPosition(tip.x, tip.y, { width: tipWidth !== null && tipWidth.text === tip.text ? tipWidth.width : Math.min(320, tip.text.length * 7 + 20), height: 28 }, mountRef.current.clientWidth);
 
   return (
     <div className={`gn-kg${phone ? ' gn-kg--phone' : ''}`} onKeyDown={onKeyDown}>
@@ -373,7 +381,7 @@ export function KnowledgeGraph(props: KnowledgeGraphProps) {
             </p>
           )}
           {tip !== null && tipPos !== null && (
-            <div className="gn-kg__tip" role="tooltip" style={{ transform: `translate(${tipPos.left}px, ${tipPos.top}px)` }}>
+            <div ref={tipRef} className="gn-kg__tip" role="tooltip" style={{ transform: `translate(${tipPos.left}px, ${tipPos.top}px)` }}>
               {tip.text}
             </div>
           )}
