@@ -448,7 +448,8 @@ jobs:
     # `needs.build.result == 'success'` here removes the ambiguity rather
     # than resting on an assumption either way.
     if: needs.scope.outputs.code_changed == 'true' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: it is 26.04 now, which has no postgresql-client-16 (the pg_dump major must match the PG16 server).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
