@@ -44,10 +44,14 @@ import {
   type EditorSlotComponent,
   type EditorSlotSubmission,
   type EditorSlotUpload,
+  type KnowledgeGraphSlotComponent,
 } from './editor-slot.js';
 import { HistoryList } from './history-list.js';
 import { formatRollup } from './rollup-text.js';
+import { TicketLinksSection } from './ticket-links-section.js';
+import { ConceptsRow } from './concepts-row.js';
 import { TicketNotesSection } from './ticket-notes-section.js';
+import { LinkedFromSection, linkedFromHref } from './linked-from-section.js';
 import { ReopenDialog } from './reopen-dialog.js';
 import { TransitionDialog, type TransitionSubmission } from './transition-dialog.js';
 import { VisibilityEditor, type VisibilityClaim } from './visibility-editor.js';
@@ -210,8 +214,20 @@ export type TicketSheetProps = {
    * controls — the permission gate decides what commits.
    */
   canModerateComments?: boolean;
+  /**
+   * The viewer may take this ticket out of a concept (Knowledge Graph spec D §3.3: a member may, a guest reads only).
+   * The host reads it off the viewer's workspace role; the sheet has no role of its own to read. Absent = false: the
+   * Concepts row shows its pills with no Remove, so a host that cannot resolve the role never offers a guest a button
+   * the ingest door refuses (`check-concept.ts`). Whether an editor is mounted plays no part.
+   */
+  canChangeConcepts?: boolean;
   onClose: () => void;
   editorSlot?: EditorSlotComponent;
+  /**
+   * The Knowledge Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the web
+   * passes `TicketGraphTab`. Absent = no tab: the sheet keeps its three (16.81's first mount).
+   */
+  knowledgeGraphSlot?: KnowledgeGraphSlotComponent;
   uploadEvidence?: (file: File) => Promise<{ attachmentId: string }>;
   /**
    * The ticket's files — what `DataSourceQuery.getTicketAttachments` reads.
@@ -708,8 +724,10 @@ export function TicketSheet({
   hint,
   currentUserId,
   canModerateComments,
+  canChangeConcepts,
   onClose,
   editorSlot,
+  knowledgeGraphSlot,
   uploadEvidence,
   attachments,
   attachmentsUnavailable,
@@ -729,7 +747,8 @@ export function TicketSheet({
   assignOutsider,
 }: TicketSheetProps) {
   const EditorSlot = editorSlot ?? PlainTextEditorSlot;
-  const [tab, setTab] = useState<'details' | 'history' | 'attachments'>('details');
+  const KnowledgeGraphSlot = knowledgeGraphSlot;
+  const [tab, setTab] = useState<'details' | 'history' | 'attachments' | 'graph'>('details');
   // Unit 5(b), owner: "I thought we already made the attachment feature but
   // i dont see where we can attach files in our build" — the Attachments
   // tab's own "Attach a file" (prototype `addFile`, `desktop.dc.html:1363-
@@ -1015,6 +1034,25 @@ export function TicketSheet({
   const comments = useLiveQuery(dataSource, workspaceId, `${ticketId}:comments`, () =>
     dataSource.query.getTicketComments(workspaceId, ticketId),
   );
+  // A "Linked from" row (or a notification) opens `<sheet>#comment-<id>`. Once the
+  // named comment is drawn, bring it into view — once per hash, so a later reload
+  // does not pull the reader back. This runs after EVERY render, not on
+  // `comments.data`: the thread is drawn later than its read answers (measured on a
+  // lane port, 2026-10-04: the comments answered at 668 ms and the comment element
+  // appeared at 785 ms, after another of the sheet's reads), and an effect keyed on
+  // the data had already run and found nothing. Once scrolled, a render pays one
+  // string comparison. No `comments.data` test either: until the thread is drawn
+  // `getElementById` answers null, which is the same early return.
+  const scrolledCommentHash = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash;
+    if (!hash.startsWith('#comment-') || scrolledCommentHash.current === hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target === null) return;
+    scrolledCommentHash.current = hash;
+    target.scrollIntoView?.({ block: 'center' });
+  });
   /**
    * The ticket's attached notes (Plan 7 Task 5, spec §14.3) — LIFTED here from
    * `TicketNotesSection`, which used to own this query itself (Plan 6). The
@@ -1025,6 +1063,14 @@ export function TicketSheet({
    */
   const notes = useLiveQuery(dataSource, workspaceId, `${ticketId}:notes`, () =>
     dataSource.query.getNotesForTicket(workspaceId, ticketId),
+  );
+  /** The Links section's read (typed links, spec A §3.1), lifted here so the section and the sheet share one instance. */
+  const links = useLiveQuery(dataSource, workspaceId, `${ticketId}:links`, () =>
+    dataSource.query.getTicketLinks(workspaceId, ticketId),
+  );
+  /** "Linked from" (Knowledge Graph B): the first page; "Show all" pages the rest through the same read. */
+  const linkedFrom = useLiveQuery(dataSource, workspaceId, `${ticketId}:linked-from`, () =>
+    dataSource.query.getLinkedFrom(workspaceId, { kind: 'ticket', id: ticketId }),
   );
   /**
    * `queryNotes` for the shared editor's `:note`/`[[` picker (spec §14, D26),
@@ -3752,16 +3798,29 @@ export function TicketSheet({
           of drawing a third surface was open, and **the owner ruled it IN on
           2026-09-22** (spec decision 5 — *"add the Attachments tab"*). So the
           tab is BUILT rather than assumed, and `16.81`'s count moved 2 → 3 in
-          the same change. */}
+          the same change.
+
+          Spec C §1: a FOURTH tab, `Knowledge Graph`, when the host passes
+          `knowledgeGraphSlot`; 16.81 counts both mounts (three without the slot,
+          four with it, 27.341).
+
+          kg-walk-fixes-2 (release walk part 2, P2-1; cases 27.680–27.686): every label stays on ONE line
+          (`.gn-ticket-sheet__sections`, `ui.css`), so "Knowledge Graph" no longer breaks under neo's selected bar. On a
+          phone the four are wider than the sheet, so the track scrolls inside itself (`fade` cues the hidden side) and
+          `keepSelectedInView` brings the chosen tab wholly into view; the sheet's body never scrolls sideways. */}
       <SegmentedControl
         options={[
           { value: 'details', label: 'Details' },
           { value: 'history', label: 'History' },
           { value: 'attachments', label: 'Attachments' },
+          ...(KnowledgeGraphSlot !== undefined ? [{ value: 'graph' as const, label: 'Knowledge Graph' }] : []),
         ]}
         value={tab}
         onChange={setTab}
         aria-label="Ticket sections"
+        className="gn-ticket-sheet__sections"
+        fade
+        keepSelectedInView
       />
 
       {/*
@@ -4196,6 +4255,21 @@ export function TicketSheet({
           </dl>
           {phone ? descriptionSection : null}
 
+          {/* THE LINKS SECTION (Knowledge Graph spec A §3.1): under the fields, ABOVE progress,
+              subtasks and notes, because 18.241a pins Subtasks + Notes + Comments as adjacent. */}
+          <TicketLinksSection
+            dataSource={dataSource}
+            workspaceId={workspaceId}
+            ticketId={ticketId}
+            canEdit={editorSlot !== undefined}
+            make={make}
+            links={links}
+            {...(queryTickets === undefined ? {} : { queryTickets })}
+            {...(resolveTicketHref === undefined ? {} : { resolveTicketHref })}
+            onNavigate={onNavigate}
+            {...(cache === undefined ? {} : { precheck: (event: SubmittedEvent) => precheckEvent(event, cache) })}
+          />
+
           {ticketRead.rollup !== null ? (
             <p className="gn-ticket-sheet__progress">{formatRollup(ticketRead.rollup)}</p>
           ) : null}
@@ -4415,12 +4489,27 @@ export function TicketSheet({
           </section>
 
           {/*
-            THE NOTES SECTION — Subtasks → Notes → Comments, the prototype's
-            own order (spec §10.1). `canEdit` is `editorSlot !== undefined`,
-            the same expression `canEditDescription` below uses for the same
-            reason: no client-side edit flag exists, and the ingest door is
-            the one place that actually knows.
+            THE CONCEPTS ROW, THEN THE NOTES SECTION — Subtasks → Concepts →
+            Notes → Comments. Subtasks → Notes → Comments is the prototype's
+            own order (spec §10.1); the Concepts row is Knowledge Graph spec
+            D §6's (KG-D Task 9), directly above Notes, and draws nothing while
+            the semantic layer is off or the ticket is in no concept. Its name
+            opens the Knowledge Graph tab, where the concept sits on the
+            ticket's first ring. The row's `readOnly` is the host's
+            `canChangeConcepts` (the viewer's workspace role: a guest reads
+            only, spec D §3.3), never `editorSlot`: every web host mounts an
+            editor for every viewer, so "no editor" never meant "a guest".
+            Notes' `canEdit` below is still `editorSlot !== undefined`.
           */}
+          <ConceptsRow
+            workspaceId={workspaceId}
+            item={{ kind: 'ticket', id: ticketId }}
+            dataSource={dataSource}
+            make={make}
+            onRefusal={(r) => setServerRefusal(r)}
+            readOnly={canChangeConcepts !== true}
+            {...(KnowledgeGraphSlot === undefined ? {} : { onOpenConcept: () => setTab('graph') })}
+          />
           <TicketNotesSection
             dataSource={dataSource}
             workspaceId={workspaceId}
@@ -4432,6 +4521,21 @@ export function TicketSheet({
             onNavigate={onNavigate}
             onRefusal={(r) => setServerRefusal(r)}
             notes={notes}
+          />
+
+          {/*
+            "LINKED FROM" (Knowledge Graph spec B §3.1) — after the ticket's own
+            content (fields, spec A's Links, Notes) and before the conversation.
+            The spec's "end of Details, below Links" cannot hold both ways: Links
+            sits above Notes and the thread is the tab's last block, so this is
+            the last block that is ABOUT the ticket.
+          */}
+          <LinkedFromSection
+            page={linkedFrom}
+            loadMore={(cursor) => dataSource.query.getLinkedFrom(workspaceId, { kind: 'ticket', id: ticketId }, cursor)}
+            hrefOf={(row) => linkedFromHref(row, (ref) => resolveTicketHref?.(ref) ?? null)}
+            nameOf={nameOf}
+            {...(onNavigate === undefined ? {} : { onNavigate })}
           />
 
           {/*
@@ -4533,6 +4637,15 @@ export function TicketSheet({
             message={attachRefusals.join(' ')}
             tone="danger"
             onDismiss={() => setAttachRefusals([])}
+          />
+        </div>
+      ) : tab === 'graph' && KnowledgeGraphSlot !== undefined ? (
+        <div className="gn-ticket-sheet__graph">
+          <KnowledgeGraphSlot
+            workspaceId={workspaceId}
+            ticketId={ticketId}
+            onOpenTicket={onOpenTicket}
+            onShowLinks={() => setTab('details')}
           />
         </div>
       ) : tab === 'attachments' ? (

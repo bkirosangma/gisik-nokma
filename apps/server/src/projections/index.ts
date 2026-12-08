@@ -1,3 +1,5 @@
+import { projConcepts } from './proj-concepts.js';
+import { projConceptRejections } from './proj-concept-rejections.js';
 import { projContested } from './contested.js';
 import { entityHeadsProjection } from './entity-heads.js';
 import { lifecycleProjection } from './lifecycle.js';
@@ -12,7 +14,9 @@ import { createProjectionRegistry, type ProjectionRegistry } from './registry.js
 import { rollupsProjection } from './rollups.js';
 import { searchProjection } from './search.js';
 import { ticketCommentsProjection } from './ticket-comments.js';
+import { ticketLinksProjection } from './ticket-links.js';
 import { ticketsProjection } from './tickets.js';
+import { referencesProjection } from './references.js';
 import { ticketTypesProjection } from './ticket-types.js';
 import { workflowsProjection } from './workflows.js';
 import { workspaceSettingsProjection } from './workspace-settings.js';
@@ -28,7 +32,7 @@ import { workspaceSettingsProjection } from './workspace-settings.js';
  *   proj_entity_heads, proj_workflows, proj_ticket_types, proj_projects,
  *   proj_tickets, proj_rollups, proj_memberships, proj_invites,
  *   proj_visibility, proj_contested, proj_workspace_settings, proj_search,
- *   proj_ticket_comments
+ *   proj_ticket_comments, proj_references
  *
  * `proj_projects` is in that list by the owner decision of 2026-08-26 and was
  * MISSING from this comment until Plan 4 Task 9 registered it — coordination
@@ -99,6 +103,10 @@ export function buildProjectionRegistry(): ProjectionRegistry {
   // the ticket table this reads is the shadow copy, and it is complete only
   // because proj_tickets was replayed first.
   registry.register(rollupsProjection);
+  // Typed links T2 (Knowledge Graph spec A §2.5). Links read nothing from proj_tickets, but sit beside it so a
+  // reader of the registry finds the pair together: `proj_tickets.links` is the source's folded copy of the same
+  // links. After proj_rollups rather than between it and proj_tickets, because that adjacency is load-bearing (above).
+  registry.register(ticketLinksProjection);
   registry.register(membershipsProjection);
   // §8 position amended by Plan 4 Task 14: proj_invites slots directly AFTER
   // proj_memberships. Nothing in this task's own path depends on that
@@ -196,5 +204,19 @@ export function buildProjectionRegistry(): ProjectionRegistry {
   // the moment this position becomes load-bearing and must be justified as an
   // adjacency.
   registry.register(ticketCommentsProjection);
+  // Knowledge Graph spec B. APPENDED: `apply` reads no projection's table (only
+  // its own rows and `purged_entities`, which is not a projection), and no
+  // projection reads proj_references inside an ingest transaction — its
+  // readers, `read/linked-from.ts` and `read/graph-neighbours.ts`, are
+  // request-path reads.
+  registry.register(referencesProjection);
+  // Knowledge Graph spec D §3.1 (KG-D Task 3). APPENDED: `apply` reads no projection's table (only its own rows
+  // and `purged_entities`, which is not a projection and is never reset), and no projection reads the three
+  // concept tables inside an ingest transaction — their readers are the door (`check-concept.ts`) and request-path
+  // reads.
+  registry.register(projConcepts);
+  // KG-D Task 5. APPENDED by the same question: `apply` reads no table, and no projection reads
+  // proj_concept_rejections inside an ingest transaction; its one reader is the suggestion job.
+  registry.register(projConceptRejections);
   return registry;
 }

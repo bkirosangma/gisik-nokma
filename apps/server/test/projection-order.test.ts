@@ -72,7 +72,7 @@ describe('projection registration order (coordination §8)', () => {
   /**
    * 12.67 — proj_contested is registered directly after proj_visibility, last in the pinned order, in both the DB-free names pin (projection-order.test.ts) and its [name, tables] mirror (also this file, line 149) and the second, DB-required pin in entity-heads.test.ts (line 95-122).
    */
-  it('buildProjectionRegistry registers the pinned order: heads, workflows, ticket types, projects, tickets, rollups, memberships, invites, visibility, notes, contested, workspace settings, search', () => {
+  it('buildProjectionRegistry registers the pinned order: heads, workflows, ticket types, projects, tickets, rollups, memberships, invites, visibility, notes, contested, workspace settings, search, references, concepts, concept rejections', () => {
     const registry = buildProjectionRegistry();
     expect(registry.all().map((projection) => projection.name)).toEqual([
       'proj_entity_heads',
@@ -101,6 +101,11 @@ describe('projection registration order (coordination §8)', () => {
       // table proj_rollups reads there is complete only because proj_tickets
       // was replayed before it.
       'proj_rollups',
+      // Typed links T2 (27.020). Beside the proj_tickets/proj_rollups pair (`proj_tickets.links` is the source's folded
+      // copy of these links) but BELOW proj_rollups, so the adjacency above stays intact. No adjacency is load-bearing
+      // for it: `apply` reads only its own rows and `purged_entities`, and no projection reads proj_ticket_links in a
+      // transaction.
+      'proj_ticket_links',
       'proj_memberships',
       // Plan 4 Task 14. §8 amended to slot it directly after proj_memberships,
       // so this INSERTS above proj_visibility rather than appending.
@@ -157,6 +162,14 @@ describe('projection registration order (coordination §8)', () => {
       // ingest transaction. Its one reader is the ticket-comments route, a
       // read-time caller on a request path.
       'proj_ticket_comments',
+      // Knowledge Graph B (27.112). APPENDED: `apply` reads only its own rows and
+      // `purged_entities`, and no projection reads proj_references in a transaction.
+      'proj_references',
+      // Knowledge Graph D (27.443): APPENDED by the same question: `apply` reads only its own rows and
+      // `purged_entities`, and no projection reads the concept tables in a transaction.
+      'proj_concepts',
+      // KG-D T5: APPENDED after proj_concepts by the same question (27.485).
+      'proj_concept_rejections',
     ]);
   });
 
@@ -185,6 +198,7 @@ describe('projection registration order (coordination §8)', () => {
       ['proj_groups', ['proj_groups']],
       ['proj_tickets', ['proj_tickets']],
       ['proj_rollups', ['proj_rollups']],
+      ['proj_ticket_links', ['proj_ticket_links']],
       ['proj_memberships', ['proj_memberships']],
       // ONE table, and `invite_tokens` — created by the same migration — is
       // deliberately not it. See the second assertion in this file.
@@ -224,6 +238,10 @@ describe('projection registration order (coordination §8)', () => {
       // would put the same event in front of two `apply` functions, each
       // re-stating which kind it takes.
       ['proj_ticket_comments', ['proj_ticket_comments', 'proj_note_comments']],
+      ['proj_references', ['proj_references']],
+      // THREE tables, one stream: a concept's tags and links are events on the concept itself.
+      ['proj_concepts', ['proj_concepts', 'proj_concept_items', 'proj_concept_links']],
+      ['proj_concept_rejections', ['proj_concept_rejections']],
     ]);
   });
 

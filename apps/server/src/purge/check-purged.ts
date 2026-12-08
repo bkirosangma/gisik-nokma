@@ -19,10 +19,11 @@ function refuse(reason: string): Refusal {
  * The ids a payload names as a container or a link target, by type. Field names
  * are the schemas' own (`events/ticket-events.ts` `ticketCreatedPayload`,
  * `ticketReparentedPayload`; `events/note-events.ts` `noteCreatedPayload`,
- * `noteMovedPayload`, `noteAttachedPayload`). Read defensively: the payload
+ * `noteMovedPayload`, `noteAttachedPayload`; `events/concept-events.ts`
+ * `conceptItemTaggedPayload`, `conceptLinkedPayload`, `conceptMergedPayload`). Read defensively: the payload
  * has already parsed, but this must never throw on a shape it does not know.
  */
-function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<[kind: string, id: string]> {
+export function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<[kind: string, id: string]> {
   const payload = (typeof rawPayload === 'object' && rawPayload !== null ? rawPayload : {}) as Record<
     string,
     unknown
@@ -49,6 +50,11 @@ function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<[kind: 
     case 'note.attached':
       add('ticket', payload['ticketId']);
       break;
+    case 'ticket.link_added':
+    case 'ticket.link_removed':
+      // Spec A: the TARGET is the second ticket a link names; a purged one refuses the claim.
+      add('ticket', payload['targetId']);
+      break;
     case 'claim.contested': {
       // Trash Plan 3 (D10). A refused ticket claim comes back as a contest on
       // the claim's OWN entity (`sync/sync-service.ts`'s `contest()`), and for a
@@ -64,6 +70,18 @@ function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<[kind: 
       }
       break;
     }
+    case 'concept.item_tagged':
+    case 'concept.item_untagged':
+      // KG-D T3: the tagged item, of the kind the payload names.
+      if (payload['itemKind'] === 'ticket' || payload['itemKind'] === 'note') add(payload['itemKind'], payload['itemId']);
+      break;
+    case 'concept.linked':
+    case 'concept.unlinked':
+      add('concept', payload['otherId']);
+      break;
+    case 'concept.merged':
+      add('concept', payload['intoId']);
+      break;
     default:
       break;
   }

@@ -18,7 +18,7 @@
 # 823 MB. Both are gone now: `--prod` prunes them, and the migrator survives
 # because it is declared where it is actually used.
 
-FROM node:22-alpine AS build
+FROM node:22-alpine3.24 AS build
 RUN corepack enable
 WORKDIR /repo
 # The MANIFEST COPY is deliberate and is not interchangeable with `COPY . .`:
@@ -41,6 +41,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/app-core/package.json packages/app-core/
 COPY packages/domain/package.json packages/domain/
 COPY packages/editor/package.json packages/editor/
+COPY packages/knowledge-graph/package.json packages/knowledge-graph/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/rule-engine/package.json packages/rule-engine/
 COPY packages/sync-client/package.json packages/sync-client/
@@ -70,7 +71,12 @@ RUN pnpm deploy --prod --filter=@gisik-nokma/server /out
 # everywhere, to fix something only this image cares about.
 RUN rm -rf /out/src /out/test
 
-FROM node:22-alpine AS runtime
+# Alpine minor pinned (not the floating `node:22-alpine`): Alpine 3.25 dropped
+# postgresql16-client, and the client major must match the PG16 server (a v17
+# pg_dump writes `SET transaction_timeout`, which PG16 rejects on restore). Bump
+# the Alpine minor only together with the client major. Build and runtime share
+# the pin so they share one musl. Guarded by 13.1734-13.1736.
+FROM node:22-alpine3.24 AS runtime
 RUN apk add --no-cache postgresql16-client
 WORKDIR /app
 COPY --from=build /out ./

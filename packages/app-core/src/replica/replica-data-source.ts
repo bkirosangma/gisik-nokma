@@ -6,6 +6,7 @@ import type {
   PublishedWorkflowDef,
   StateCategory,
   SubmittedEvent,
+  TicketLinkKind,
   TicketState,
   TicketTypeDef,
   WorkflowDef,
@@ -16,6 +17,7 @@ import {
   PRIORITIES,
   PURGED_OUTBOX_NOTICE,
   isCreatableState,
+  isWithheldLinkEvent,
   statesWithBacklog,
   type Priority,
 } from '@gisik-nokma/domain';
@@ -58,6 +60,7 @@ import type {
   ParentRef,
   PriorityView,
   TicketHistoryEvent,
+  TicketLinkView,
   TicketListView,
   TicketRead,
   TransitionCause,
@@ -367,6 +370,20 @@ const GROUPS_ABSENCES: readonly ReplicaAbsence[] = [
 ];
 
 /**
+ * Knowledge Graph D Task 8 (and Task 9's `getItemConcepts`). Concepts and suggestions are online-only: `concept.*` events are withheld from replica
+ * streams (`audienceClassOf` → `'withheld'`, KG-D Task 3), and D4 (a concept reaches a reader only when they can see
+ * every live item in it) is decided at read time by the server, so a local answer would decide it on a stale copy.
+ */
+const CONCEPTS_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'ConceptView / ConceptHistory / SuggestionView[] / ConceptAudienceResponse / ConceptSummary[]',
+    because:
+      'the local replica holds no concept, suggestion or membership-count rows. Concept events are withheld from replica streams, and D4 is decided per reader at read time by the server, so any local answer would be a concept nobody may be allowed to see',
+    owner: 'Knowledge Graph spec D: online-only by design (the concept reads are server reads, KG-D Task 3)',
+  },
+];
+
+/**
  * Trash series Plan 3 (D9) NARROWED this entry rather than deleting it: the
  * replica now serves the last ONLINE answer (as `DeletedItemsFromCache`), but a
  * device that has never read the list online since then still has nothing it
@@ -431,6 +448,14 @@ const NOTE_SEARCH_ABSENCES: readonly ReplicaAbsence[] = [
   },
 ];
 
+const LINKED_FROM_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'LinkedFromPage (every field)',
+    because: 'the device holds no reference index (proj_references is server-side) and no audience for another person’s notes; an empty page would claim nothing links here',
+    owner: 'Knowledge Graph spec B: a local reference table folded from the replicated bodies, and the note/ticket audiences to filter it', // planner ruling 2026-10-04: matches 12.185's owner rule
+  },
+];
+
 const MY_WORK_ABSENCES: readonly ReplicaAbsence[] = [
   {
     field: 'WorkItem.projectName',
@@ -451,6 +476,15 @@ const ATTENTION_ABSENCES: readonly ReplicaAbsence[] = [
     because:
       'the attention strip is a COMPUTED read (spec §7, "computed, never authored") whose four buckets are defined by the server sweep: `stale` needs a last-touched horizon nothing local records, `due-soon` needs the server\'s IST day boundary rather than the device\'s clock, and `blocked`/`contested` are the only two this store could answer. Serving two of four under one method name would be an attention strip that silently never warns about the other two',
     owner: 'Plan 10: a local attention rule set, deliberately not invented here',
+  },
+];
+
+const HOME_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'HomeResponse (every number)',
+    because:
+      "Home's numbers are a COMPUTED server read over the viewer's visibility and the server's IST day (`classifyDue`); a count over the local replica would disagree with the graph it lights, and with the attention strip it must equal",
+    owner: 'Knowledge Graph spec E: Home is online only',
   },
 ];
 
@@ -670,6 +704,11 @@ export const OFFLINE_BORN_OMISSIONS: Readonly<Record<string, ReplicaAbsence>> = 
 export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> = {
   getMyWorkspaces: MY_WORKSPACES_ABSENCES,
   getGroups: GROUPS_ABSENCES,
+  getConcept: CONCEPTS_ABSENCES,
+  getConceptHistory: CONCEPTS_ABSENCES,
+  getSuggestions: CONCEPTS_ABSENCES,
+  getConceptAudience: CONCEPTS_ABSENCES,
+  getItemConcepts: CONCEPTS_ABSENCES,
   getDeletedItems: DELETED_ITEMS_NOT_CACHED,
   getMembers: MEMBERS_ABSENCES,
   getTicketAttachments: ATTACHMENTS_ABSENCES,
@@ -686,11 +725,13 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   searchNotes: NOTE_SEARCH_ABSENCES,
   getMyWork: MY_WORK_ABSENCES,
   getAttention: ATTENTION_ABSENCES,
+  getHome: HOME_ABSENCES,
   getWorkspaceSettings: WORKSPACE_SETTINGS_ABSENCES,
   getPreferences: PREFERENCES_ABSENCES,
   putPreferences: PREFERENCES_ABSENCES,
   getMyWorkPreferences: MY_WORK_PREFERENCES_ABSENCES,
   putMyWorkPreferences: MY_WORK_PREFERENCES_ABSENCES,
+  getLinkedFrom: LINKED_FROM_ABSENCES,
 };
 
 /* ------------------------------------------------------------------ *
@@ -1223,6 +1264,11 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
   const query: DataSourceQuery & ReplicaOnlyQuery = {
     getMyWorkspaces: () => Promise.reject(new ReplicaGapError('getMyWorkspaces', MY_WORKSPACES_ABSENCES)),
     getGroups: () => Promise.reject(new ReplicaGapError('getGroups', GROUPS_ABSENCES)),
+    getConcept: () => Promise.reject(new ReplicaGapError('getConcept', CONCEPTS_ABSENCES)),
+    getConceptHistory: () => Promise.reject(new ReplicaGapError('getConceptHistory', CONCEPTS_ABSENCES)),
+    getSuggestions: () => Promise.reject(new ReplicaGapError('getSuggestions', CONCEPTS_ABSENCES)),
+    getConceptAudience: () => Promise.reject(new ReplicaGapError('getConceptAudience', CONCEPTS_ABSENCES)),
+    getItemConcepts: () => Promise.reject(new ReplicaGapError('getItemConcepts', CONCEPTS_ABSENCES)),
     getDeletedItems: async () => {
       let body: unknown;
       try {
@@ -1303,6 +1349,32 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       const notes = await replica.listNotesForTicket(workspaceId, ticketId);
       return summariesOf(notes, await attachedTicketsOf(notes));
     },
+    /**
+     * Typed links offline (spec A): computed from confirmed state, both
+     * directions. A ticket the server never sent this device is not in the
+     * replica, which is this device's visibility; a trashed end is skipped
+     * like the online read's `LIVE_TICKET_WHERE`. Keys are null offline, as
+     * every replica-built key here is.
+     */
+    getTicketLinks: async (workspaceId, ticketId) => {
+      const byId = await confirmedById(workspaceId);
+      const me = byId.get(ticketId);
+      if (me === undefined) return [];
+      const view = (other: TicketState, kind: TicketLinkKind, direction: 'out' | 'in'): TicketLinkView => ({
+        kind,
+        direction,
+        ticket: { id: other.id, projectId: other.projectId, key: null, title: titleOf(other), stateCategory: other.stateCategory },
+      });
+      const live = (t: TicketState | undefined): t is TicketState => t !== undefined && (t.deleted ?? null) === null;
+      const out = (me.links ?? []).flatMap((l) => {
+        const o = byId.get(l.targetId);
+        return live(o) ? [view(o, l.kind, 'out')] : [];
+      });
+      const incoming = [...byId.values()].flatMap((o) =>
+        o.id === ticketId || !live(o) ? [] : (o.links ?? []).filter((l) => l.targetId === ticketId).map((l) => view(o, l.kind, 'in')),
+      );
+      return [...out, ...incoming];
+    },
     getNoteComments: async (workspaceId, noteId) => {
       const note = await replica.getNote(noteId);
       if (note === null || note.workspaceId !== workspaceId) return [];
@@ -1346,6 +1418,7 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     },
     getMyWork: () => Promise.reject(new ReplicaGapError('getMyWork', MY_WORK_ABSENCES)),
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
+    getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
     getWorkspaceSettings: () =>
       Promise.reject(new ReplicaGapError('getWorkspaceSettings', WORKSPACE_SETTINGS_ABSENCES)),
     getPreferences: () => Promise.reject(new ReplicaGapError('getPreferences', PREFERENCES_ABSENCES)),
@@ -1356,6 +1429,7 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       Promise.reject(new ReplicaGapError('putMyWorkPreferences', MY_WORK_PREFERENCES_ABSENCES)),
     search: () => Promise.reject(new ReplicaGapError('search', SEARCH_ABSENCES)),
     searchNotes: () => Promise.reject(new ReplicaGapError('searchNotes', NOTE_SEARCH_ABSENCES)),
+    getLinkedFrom: () => Promise.reject(new ReplicaGapError('getLinkedFrom', LINKED_FROM_ABSENCES)),
 
     /**
      * `grouping` is READ AND NOT USED, and that is the shipped view type rather
@@ -1699,6 +1773,10 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
           clientTime: event.clientTime,
           serverTime: event.serverTime,
           seq: event.seq,
+          // Typed-links T4b: the server served this link with its target withheld
+          // (`targetId: null`), so History reads "a ticket you can't see". A real
+          // target carries no label offline: this device holds no key for it.
+          ...(isWithheldLinkEvent(event) ? { linkTarget: null } : {}),
         }));
       return limit === undefined ? kept : kept.slice(0, limit);
     },

@@ -198,6 +198,15 @@ export function visibleTicketsWhere(eff: EffectiveRole, userId: string, params: 
  *    (`AND (t.deleted_at IS NULL OR t.ticket_id IS NULL)`, which a grep for
  *    those words finds and a line number does not keep — it has moved since
  *    this citation was written) — a citation that RESOLVED and was still wrong.
+ *    ⚠ **Re-measured at the Knowledge Graph spec E Task 1 tree (home), from the same
+ *    grep, and every figure above is superseded by this one:** `git grep -n
+ *    "LIVE_TICKET_WHERE" -- apps/server/src` finds **17** executable
+ *    `${LIVE_TICKET_WHERE}` sites across 12 files (this file's own note-attachment
+ *    arm included; the other two hits in this file are docblock text: the earlier paragraph above and this one), **6** array
+ *    members written `LIVE_TICKET_WHERE,` across 5 files (`routes/home.ts`'s
+ *    ticket SELECT is the sixth) and 16 import lines — **23 uses of the
+ *    constant**. The longhand sweep (`deleted_at +IS +NULL`) was NOT re-run
+ *    here: its count above is the earlier tree's.
  *
  * AND it into every SELECT that serves a VIEW. Do NOT add it to
  * `../projections/tickets.ts`'s `getTicketStateFromDb` /
@@ -299,12 +308,14 @@ export function visibleNotesWhere(eff: EffectiveRole, userId: string, params: Sq
   const inheritArm = `(n.scope_mode = 'inherit' AND EXISTS (
       SELECT 1 FROM proj_note_attachments na
       JOIN proj_visibility v ON v.ticket_id = na.ticket_id
-      JOIN proj_tickets t ON t.ticket_id = na.ticket_id
+      JOIN proj_tickets t ON t.ticket_id = na.ticket_id AND t.workspace_id = n.workspace_id
       WHERE na.note_id = n.note_id AND ${LIVE_TICKET_WHERE}
         AND (${ticketAudienceWhere(eff, userId, params)} OR ${assigneeReachWhere(userId, params, 'na.ticket_id')})))`;
   // The audience OR the assignee arm over the attached ticket: an inherit note follows the ticket's
   // readers, and since R1 (case 6.273) the assignee of an attached ticket — or of one it inherits from —
-  // is one of them. Any ONE attached ticket admits (FD7), as in `canReadNote`.
+  // is one of them. Any ONE attached ticket admits (FD7), as in `canReadNote`. Only a ticket of the NOTE's
+  // workspace (18.522): the audience is asked with this workspace's role, and `canReadNote` loads only
+  // those (`ticketIsLive(db, note.workspaceId, …)`), so a link written before 18.500 admits nobody in either.
   const arms = [
     `n.author_id = ${user}`,
     isGuest ? null : `n.scope_mode = 'workspace'`,

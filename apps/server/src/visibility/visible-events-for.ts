@@ -9,6 +9,7 @@ import { rowToEnvelope, type EventRow } from '../ledger/event-store.js';
 import { resolveEffectiveRole } from '../permissions/effective-role.js';
 import { canReadNote, loadNoteForVisibility, noteArmReach } from './can-read-note.js';
 import { canSee } from './can-see.js';
+import { targetSight, withholdEvent } from './withhold-link-targets.js';
 import {
   grantNoticeFor,
   isGrantBackfillTrigger,
@@ -281,6 +282,11 @@ function audienceClassOf(kind: EntityKind): AudienceClass {
       // live on a replica flips this to `'workspace'` (non-guests) in the same change that adds
       // the fold — one line, and the compile-time switch is what makes it a decision.
       return 'withheld';
+    case 'concept':
+      // Knowledge Graph spec D §3.2: a concept's audience is D4's, computed at READ time from its items, and an
+      // event like concept.item_tagged names an item id. No replica folds concepts; the app reads them online
+      // through D4-checked routes. Fail-closed, the group arm's reasoning.
+      return 'withheld';
     case 'note':
       // The notes series' own class (Plan 2 of 6, spec §5.1). Plan 1 returned
       // `'withheld'` here and said why: it shipped no `notes` replica table, so
@@ -432,6 +438,13 @@ async function nowInvisibleTicketsInScope(
  * and id, nothing else. Redacting it here and not there would be two answers to
  * one question.
  *
+ * A link's other end is the exception, by the same rule (typed-links T4b, spec
+ * A §2.4): the read door withholds a link whose target this user cannot see,
+ * where it serves a restricted parent's id. So the ticket arm yields such a
+ * link event with `targetId: null`, and a contest of such a claim with the
+ * gate's cause, at the same `seq` and `workspaceSeq` (`withhold-link-targets.ts`,
+ * with the READER's sight). Each id follows its own read door.
+ *
  * ## Determinism
  *
  * No clock, locale or random source is read, and no caller can make one be
@@ -455,6 +468,9 @@ export async function* visibleEventsFor(
   );
 
   const eff = await resolveEffectiveRole(db, userId, workspaceId);
+  // Typed-links T4b: one memoised `canSee` per drain for link targets (the
+  // READER's sight, never the actor's), used only in the ticket arm below.
+  const sees = targetSight(db, userId);
 
   if (eff.workspaceRole === null) {
     // Not a member NOW. Either they never were — nothing is owed — or this very
@@ -571,7 +587,7 @@ export async function* visibleEventsFor(
               };
             }
           }
-          yield env;
+          yield await withholdEvent(env, sees);
         }
         // NO per-event purge here, and there used to be one — this is the site
         // the controller's ruling on case 6.101 emptied, so the absence is

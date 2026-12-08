@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ISO_DATETIME_REGEX, isRealCalendarDatetime, ulidString } from '../envelope.js';
+import { ISO_DATETIME_REGEX, isRealCalendarDatetime, ulidString, type EventEnvelope } from '../envelope.js';
 import { RANK_KEY_REGEX, isRankKey } from '../rank.js';
 import { dueDateValueSchema, prioritySchema } from '../ticket-types.js';
 
@@ -206,6 +206,50 @@ export const ticketFieldSetPayload = z.object({
 });
 
 export const ticketReparentedPayload = z.object({ newParentId: ulidString.nullable() });
+
+/**
+ * Typed ticket links (Knowledge Graph spec A §2.2). Both events go on the
+ * SOURCE ticket's stream, whoever writes them, so a link has one history.
+ * `relates` is stored as written; its "either direction" rule is the engine's
+ * (`rule-engine/src/checks/links.ts`), not this schema's.
+ */
+export const TICKET_LINK_KINDS = ['blocks', 'relates', 'duplicates'] as const;
+export type TicketLinkKind = (typeof TICKET_LINK_KINDS)[number];
+export const ticketLinkAddedPayload = z.object({ kind: z.enum(TICKET_LINK_KINDS), targetId: ulidString }).strict();
+export const ticketLinkRemovedPayload = z.object({ kind: z.enum(TICKET_LINK_KINDS), targetId: ulidString }).strict();
+export const TICKET_LINK_EVENT_TYPES = ['ticket.link_added', 'ticket.link_removed'] as const;
+export function isTicketLinkEvent(type: string): boolean {
+  return (TICKET_LINK_EVENT_TYPES as readonly string[]).includes(type);
+}
+
+/**
+ * The payload a link event is SERVED with when this viewer may not be told
+ * its target (typed-links T4b; spec A §2.4). Never stored: the ledger holds
+ * the real id, and the server builds this per viewer at every door
+ * (`apps/server/src/visibility/withhold-link-targets.ts`). One constructor and
+ * one key order, so a hidden, a purged and a never-minted target serialise
+ * byte for byte the same. The purge precedent is `redactedTicketCreatedPayload`
+ * (`purge.ts`).
+ */
+export function withheldLinkPayload(kind: TicketLinkKind): { kind: TicketLinkKind; targetId: null } {
+  return { kind, targetId: null };
+}
+
+/** True exactly for a served-withheld link event; `=== null`, as `isRedactedTicketCreated` uses `=== true`. */
+export function isWithheldLinkEvent(env: Pick<EventEnvelope, 'type' | 'payload'>): boolean {
+  if (!isTicketLinkEvent(env.type)) return false;
+  const p = env.payload;
+  return p !== null && typeof p === 'object' && (p as { targetId?: unknown }).targetId === null;
+}
+const READINGS: Record<TicketLinkKind, { out: string; in: string }> = {
+  blocks: { out: 'blocks', in: 'is blocked by' },
+  relates: { out: 'relates to', in: 'relates to' },
+  duplicates: { out: 'duplicates', in: 'is duplicated by' },
+};
+/** How a link reads from one end (spec §2.1). One table for the engine's reasons, History, the app and MCP. */
+export function linkReading(kind: TicketLinkKind, direction: 'out' | 'in'): string {
+  return READINGS[kind][direction];
+}
 
 /** Body is opaque structured-doc JSON — the editor plan owns its schema. */
 export const commentAddedPayload = z.object({ body: z.record(z.string(), z.unknown()) });

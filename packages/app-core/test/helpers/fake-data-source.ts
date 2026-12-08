@@ -1,5 +1,6 @@
 import { builtinTicketTypeDefs, type IngestResult, type SubmittedEvent } from '@gisik-nokma/domain';
 import type { DataSource, DataSourceQuery, ServerStreamFrame, Unsubscribe } from '../../src/data-source.js';
+import { HttpError } from '../../src/online/http.js';
 
 export type IngestScript = (events: SubmittedEvent[]) => IngestResult[] | Promise<IngestResult[]>;
 
@@ -32,6 +33,14 @@ export function createFakeDataSource(
   const query: DataSourceQuery = {
     getMyWorkspaces: async () => [],
     getGroups: async () => [],
+    // These five REJECT with the server's 404 by default rather than answering empty, as their neighbours do: an
+    // empty concept would be one the server never sent (online, `getConcept` re-raises the 404). A case stubs them.
+    // The Concepts row (KG-D Task 9) reads a rejected `getItemConcepts` as "no row", so a sheet case is unaffected.
+    getConcept: async (conceptId) => Promise.reject(new HttpError(404, `/v1/concepts/${conceptId}`)),
+    getConceptHistory: async (conceptId) => Promise.reject(new HttpError(404, `/v1/concepts/${conceptId}/history`)),
+    getSuggestions: async (workspaceId) => Promise.reject(new HttpError(404, `/v1/workspaces/${workspaceId}/suggestions`)),
+    getConceptAudience: async (workspaceId) => Promise.reject(new HttpError(404, `/v1/workspaces/${workspaceId}/concepts/audience`)),
+    getItemConcepts: async (workspaceId) => Promise.reject(new HttpError(404, `/v1/workspaces/${workspaceId}/concepts`)),
     getDeletedItems: async () => [],
     purgedAmong: async () => [],
     getMembers: async () => [],
@@ -65,6 +74,11 @@ export function createFakeDataSource(
     getDeletedNotes: async () => [],
     getNote: async () => null,
     getNotesForTicket: async () => [],
+    // "Linked from" (Knowledge Graph B) defaults to the empty page on the same
+    // argument: a view test that has not stubbed this read is rendering an item
+    // nothing links to, which is the state most items are in.
+    getLinkedFrom: async () => ({ total: 0, items: [], nextCursor: null }),
+    getTicketLinks: async () => [],
     getNoteComments: async () => [],
     getNoteHistory: async () => [],
     getNoteVersion: async () => null,
@@ -90,6 +104,15 @@ export function createFakeDataSource(
     // workspace, which is what a default is for. Overrides that care take it.
     getMyWork: async () => ({ assigned: [], inTransit: [], contested: [], shared: [] }),
     getAttention: async () => [],
+    // Home (Knowledge Graph E Task 3): an empty workspace's answer, with the domain's default window. A default, not
+    // a claim: a case that cares about the numbers overrides it.
+    getHome: async (workspaceId) => ({
+      workspaceId,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      dueSoonDays: 7,
+      counts: { tickets: 0, open: 0, pastDue: 0, dueSoon: 0, members: 0, notes: 0 },
+      ids: { tickets: [], open: [], pastDue: [], dueSoon: [], members: [], notes: [] },
+    }),
     // The server's REAL answer for a workspace nobody has configured, not an
     // invented blank (second wave, Task 6): `getWorkspaceSettings` applies the
     // domain's defaults and answers `provenance: null` when no row exists, so

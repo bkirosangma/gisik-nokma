@@ -80,6 +80,8 @@ export async function eraseRows(db: PoolClient, set: ErasureSet): Promise<void> 
     ['DELETE FROM proj_rollups WHERE parent_ticket_id = ANY($1::text[])', [T]],
     ['DELETE FROM proj_search WHERE ticket_id = ANY($1::text[])', [T]],
     ['DELETE FROM proj_ticket_comments WHERE ticket_id = ANY($1::text[])', [T]],
+    // Typed links (spec A §2.5): a row naming an erased ticket as source OR target.
+    ['DELETE FROM proj_ticket_links WHERE source_id = ANY($1::text[]) OR target_id = ANY($1::text[])', [T]],
     ['DELETE FROM proj_contested WHERE ticket_id = ANY($1::text[])', [T]],
     [`DELETE FROM notifications WHERE payload->>'ticketId' = ANY($1::text[])`, [T]],
     ['DELETE FROM attachments WHERE ticket_id = ANY($1::text[]) OR note_id = ANY($2::text[])', [T, N]],
@@ -88,6 +90,23 @@ export async function eraseRows(db: PoolClient, set: ErasureSet): Promise<void> 
     ['DELETE FROM proj_note_comments WHERE note_id = ANY($1::text[])', [N]],
     ['DELETE FROM proj_note_search WHERE note_id = ANY($1::text[])', [N]],
     ['DELETE FROM search_note_chunks WHERE note_id = ANY($1::text[])', [N]],
+    // KG-D T2: ticket and ticket-comment chunks, by the ticket (a comment row carries its ticket_id).
+    ['DELETE FROM search_item_chunks WHERE ticket_id = ANY($1::text[])', [T]],
+    [
+      `DELETE FROM proj_references
+        WHERE (source_parent_kind = 'ticket' AND source_parent_id = ANY($1::text[]))
+           OR (source_parent_kind = 'note' AND source_parent_id = ANY($2::text[]))
+           OR (target_kind = 'ticket' AND target_id = ANY($1::text[]))
+           OR (target_kind = 'note' AND target_id = ANY($2::text[]))`,
+      [T, N],
+    ],
+    // KG-D T3: a concept's tag naming an erased ticket or note (the concept and its other tags survive).
+    [
+      "DELETE FROM proj_concept_items WHERE (item_kind = 'ticket' AND item_id = ANY($1::text[])) OR (item_kind = 'note' AND item_id = ANY($2::text[]))",
+      [T, N],
+    ],
+    // KG-D T5: a cached suggestion naming an erased ticket or note (ids are ULIDs, so one array holds both kinds).
+    ['DELETE FROM sem_suggestions WHERE item_id && $1::text[] OR item_id && $2::text[]', [T, N]],
     ['DELETE FROM proj_memberships WHERE project_id = ANY($1::text[])', [P]],
     ['DELETE FROM proj_project_prefixes WHERE project_id = ANY($1::text[])', [P]],
     ['DELETE FROM proj_projects WHERE project_id = ANY($1::text[])', [P]],

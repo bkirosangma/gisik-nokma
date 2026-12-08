@@ -335,6 +335,60 @@ input, textarea, select { font-family: inherit; }
   .gn-workspaces__head { grid-template-columns: minmax(0, 1fr); }
   .gn-workspaces__head > .gn-button { grid-column: 1; grid-row: auto; margin-top: 0.5rem; }
 }
+/* Home (Knowledge Graph spec E). The frame copies `.gn-workspaces` (same cap, same top spacing). T3 and T4 add
+   their rules inside the two marked blocks below; nothing is appended at EOF. */
+.gn-home { max-width: 73.75rem; margin: 0 auto; padding-top: 1.625rem; display: grid; gap: 1rem; }
+.gn-home > .gn-page-title { margin: 0; }
+.gn-home__empty, .gn-home__refusal { display: grid; gap: 0.75rem; justify-items: start; }
+/* KG-E T3: numbers. One row of six on desktop, 3×2 at 64rem and below (spec E §2.2: "one row on desktop, or a 3×2 grid
+   on a phone"). 64rem is the app's desktop line, where the nav hands over to the bottom bar; at tablet widths a sixth
+   is too narrow (FIX 1 F4, measured at 641 and 768px: the Due label wrapped and `Restricted` overflowed). The
+   placeholders reuse `.gn-home__number`, and its ONE `min-height`, at every width, holds the padding, the value line,
+   the gap and TWO label lines at the phone density (27.637), so loading and loaded share one box even where a phone's
+   third wraps the label. Past due's warning is an inset 3px edge in `--gn-warning`, a non-text boundary held to 3:1 on
+   `surfaceRaised` (`CONTRAST_PAIRS`); the value ink stays `--gn-text`. */
+.gn-home__numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.625rem; }
+.gn-home__number {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; align-content: start; text-align: start; min-height: 4.75rem;
+  padding: 0.75rem 0.875rem; border: 0; border-radius: var(--gn-radius-card);
+  background: var(--gn-surface-raised); box-shadow: var(--gn-shadow-lift); color: var(--gn-text); cursor: pointer;
+}
+/* The bars stay inside the tile's ONE column (a zero-floor track, so `100%` is the content box, not the bar's own 5rem). */
+.gn-home__number > .gn-skeleton { max-width: 100%; }
+.gn-home__number:disabled { cursor: default; }
+.gn-home__number[aria-pressed='true'] { outline: 2px solid var(--gn-text); outline-offset: 0; }
+.gn-home__number:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-home__number-value { font-size: 1.75rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gn-home__number-label { font-size: 0.8125rem; line-height: 1.25; font-weight: 600; color: var(--gn-text-muted); }
+/* A withheld Members (a guest's `Restricted`) is a state, not a count: the word is set at the workspace card's
+   restricted size, muted, INSIDE the value's line box and on its baseline, so the tile keeps its height, its label
+   lines up with its neighbours', and the word fits a phone's third (FIX 1 F4). */
+.gn-home__number-withheld { font-size: 0.9375rem; font-weight: 600; color: var(--gn-text-muted); }
+.gn-home__number--warn { box-shadow: inset 3px 0 0 var(--gn-warning), var(--gn-shadow-lift); }
+@media (max-width: 64rem) {
+  .gn-home__numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .gn-home__numbers { gap: 0.375rem; }
+  .gn-home__number { padding: 0.5rem 0.625rem; }
+  .gn-home__number-value { font-size: 1.25rem; }
+}
+/* KG-E T4: graph. Under the numbers, ONE row holds the highlight note (first, so it reads right after the numbers, spec
+   E §2.3) and Start from; the view fills the rest. The row is as tall as Start from (2.75rem segments in a 0.25rem
+   track), which holds the note's 2.75rem Show more hops button, so lighting a number does not move the graph. A phone
+   stacks them: the note keeps two lines (a phone has no hop control), Start from under it. */
+.gn-home__graph { display: grid; gap: 0.75rem; min-width: 0; }
+.gn-home__graph-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; min-height: 3.25rem; }
+.gn-home__note { flex: 1 1 20rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; margin: 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--gn-text-muted); }
+.gn-home__from { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.gn-home__from-label { font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); }
+/* The view's canvas height (`.gn-kg__canvas`; 70vh in its phone form), as `GraphPanel`'s loading box keeps it. */
+.gn-home__graph-placeholder { display: block; height: clamp(26rem, 62vh, 46rem); }
+@media (max-width: 40rem) {
+  .gn-home__note { flex-basis: 100%; min-height: 2.5rem; }
+  .gn-home__from { margin-left: 0; }
+  .gn-home__graph-placeholder { height: 70vh; }
+}
 /* ── Task 15, RESOLVING the inversion Task 14 flagged and declined to fix. ──
 
    Both page-specific radius bumps below (`.gn-workspace-list .gn-card`,
@@ -1094,14 +1148,51 @@ input, textarea, select { font-family: inherit; }
    button that should hug its label. */
 .gn-account__appearance { align-items: stretch; gap: 1rem; }
 
-/* At phone width the Style control's three labels (Apple HIG, Minimal, Neumorphic) need ~284px with the shared item's
-   `padding: 0 1rem`, and the card's content is 256px at 320 (12px shell + 20px card padding a side, less the track's own 4px),
-   so the track spilled ~36px out of the card in EVERY style; it only read as a page scroll (scrollWidth 321) in neo, where
-   the selected item is the longest label in weight 600. Half the side padding below 23rem (the card starts being narrower
-   than its labels at about 356px) makes them fit with room to spare. Scoped to this card and this width: the shared
-   `.gn-segmented__item` keeps `0 1rem` for sign-in, inbox, help and the ticket-type editor (20.661). */
-@media (max-width: 23rem) {
-  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; }
+/* At phone width the Style control's three labels (Apple HIG, Minimal, Neumorphic) are wider than the card. Each label is
+   ONE line (the shared `.gn-segmented__item`, kg-walk-fixes-2 item 1, case 27.686), so the track is measured whole: in neo
+   with Neumorphic selected (the longest label in weight 600; Chromium, 2026-10-06) it is 319px at the shared `0 1rem`
+   and 271px at `0 0.5rem`, against a card content of `viewport - 88px` (24px shell + 20px card padding a side), 232px at
+   320. Half the side padding up to 26rem (the whole track fits from 407px); up to 22.4375rem (359px) even the half-padded
+   track is wider than the card, so it scrolls inside itself with a fading edge (`StyleToggle` passes `fade` and
+   `keepSelectedInView`) rather than spilling out of the card. Scoped to this card and these widths: the shared item keeps
+   `0 1rem` for sign-in, inbox, help and the ticket-type editor (20.661). */
+@media (max-width: 26rem) {
+  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; flex-basis: auto; min-width: 0; }
+  .gn-account__appearance .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* From 360px (below it the track scrolls, so the squeeze is moot) the track's own 4px padding and 2px gaps (12px of the 272 at
+   360) are given back to the labels: SF's three labels need 275px there (measured 2026-12-08, Chromium on macOS: 263 of items
+   + 12 of track), which only fitted before because the last item spilled into the track's padding; with the ellipsis on the
+   label that 3px squeeze printed "…" on Apple HIG at 360-363. Padding 2px and no gap leave 267px, so SF and the 315px DejaVu
+   track both fit from 360 with nothing cut. */
+@media (width >= 22.5rem) and (width <= 26rem) {
+  .gn-account__appearance .gn-segmented { padding-inline: 2px; column-gap: 0; }
+}
+@media (max-width: 22.4375rem) {
+  .gn-account__appearance .gn-segmented {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--gn-scroll-fade-size);
+  }
+}
+/* The widths above are measured in SF (macOS). The system stack falls to a WIDER face elsewhere (DejaVu Sans on Linux, measured in
+   Playwright's Linux Chromium: the half-padded track is 315px against a 312px card at 360, the full-padded one 343 against 329 at
+   417), so from 360px up the labels yield instead of spilling the card: the item is sized from its text (`flex-basis: auto`, the
+   three share what is left) and its label, a `.gn-segmented__label` span (a bare text child is an anonymous flex item, which
+   `text-overflow` cannot ellipsise), is cut with an ellipsis past it. Up to 26rem that sits in the half-padding rule above, so
+   the 27.686 control that deletes the padding arm sees the spill; from just past 26rem (`width > 26rem`, no 1px hole at 416/417)
+   it has its own rule here. Where the three fit, as in SF, nothing yields and nothing is clipped. Up to 359px the item keeps
+   its one-line width, because there the track scrolls. The wider arm stops at 30rem: past it the card has room and the three
+   keep their equal thirds. (Case 27.686.) Selectors avoid `.gn-account__appearance .gn-segmented`, the string the 27.686
+   controls delete the padding and scroller arms by. */
+@media (width > 26rem) and (width <= 30rem) {
+  .gn-account__appearance-group .gn-segmented__item { flex-basis: auto; min-width: 0; }
+  .gn-account__appearance-group .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 22.4375rem) {
+  .gn-account__appearance-group .gn-segmented__item { flex: 0 0 auto; min-width: auto; }
+  .gn-account__appearance-group .gn-segmented__label { overflow: visible; }
 }
 
 .gn-account__appearance-group {
@@ -2397,8 +2488,8 @@ input, textarea, select { font-family: inherit; }
    packages/ui/src/ui.css:5810) scaled down, same tokens: `--gn-brand` fill,
    `--gn-text-inverted` glyph, `--gn-radius-card` scaled to the tile's own
    size rather than reused literally (a 20px/14px card radius on a 1.75rem
-   tile reads as a circle, not a tile). Not a link, not a button —
-   decorative furniture this rule's own `aria-hidden` (on the JSX) covers.
+   tile reads as a circle, not a tile). The tile is `aria-hidden` inside the
+   brand LINK (spec E); the link's name comes from its visually-hidden label.
    `LegalNav`'s tile used to be `--gn-accent`-tinted at 30px, its own rule
    further down this file — moved to this ONE tile, `--gn-brand`, a
    deliberate change (owner ruling 2026-09-24, "one component ... used by
@@ -2421,6 +2512,19 @@ input, textarea, select { font-family: inherit; }
    values (17px/22px, already measured legible there) rather than an
    invented new number now that this rule reaches both bars. */
 .gn-nav__wordmark { font-size: 17px; line-height: 22px; font-weight: 800; }
+/* The brand is a LINK to `/` since Knowledge Graph spec E (27.620–27.622). `.gn-nav a` (0,1,1) would give it the
+   muted resting ink, the link padding and a 0.4rem gap; this (0,2,1) rule keeps the brand's own look. The tap
+   floor (`min-height`/`min-width: 2.75rem`) still comes from `.gn-nav a` — on a phone the tile alone is 1.75rem
+   wide, and the floor is what keeps it a 44px target. No `aria-current` arm: the brand never draws the lit-tab
+   look (decision D-E6). */
+.gn-nav a.gn-nav__brand {
+  color: var(--gn-text);
+  padding-inline: 0.25rem;
+  gap: 0.5rem;
+  justify-content: flex-start;
+  font-weight: inherit;
+}
+.gn-nav a.gn-nav__brand:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
 
 /* THE WORKSPACE LINKS' WRAPPER (E4-11; the disclosure itself was retired by UX fixes Task 4, case 23.042).
 
@@ -3264,6 +3368,13 @@ input, textarea, select { font-family: inherit; }
    rather than the statement. Pinned rather than left to inheritance: the line
    above is `display: block` and this span would otherwise ride it. */
 .gn-shell__refusal-wire { display: block; font-weight: 400; }
+/* The wire string is the transport's own `HTTP <status> for <path>`, one unbroken run: unwrapped, a refusal page
+   scrolled sideways at a phone's width (+290 px at 390, the MWG T4 re-check; PENDING row refusal-wire-wrap, planner
+   2026-10-06 00:09). On the PANEL, so the sign-in and profile refusals that hold their text directly wrap too; the
+   Notes dialog's and scope popover's refusals carry a write's `cause.message` the same way (case 27.078). */
+.gn-shell__refusal,
+.gn-notes__dialog-failure,
+.gn-notes__scope-failure { overflow-wrap: anywhere; }
 .gn-shell__expired { margin: 0; padding: 0.75rem 0.9rem; border-radius: var(--gn-radius-control); color: var(--gn-text); background: var(--gn-fill-secondary); box-shadow: inset 4px 0 0 var(--gn-warning); }
 
 /* ── The 404, and the two legal pages ────────────────────────────────────────
@@ -5809,7 +5920,7 @@ input, textarea, select { font-family: inherit; }
 .gn-group-picker__option--create { font-style: italic; }
 .gn-group-picker__notice { margin: 0; font-size: 0.8125rem; color: var(--gn-text-muted); }
 /* The header's title and its Edit sit on one line; the heading keeps its own metrics. */
-.gn-project__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.gn-project__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
 /* The title's Edit on a phone (neo follow-up F-2, case 23.331, audit BRD-06): a 44px outlined circle with the pencil glyph in the
    title's own row. The row stops wrapping so Edit can never drop onto a line of its own (it cost a 44px row), and the title, which
    already ellipsises at <=40rem (`ui.css`), takes what is left. Above 40rem the word shows and the glyph does not. AFTER the base
@@ -5883,7 +5994,6 @@ input, textarea, select { font-family: inherit; }
    column and card) filled with placeholder parts, so these rules only LAY OUT: none names a fill, a border, a shadow or a style. */
 .gn-nav--skeleton { min-height: var(--app-nav-offset); }
 .gn-shell--skeleton .gn-skeleton-region { display: contents; }
-.gn-project__tabs-skeleton { display: flex; gap: var(--gn-space-2); }
 /* inline-flex + min-width: 0, not inline-block: the link is an inline-flex row whose `.gn-nav__label` child truncates with an ellipsis, and a
    block-level wrapper in between stops the label shrinking (the workspace and project names then overlap their neighbours). */
 .gn-nav__pending { display: inline-flex; min-width: 0; max-width: 100%; }
@@ -5896,6 +6006,60 @@ input, textarea, select { font-family: inherit; }
    box of its own: the shape inside it is the real view's container (`.gn-board__rail`, `.gn-list`), and a wrapper that took a box of its
    own would move it relative to the page's other children. Layout only. */
 .gn-project__tab-skeleton, .gn-project__tab-skeleton-body { display: contents; }
+
+/* ── ONE-STEP SWAPS (smoothness-2 G1, 2026-10-03; cases 25.240-25.253) ──
+   A page title's placeholder takes the title's own line box. The eight sites used to pass `height="var(--gn-title-page-size)"`, a
+   variable no stylesheet declares: the height fell back to 1em (16px) where the title is 41px (28px on a phone), and a skeleton that
+   outlives a resize above it carried the whole board down by the difference (board 1440: CLS 0.2115). The two numbers are the
+   `.gn-page-title` / `.gn-project__title` line heights above (2.5625rem; 1.75rem at <=40rem), kept beside each other on purpose.
+   The project title row reserves the Edit button's 2.75rem for every role, so a viewer's row is the same height as an editor's. */
+.gn-skeleton--title { --gn-skeleton-h: 2.5625rem; }
+@media (max-width: 40rem) {
+  .gn-skeleton--title { --gn-skeleton-h: 1.75rem; }
+}
+/* The workflow select's placeholder is hidden where the select is: on a phone the picker lives in the Filters sheet (`ui.css`
+   hides `.gn-project__workflow-select` the same way), and the first frame there is the desktop arm. */
+@media (max-width: 40rem) {
+  .gn-project__header > .gn-project__workflow-slot { display: none; }
+}
+/* The route fallback's control places (`ProjectPageSkeleton`): the real search box's and Create ticket's order, flex and push in the
+   tablet arm of `ui.css` (`.gn-project__search`, `.gn-project__header > .gn-button--primary`), spelled for the placeholders, which
+   must not wear the real controls' fills (the neo search is the sunken field, never a placeholder). The Filters hook is `ui.css`'s own. */
+@media (max-width: 64rem) {
+  .gn-project__search-slot { order: 3; flex: 1 1 0; }
+  .gn-project__header > .gn-project__create-slot { order: 1; margin-left: auto; }
+}
+
+/* ── NOTES AT PHONE WIDTH: ONE LAYOUT FROM THE FIRST FRAME (smoothness-2 G1, 2026-10-03; cases 25.245-25.248; notes 390 CLS 1.05) ──
+   (1) The first paint is the desktop arm (`useNotesPhone` is false until script): the in-flow tree, open on landing, and the drawer
+   toggle. At the phone breakpoint (/help's own, `HELP_PHONE_QUERY`) neither is ever drawn by the phone arm, so CSS removes them from
+   the pre-script frame and nothing leaves the flow when script swaps the arm in (0.17). AFTER the `max-width: 60rem` arm above. */
+@media (max-width: 47.9375rem) {
+  .gn-notes__tree--drawer,
+  .gn-notes__tree--drawer[data-open='true'],
+  .gn-notes__tree-toggle { display: none; }
+}
+/* (2) The bar holds Create note's 2.75rem from the first frame (it appears once the workspaces read answers; 0 -> 44 pushed the body). */
+.gn-notes__bar--reserved { min-height: 2.75rem; }
+/* (2b) The phone panel's head holds the search header's height (the input and the Author / Scope row, two 2.75rem rows and a 0.5rem gap,
+   the same `.gn-notes__search` rules) before the header arrives with the workspaces read: the list below it sat 96px higher until then.
+   At 48rem and up the header is in the page's own header row, which holds the 2.75rem input's height (the h1 line is 41px: 3px). */
+.gn-notes__panel-head--reserved { min-height: 6rem; }
+@media (min-width: 48rem) {
+  .gn-notes__header { min-height: 2.75rem; }
+}
+/* (3) The lists of every workspace arrive together, inside this wrapper: it adds no box of its own. */
+.gn-notes__sections { display: contents; }
+.gn-notes__sections[hidden] { display: none; }
+/* (4) The phone panel has ONE height while open (owner, 2026-10-03: a fixed panel height, not content-sized): the height /help's panel
+   is capped at (`.gn-help__sidebar`, `ui.css`, same two lines), so its top edge never moves as its head, then its lists, arrive. The
+   list is already the panel's one scroller (`.gn-help__nav`). A short list sits in a tall panel with room under it. */
+@media (max-width: 47.9375rem) {
+  .gn-help__sidebar--notes {
+    height: calc(100vh - var(--app-nav-offset, 0px) - max(1rem, env(safe-area-inset-bottom, 0px)) - var(--gn-bar-lift, 0px) - 5.5rem);
+    height: calc(100dvh - var(--app-nav-offset, 0px) - max(1rem, env(safe-area-inset-bottom, 0px)) - var(--gn-bar-lift, 0px) - 5.5rem);
+  }
+}
 
 /* ── SECONDARY SCREEN SKELETONS (smoothness T8; spec S1, §4.3; amendment S-R1). Appended after every earlier rule. Like the route-shell
    block above, these only LAY OUT: none names a fill, a border, a shadow, a colour or a style, so the skeletons stay style-neutral. */

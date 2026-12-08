@@ -10,6 +10,7 @@ import {
   SERVING_GAPS,
   ServingGapError,
   type FoundingGateway,
+  type GraphGateway,
   type InviteAdminGateway,
   type InviteGateway,
   type MyInvitationsGateway,
@@ -78,6 +79,8 @@ export type GatewayStubs = {
   /** Access plan: the exact-email lookup and the outsider door. Same rule: un-stubbed members reject BY NAME. */
   people?: Partial<PeopleGateway>;
   members?: Partial<MembersGateway>;
+  /** Knowledge Graph (spec C): same rule, an un-stubbed ring rejects BY NAME rather than inventing an empty graph. */
+  graph?: Partial<GraphGateway>;
   /**
    * Task 17's caller-scoped invitations. Same rule as every gateway here:
    * un-stubbed members reject BY NAME. A case that mounts `/workspaces` and
@@ -130,10 +133,22 @@ export function stubServices(
     // page treats a rejection as "no tree to show" and falls back to the plain list, so a case that never
     // asked for the grouped view is unaffected by the rejection.
     getGroups: unstubbed('getGroups'),
+    // UNSTUBBED (Knowledge Graph D Task 8): an empty concept, suggestion list or audience would be this helper
+    // inventing an answer the server never gave; the concept panel reads these only once a concept is selected.
+    getConcept: unstubbed('getConcept'),
+    getConceptHistory: unstubbed('getConceptHistory'),
+    getSuggestions: unstubbed('getSuggestions'),
+    getConceptAudience: unstubbed('getConceptAudience'),
+    // KG-D Task 9: every ticket sheet and note page asks it; the Concepts row reads a rejection as "no row".
+    getItemConcepts: unstubbed('getItemConcepts'),
     // Every document render asks this in the background (trash Plan 3); "nothing
     // was purged" is exactly what every page saw before the read existed, so a
     // case that does not care is not made to stub it. A case that does, stubs it.
     purgedAmong: async () => [],
+    // "Linked from" (Knowledge Graph B), on the same argument: every ticket sheet and
+    // note document asks it in the background, and "nothing links here" is what every
+    // page showed before the read existed. A case that cares, stubs it.
+    getLinkedFrom: async () => ({ total: 0, items: [], nextCursor: null }),
     getMembers: unstubbed('getMembers'),
     // A label join must not fail a read, so `[]` (no name known) rather than `unstubbed`.
     getActorNames: async () => [],
@@ -165,6 +180,7 @@ export function stubServices(
     getDeletedNotes: unstubbed('getDeletedNotes'),
     getNote: unstubbed('getNote'),
     getNotesForTicket: unstubbed('getNotesForTicket'),
+    getTicketLinks: unstubbed('getTicketLinks'),
     getNoteComments: unstubbed('getNoteComments'),
     getNoteHistory: unstubbed('getNoteHistory'),
     getNoteVersion: unstubbed('getNoteVersion'),
@@ -204,6 +220,10 @@ export function stubServices(
     // an invented blank and pass.
     getMyWork: unstubbed('getMyWork'),
     getAttention: unstubbed('getAttention'),
+    // UNSTUBBED, the same rule (Knowledge Graph E Task 3): six zeros would be this helper asserting the workspace is
+    // empty — a claim about the world. Home renders a rejection as its own refusal, so a case that never asked for the
+    // numbers is unaffected by it.
+    getHome: unstubbed('getHome'),
     // UNSTUBBED, same rule again (second wave Task 6). The settings screen's
     // whole job is to show what this workspace CHOSE, so a default here would
     // be this helper inventing a choice — `staleDays: 7` with
@@ -250,6 +270,10 @@ export function stubServices(
       remove: unstubbedGateway('members.remove'),
       ...gateways.members,
     } as MembersGateway,
+    graph: {
+      ring: unstubbedGateway('graph.ring'),
+      ...gateways.graph,
+    } as GraphGateway,
     myInvitations: {
       list: unstubbedGateway('myInvitations.list'),
       accept: unstubbedGateway('myInvitations.accept'),

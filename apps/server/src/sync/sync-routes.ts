@@ -4,6 +4,7 @@ import type { LedgerEvent, TicketState, WorkspaceRole } from '@gisik-nokma/domai
 import { resolveEffectiveRole } from '../permissions/effective-role.js';
 import { listVisibleTickets } from '../visibility/visible-tickets.js';
 import { canSee } from '../visibility/can-see.js';
+import { targetSight, withholdEvent, withholdLinks, type TargetSight } from '../visibility/withhold-link-targets.js';
 import { readEntityEvents, rowToEnvelope, type EventRow } from '../ledger/event-store.js';
 import { readLatestSnapshot, type SnapshotProvenance } from '../ledger/snapshot-store.js';
 import { readStreamSeq } from './stream-seq.js';
@@ -30,10 +31,12 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * **This list plus `TICKET_EVENT_TYPES` must equal the registry's whole
  * `entityKind: 'ticket'` set**, or "snapshot + tail ≡ full replay" is false for
  * any ticket whose stream carries the missing type below its snapshot seq. The
- * registry binds TWENTY types to that kind (`vocabulary.ts`; eighteen until
- * MCP-everything T2 registered `comment.edited` and `comment.deleted` against
- * both ticket and note);
- * `TICKET_EVENT_TYPES` is fifteen of them, and the five it omits —
+ * registry binds TWENTY-TWO types to that kind (`vocabulary.ts`; twenty until the
+ * typed-link pair, eighteen until MCP-everything T2 registered `comment.edited` and
+ * `comment.deleted` against both ticket and note; the three `purge.*` types name
+ * `ticket` among four kinds but are the purge pass's, not a ticket stream's, and
+ * are outside this count);
+ * `TICKET_EVENT_TYPES` is seventeen of them, and the five it omits —
  * `visibility.set`, `claim.contested`, `claim.contested_resolved`,
  * `comment.edited`, `comment.deleted` — are exactly the five below that are not
  * also folded. `comment.added` and `attachment.added` appear in both lists on
@@ -42,19 +45,19 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * `comment.added` does (a replica's thread must show the edited text and the
  * deletion), so they travel in full below the cut too (case 26.057).
  *
- * **The pair has moved three times, and BOTH numbers moved together each time**,
+ * **The pair has moved five times, and both numbers moved together every time but one** (18/15 → 20/15 moved only the first: the two comment events are backfilled, not folded),
  * which is why the arithmetic is restated here rather than left to be
  * re-derived: a reader who trusted an old pair would compute the wrong total for
  * the list below and conclude a type was missing. Measured at each commit, not
  * recalled: thirteen and ten before `253436d0`; fifteen and twelve at `253436d0`
  * (Task 2, the closed flag); sixteen and thirteen at `b26d9cd6` (Task 1,
  * `ticket.ranked`); **eighteen and fifteen at `18d7e391`** (the deleted/restored
- * pair); **twenty and fifteen with MCP-everything T2** (the two comment events), which is the pair at HEAD. The numbers in the paragraph above are
- * that last pair, and they stood stale from `18d7e391` until this sentence was
+ * pair); twenty and fifteen with MCP-everything T2 (the two comment events); **twenty-two and seventeen with typed-links T1** (the link pair, which FOLDS into `TicketState.links` and rides the snapshot, so it is deliberately NOT backfilled below), which is the pair at HEAD. The numbers in the paragraph above are
+ * that last pair; the earlier pair stood stale from `18d7e391` until it was
  * corrected. Re-derive them by parsing `vocabulary.ts`'s
  * `domainRegistry.register` blocks for `entityKind: 'ticket'` and by reading
  * `TICKET_EVENT_TYPES`, not by trusting this sentence — the union it describes
- * was checked the same way (eighteen, empty symmetric difference) and is what
+ * was checked the same way (twenty-two, empty symmetric difference) and is what
  * makes the pair load-bearing.
  *
  * The closed flag's two events (backlog/closed spec §1.2, 2026-09-17) —
@@ -81,15 +84,15 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * projection-only `setVisibilityEnv` seed the rest of the fixture uses cannot
  * produce one.
  *
- * *Absence, named rather than implied: the membership rule above is held by
- * this comment and by arithmetic done once, NOT by a check. Nothing fails when
- * a new type is registered against `entityKind: 'ticket'` and added to neither
- * list — it reappears as exactly the defect 12.115 was written for, and
- * silently — and nothing failed while the pair above went stale by two.
- * Deriving this list from the registry instead would close it, but it
- * would also mean 12.94's hardcoded literals and this constant shrink together,
- * which is the property that check exists to deny. Owner: whoever registers the
- * next ticket-entity event type.*
+ * *Absence, named rather than implied: the membership rule above was held by
+ * this comment and by arithmetic done once, and nothing failed while the pair
+ * above went stale by two. It is now held by a check as well: the census
+ * `apps/server/test/census/ticket-vocabulary-census.test.ts` (27.004) fails when
+ * a ticket-entity type is in neither list. The list itself stays hand-written,
+ * for 12.94's reason: deriving it from the registry would make 12.94's
+ * hardcoded literals and this constant shrink together, which is the property
+ * that check exists to deny. Owner: whoever registers the next ticket-entity
+ * event type.*
  */
 export const BOOTSTRAP_BACKFILL_TYPES = [
   'comment.added',
@@ -195,13 +198,20 @@ export type BootstrapResponse = {
  * exporting beats reimplementing for a second reason that is not obvious:
  * closure 4 populates the snapshot's provenance block INSIDE this function, so
  * a caller that reimplements the body would silently serve tickets without it.
+ * The rig's restatement did exactly that until typed-links T4b deleted it.
+ *
+ * **The payload is per viewer** (typed-links T4b, spec A §2.4): `sees` is the
+ * caller's `targetSight`, and a link whose target that viewer cannot see is
+ * withheld from the snapshot's `state.links` (`withholdLinks`) and from every
+ * event, the backfilled contests included (`withholdEvent`).
  */
-export async function bootstrapTicket(client: PoolClient, ticketId: string): Promise<BootstrapTicket> {
+export async function bootstrapTicket(client: PoolClient, ticketId: string, sees: TargetSight): Promise<BootstrapTicket> {
   const snapshot = await readLatestSnapshot(client, 'ticket', ticketId);
   const all = await readEntityEvents(client, 'ticket', ticketId);
   const snapSeq = snapshot?.seq ?? 0;
   const backfill: readonly string[] = BOOTSTRAP_BACKFILL_TYPES;
-  const events = all.filter((e) => e.seq > snapSeq || backfill.includes(e.type));
+  const events: LedgerEvent[] = [];
+  for (const e of all) if (e.seq > snapSeq || backfill.includes(e.type)) events.push(await withholdEvent(e, sees));
   return {
     ticketId,
     snapshot:
@@ -214,7 +224,7 @@ export async function bootstrapTicket(client: PoolClient, ticketId: string): Pro
           // a wrong state downstream, never here.
           {
             seq: snapshot.seq,
-            state: snapshot.state as unknown as TicketState,
+            state: await withholdLinks(snapshot.state as unknown as TicketState, sees),
             // Passed through as read. The server does not recompute it here and
             // could not: the events it was read from are, by definition, below
             // this snapshot's seq and are exactly what this payload omits.
@@ -303,6 +313,7 @@ export async function ticketBootstrapFor(
   client: PoolClient,
   workspaceId: string,
   ticketId: string,
+  viewerId: string,
 ): Promise<TicketBootstrapResponse> {
   // The workspace's definitions WHOLE, not scoped to this ticket's workflows —
   // see the route's docblock for why scoping is where the silent failure lives.
@@ -315,7 +326,7 @@ export async function ticketBootstrapFor(
       ORDER BY workspace_seq`,
     [workspaceId],
   );
-  return { workspaceId, definitions: defRows.map(rowToEnvelope), ticket: await bootstrapTicket(client, ticketId) };
+  return { workspaceId, definitions: defRows.map(rowToEnvelope), ticket: await bootstrapTicket(client, ticketId, targetSight(client, viewerId)) };
 }
 
 export function registerSyncRoutes(
@@ -434,7 +445,7 @@ export function registerSyncRoutes(
           // See the docblock: this is the answer for "never existed" too.
           return await reply.code(404).send({ error: 'not_found' });
         }
-        const body = await ticketBootstrapFor(client, workspaceId, ticketId);
+        const body = await ticketBootstrapFor(client, workspaceId, ticketId, userId);
         await client.query('COMMIT');
         return body;
       } catch (err) {
@@ -494,8 +505,10 @@ export function registerSyncRoutes(
         const definitions = defRows.map(rowToEnvelope);
         const visible = await listVisibleTickets(client, userId, workspaceId);
         const tickets: BootstrapTicket[] = [];
+        // ONE sight per request: a workspace names the same link target many times.
+        const sees = targetSight(client, userId);
         for (const row of visible) {
-          tickets.push(await bootstrapTicket(client, row.ticket_id as string));
+          tickets.push(await bootstrapTicket(client, row.ticket_id as string, sees));
         }
         // The notes this caller may read, in ONE query rather than a per-note
         // pull: `listNotes` answers the readable (non-deleted) set through

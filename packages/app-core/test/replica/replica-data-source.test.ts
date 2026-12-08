@@ -5,6 +5,7 @@ import {
   type IngestResult,
   type LedgerEvent,
   type SubmittedEvent,
+  withheldLinkPayload,
 } from '@gisik-nokma/domain';
 import {
   createOutbox,
@@ -28,6 +29,7 @@ import {
   createReplicaDataSource,
   type ReplicaDataSource,
 } from '../../src/replica/replica-data-source.js';
+import { describeEvent } from '../../src/views/history-copy.js';
 
 /**
  * Plan 10 Task 12 — the replica `DataSource`. Cases 12.172–12.187.
@@ -486,7 +488,7 @@ describe('12.182-12.184 the replica-only surface, and what it confesses', () => 
 });
 
 describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
-  it('12.185 ELEVEN methods refuse, enumerated by id rather than counted', async () => {
+  it('12.185 27.141 27.633 27.520 27.548 TWENTY-TWO methods refuse, enumerated by id rather than counted', async () => {
     const { ds } = await fixture();
     const refusals: Array<[string, () => Promise<unknown>]> = [
       ['getMyWorkspaces', () => ds.query.getMyWorkspaces()],
@@ -494,6 +496,14 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // `REPLICA_GAPS` gained the key at. No replica table folds `group.*` events yet, so the tree refuses
       // rather than answering `[]`, which would claim a workspace with forty groups has none.
       ['getGroups', () => ds.query.getGroups(WS)],
+      // Added by Knowledge Graph D Task 8 (case 27.520), directly under `getGroups`: the position `REPLICA_GAPS` gained
+      // the keys at. Concepts and suggestions are online-only (`audienceClassOf` → `'withheld'`, KG-D Task 3).
+      ['getConcept', () => ds.query.getConcept(newUlid())],
+      ['getConceptHistory', () => ds.query.getConceptHistory(newUlid())],
+      ['getSuggestions', () => ds.query.getSuggestions(WS)],
+      ['getConceptAudience', () => ds.query.getConceptAudience(WS, null, [{ kind: 'ticket', id: newUlid() }])],
+      // Added by Knowledge Graph D Task 9 (case 27.548), directly under `getConceptAudience`, where `REPLICA_GAPS` gained it.
+      ['getItemConcepts', () => ds.query.getItemConcepts(WS, { kind: 'ticket', id: newUlid() })],
       // Added by the trash series (Plan 1 Task 8), directly under
       // `getMyWorkspaces` — the same position `REPLICA_GAPS` gained the key at,
       // for the same order-sensitive reason every other entry here is placed
@@ -526,6 +536,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       ['searchNotes', () => ds.query.searchNotes(WS, 'x', { mode: 'lexical' })],
       ['getMyWork', () => ds.query.getMyWork(WS)],
       ['getAttention', () => ds.query.getAttention(WS)],
+      // Added by Knowledge Graph E Task 3 (case 27.633), directly under `getAttention`: the position `REPLICA_GAPS`
+      // gained the key at. Home's numbers are a computed server read; a local count would disagree with the server's.
+      ['getHome', () => ds.query.getHome(WS)],
       // Added by second wave Task 6. This list is enumerated rather than
       // counted, and it is compared against `Object.keys(REPLICA_GAPS)` below,
       // so adding the method to the replica WITHOUT adding it here reddens this
@@ -538,6 +551,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // the defaults as if they were the person's choice.
       ['getMyWorkPreferences', () => ds.query.getMyWorkPreferences()],
       ['putMyWorkPreferences', () => ds.query.putMyWorkPreferences({ show: ['created'], grouping: 'flat' })],
+      // Added by Knowledge Graph B (case 27.141), LAST because REPLICA_GAPS gained the key last: the local
+      // store holds no reference index, and an empty page would claim nothing links here.
+      ['getLinkedFrom', () => ds.query.getLinkedFrom(WS, { kind: 'ticket', id: newUlid() })],
     ];
     const names: string[] = [];
     for (const [name, call] of refusals) {
@@ -566,9 +582,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
         // property this line holds is that the owner is a NAMED plan the client
         // must change — widening the set to the plans that will actually do the
         // work keeps the property; hard-coding any one of them would have made
-        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`.
+        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`. The Knowledge Graph series (specs A–E) added the FIFTH, naming the spec letter that does the work.
         expect(absence.owner, `${name}: ${absence.field}`).toMatch(
-          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan): /,
+          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan|Knowledge Graph spec [A-E]): /,
         );
       }
       names.push(name);
@@ -584,7 +600,7 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
   /**
    * 19.071 — the trash series' own witness that `getDeletedItems` is among the
    * refusals, matching 18.038's relationship to 12.185: that case is the
-   * ENUMERATION (it already walks `getDeletedItems` as one of the ELEVEN), this
+   * ENUMERATION (it already walks `getDeletedItems` as one of its refusals), this
    * is the plan that minted the read naming its own case id against it.
    *
    * **The brief's own suggested control — "`getMyWorkspaces` resolves" — does
@@ -632,7 +648,8 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
    * `REPLICA_GAPS`), and this is the notes series' own witness that the seven
    * note reads are among them. A case id belongs to the plan that mints it, and
    * 12.185 cannot cite 18.038 for the same reason it cannot cite any other
-   * later plan's id.
+   * later plan's id. (27.141 is in 12.185's title on purpose: Knowledge Graph B
+   * pins its `getLinkedFrom` entry with that same `it` rather than a second pass.)
    *
    * The CONTROL is in the same `it` because a rejection list on its own is
    * satisfied by a source that rejects everything: `getTicketTypes` resolves.
@@ -671,6 +688,25 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
     // separates "the note reads were implemented" from "the gap machinery was
     // switched off".
     await expect(ds.query.search(WS, 'x')).rejects.toBeInstanceOf(ReplicaGapError);
+  });
+
+  it('27.633 getHome refuses with its OWN absence, named for its own method; control: getAttention still refuses with its own', async () => {
+    const { ds } = await fixture();
+    await expect(ds.query.getHome(WS)).rejects.toThrow(/cannot answer getHome:/);
+    const err = await ds.query.getHome(WS).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ReplicaGapError);
+    expect((err as ReplicaGapError).absences).toBe(REPLICA_GAPS['getHome']);
+    expect(REPLICA_GAPS['getHome']?.map((a) => a.field)).toEqual(['HomeResponse (every number)']);
+    // Control: the sibling the gap was copied from still answers with ITS absence, so the legs above are about getHome.
+    const attention = await ds.query.getAttention(WS).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((attention as ReplicaGapError).absences).toBe(REPLICA_GAPS['getAttention']);
+    expect(REPLICA_GAPS['getAttention']).not.toBe(REPLICA_GAPS['getHome']);
   });
 
   it('12.186 subscribe hands its callback a real ClientStreamFrame — the kind useLiveQuery acts on', async () => {
@@ -1551,5 +1587,64 @@ describe('13.1465 boardHierarchyOf — the offline board draws parent/epic, dele
     // Positive control: `epicId` itself is untouched, so a walk that ignored
     // the deleted hop and jumped straight to it would still (wrongly) find it.
     expect(epicId).not.toBe(taskId);
+  });
+});
+
+describe('27.061 typed links offline: both directions from confirmed state', () => {
+  it('27.061 getTicketLinks answers out then in, skipping a never-received and a trashed other end, keys null', async () => {
+    const { ds, replica } = await fixture();
+    const [A, B, C] = [newUlid(), newUlid(), newUlid()];
+    const M = newUlid(); // a real-shaped ULID this replica never received
+    const titles: Record<string, string> = { [A]: 'Chiller', [B]: 'Ice maker', [C]: 'Cold room' };
+    for (const id of [A, B, C]) {
+      await replica.applyServerItem(
+        envelope({ kind: 'ticket', id }, 'ticket.created', { typeId: TYPE_TASK, projectId: PROJECT, parentId: null, title: titles[id] }),
+      );
+    }
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: B }, 'ticket.transitioned', { to: 'doing' }));
+    const link = (source: string, kind: string, targetId: string) =>
+      replica.applyServerItem(envelope({ kind: 'ticket', id: source }, 'ticket.link_added', { kind, targetId }));
+    await link(A, 'blocks', B);
+    await link(C, 'relates', A);
+    await link(A, 'duplicates', M);
+    // N4b (AMEND p11): a link that does not touch A, seeded before the first exact leg.
+    await link(B, 'blocks', C);
+
+    const ticketOf = (id: string, stateCategory: string) => ({ id, projectId: PROJECT, key: null, title: titles[id], stateCategory });
+    expect(await ds.query.getTicketLinks(WS, A)).toEqual([
+      { kind: 'blocks', direction: 'out', ticket: ticketOf(B, 'active') },
+      { kind: 'relates', direction: 'in', ticket: ticketOf(C, 'open') },
+    ]);
+    // N4b control: C's own links read both directions (out before in).
+    expect((await ds.query.getTicketLinks(WS, C)).map((l) => [l.kind, l.direction, l.ticket.id])).toEqual([
+      ['relates', 'out', A],
+      ['blocks', 'in', B],
+    ]);
+    // N4a (AMEND p11): an id this device never received.
+    expect(await ds.query.getTicketLinks(WS, M)).toEqual([]);
+
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: B }, 'ticket.deleted', {}));
+    expect(await ds.query.getTicketLinks(WS, A)).toEqual([{ kind: 'relates', direction: 'in', ticket: ticketOf(C, 'open') }]);
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: C }, 'ticket.deleted', {}));
+    expect(await ds.query.getTicketLinks(WS, A)).toEqual([]);
+  });
+});
+
+describe('27.090 offline History labels a withheld link event', () => {
+  it("27.090 a withheld link event reads linkTarget: null, so describeEvent says \"a ticket you can't see\"; control: a real target carries no linkTarget key", async () => {
+    const { ds, replica, taskId, epicId } = await fixture();
+    // A served copy, never a submitted claim: `envelope` mints through `newSubmittedEvent`, whose
+    // door guard (`test/setup.ts`) would refuse `targetId: null`. Its documented escape hatch.
+    (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads = true;
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.link_added', withheldLinkPayload('blocks')));
+    delete (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads;
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.link_added', { kind: 'relates', targetId: epicId }));
+    const links = (await ds.query.getTicketHistory(taskId)).filter((e) => e.type === 'ticket.link_added');
+    expect(links).toHaveLength(2); // precondition: both stored
+    const [withheld, real] = links;
+    expect(withheld!.linkTarget).toBeNull();
+    expect(describeEvent(withheld!)).toBe("Linked: blocks a ticket you can't see");
+    expect('linkTarget' in real!).toBe(false); // control
+    expect(describeEvent(real!)).toBe('Linked: relates to another ticket');
   });
 });

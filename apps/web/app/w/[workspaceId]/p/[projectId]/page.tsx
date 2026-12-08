@@ -50,6 +50,7 @@ import {
   writeFailureRefusalClass,
 } from '@gisik-nokma/app-core';
 import { TicketEditorSlot, prefetchEditor, uploadAttachmentHttp } from '../../../../../src/editor-slot.js';
+import { TicketGraphTab } from '../../../../../src/knowledge-graph/ticket-graph-tab.js';
 import {
   Avatar,
   Button,
@@ -105,6 +106,7 @@ import { useCanModerateComments } from '../../../../../src/use-can-moderate-comm
 import { useMyWorkspaces } from '../../../../../src/use-my-workspaces.js';
 import { useWorkspaceName } from '../../../../../src/use-workspace-name.js';
 import { useWorkspaceProjects } from '../../../../../src/use-workspace-projects.js';
+import { mayChangeConcepts } from '../../../../../src/workspace-viewer.js';
 import { ticketSheetHint } from '../../../../../src/ticket-sheet-hint.js';
 import {
   ExpiredSessionNotice,
@@ -2442,13 +2444,15 @@ function ProjectBoard() {
                   <p className="gn-project__breadcrumb">{workspaceName}</p>
                 ) : namesPending ? (
                   <p className="gn-project__breadcrumb">
-                    <Skeleton width="8rem" height="1em" />
+                    <Skeleton width="8rem" height="1.125rem" />
                   </p>
                 ) : null}
                 {projectName !== null ? (
                   <ProjectTitle workspaceId={workspaceId} projectId={projectId} projectName={projectName} />
                 ) : namesPending ? (
-                  <Skeleton className="gn-project__title-skeleton" width="14rem" height="var(--gn-title-page-size)" />
+                  <div className="gn-project__title-row">
+                    <Skeleton className="gn-project__title-skeleton gn-skeleton--title" width="14rem" />
+                  </div>
                 ) : null}
                 {/* The SAME component and the SAME word the workspace home's card
                     uses for this state, so the two screens cannot describe one fact
@@ -2580,6 +2584,11 @@ function ProjectBoard() {
                       </option>
                     ))}
                   </select>
+                ) : !isPhone && board.data === null && board.error === null ? (
+                  /* The select's place while the board is on its way (smoothness-2 G1, 25.241): the header grows leftwards when the
+                     select arrives with `board.data`, and the search box beside it moved 184 px. A board with one workflow collapses it. On a phone the
+                     first frame is the desktop arm (`isPhone` is false until script), so the class hides the slot there, as it hides the select. */
+                  <Skeleton shape="block" className="gn-project__workflow-slot" width="10.5rem" height="2.75rem" />
                 ) : null}
                 {/*
                   IN `.gn-project__header`, BESIDE THE FILTERS BUTTON — and the placement
@@ -3709,6 +3718,8 @@ function ProjectBoard() {
           {...(sheetHint !== undefined ? { hint: sheetHint } : {})}
           currentUserId={currentUserId}
           canModerateComments={canModerateComments}
+          // spec D §3.3: a guest's Concepts row is read only; the role is the shared workspaces read's, as the note page's
+          canChangeConcepts={mayChangeConcepts(myWorkspaces.rows?.find((row) => row.id === workspaceId)?.role)}
           /*
             THE ATTACHMENTS — the prop this mount never passed, for the same
             reason `editorSlot` above was never passed: nothing served the read,
@@ -3744,9 +3755,13 @@ function ProjectBoard() {
             caller that mounted no editor gets the read-only fallback, and one
             that mounted this one gets a composer. `apps/web` does not gate it on
             anyone's role — the ingest door is the only party that knows, which
-            is the argument `canSetVisibility` states at length.
+            is the argument `canSetVisibility` states at length. That is the
+            EDITOR's rule only: the Concepts row is gated on the role, by
+            `canChangeConcepts` above, because "no editor" was never a guest.
           */
           editorSlot={TicketEditorSlot}
+          // spec C §1: the fourth tab
+          knowledgeGraphSlot={TicketGraphTab}
           queryTickets={queryTickets}
           resolveTicketHref={resolveTicketHref}
           /*

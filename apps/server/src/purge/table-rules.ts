@@ -140,6 +140,11 @@ export const PURGE_TABLE_RULES: Readonly<Record<string, PurgeTableRule>> = {
   user_notification_preferences: { rule: 'not-entity-bearing', why: 'A person’s muted kinds.' },
   user_my_work_preferences: { rule: 'not-entity-bearing', why: 'A person’s My work Show and Group choices.' },
   proj_ticket_comments: { rule: 'erase', by: ['workspace_id', 'ticket_id'], why: 'Comment bodies.' },
+  proj_ticket_links: {
+    rule: 'erase',
+    by: ['workspace_id', 'source_id', 'target_id'],
+    why: 'Typed links (Knowledge Graph spec A). A row naming an erased ticket at EITHER end goes with it; the projection never re-inserts one (purged registry).',
+  },
   proj_notes: {
     rule: 'rederive',
     by: ['workspace_id', 'note_id', 'home_project_id'],
@@ -156,6 +161,15 @@ export const PURGE_TABLE_RULES: Readonly<Record<string, PurgeTableRule>> = {
     by: ['workspace_id', 'note_id', 'home_project_id'],
     why: 'Erased for the set; a surviving note is re-indexed (Task 7).',
   },
+  proj_references: {
+    rule: 'rederive',
+    by: ['workspace_id'],
+    why: 'Knowledge Graph spec B: rows whose source parent OR target is in the set are deleted (erasure.ts); a survivor that chipped a purged item is replayed so its snippets read Deleted item (survivors.ts).',
+  },
+  projection_backfills: {
+    rule: 'not-entity-bearing',
+    why: 'Knowledge Graph spec B: one marker row per completed one-shot backfill (a projection name, a time, a count); it names no ticket, note, project or person.',
+  },
   proj_note_lexemes: {
     rule: 'rederive',
     by: ['workspace_id'],
@@ -166,6 +180,29 @@ export const PURGE_TABLE_RULES: Readonly<Record<string, PurgeTableRule>> = {
     by: ['workspace_id', 'note_id'],
     why: 'Erased for the set; a surviving note’s chunks are deleted and the embed worker re-chunks it (Task 7).',
   },
+  search_item_chunks: {
+    rule: 'rederive',
+    by: ['workspace_id', 'ticket_id'],
+    why: 'Erased for the set by ticket_id (a comment row carries its ticket); a surviving ticket’s rows are deleted and the embed worker re-chunks it (KG-D Task 2).',
+  },
+  proj_concepts: {
+    rule: 'erase',
+    by: ['workspace_id'],
+    why: 'A workspace’s concepts; erased with it. A concept is never purged on its own (spec D has no concept trash).',
+  },
+  proj_concept_items: {
+    rule: 'erase',
+    by: ['workspace_id'],
+    why: 'Rows naming an erased ticket or note are deleted by eraseRows on (item_kind, item_id); the projection skips a purged item on replay (KG-D Task 3).',
+  },
+  proj_concept_links: { rule: 'erase', by: ['workspace_id'], why: 'Concept-to-concept only; erased with the workspace.' },
+  sem_suggestions: {
+    rule: 'rederive',
+    by: ['workspace_id'],
+    why: 'Rows naming an erased item are deleted by eraseRows; the next job run recomputes (KG-D T5).',
+  },
+  proj_concept_rejections: { rule: 'erase', by: ['workspace_id'], why: 'Hashes only; erased with the workspace.' },
+  sem_job_state: { rule: 'erase', by: ['workspace_id'], why: 'Job bookkeeping; erased with the workspace.' },
   proj_workspaces: { rule: 'erase', by: ['workspace_id'], why: 'The workspace’s lifecycle row.' },
   purged_entities: {
     rule: 'purge-registry',

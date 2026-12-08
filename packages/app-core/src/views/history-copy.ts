@@ -1,3 +1,4 @@
+import { CONCEPT_EVENT_TYPES, linkReading, TICKET_LINK_KINDS, type TicketLinkKind } from '@gisik-nokma/domain';
 import { actorLabel, formatDate } from '../provenance.js';
 import type { TicketHistoryEvent } from '../view-types.js';
 
@@ -61,6 +62,10 @@ export type HistoryCopyContext = {
    * who that person is.
    */
   nameOf?: (userId: string) => string;
+  /** Knowledge Graph spec D: a concept's name for `concept.linked`/`merged` sentences; the id when unknown. */
+  conceptName?: (conceptId: string) => string;
+  /** A tagged item's label (a ticket key + title, a note title); `undefined` when unknown or hidden, so the sentence reads "a ticket" / "a note". */
+  itemLabel?: (kind: 'ticket' | 'note', id: string) => string | undefined;
 };
 
 /** A string field off an opaque payload, or `null` when it is absent or not a string. */
@@ -117,9 +122,9 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
   // is NOT nullish, so `??` passes the empty string straight through and the
   // sentence reads "Assigned to ". Routing through `actorLabel` is the same
   // floor the actor line one span to the right uses, INCLUDING the system-actor
-  // map (`SYSTEM_ACTOR_AUTO_CLOSE` and friends name themselves), so a sentence
-  // and the actor beside it cannot disagree about who somebody is. Caught by
-  // 3.181, which was written for a different reason.
+  // map (`SYSTEM_ACTOR_AUTO_CLOSE` and friends name themselves), so a sentence and the actor beside it cannot
+  // disagree about who somebody is (an `mcp` event's actor line adds "Assistant, for " through `attributionLabel`,
+  // around this same floor). Caught by 3.181, which was written for a different reason.
   const nameOf = (id: string): string => actorLabel(id, ctx.nameOf?.(id));
 
   switch (event.type) {
@@ -222,6 +227,16 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
       }
       return event.type;
     }
+    case 'ticket.link_added':
+    case 'ticket.link_removed': {
+      const kind = str(payload, 'kind');
+      if (kind === null || !(TICKET_LINK_KINDS as readonly string[]).includes(kind)) return event.type;
+      const other =
+        event.linkTarget === null ? "a ticket you can't see"
+        : event.linkTarget?.key ?? 'another ticket';
+      const verb = event.type === 'ticket.link_added' ? 'Linked' : 'Removed link';
+      return `${verb}: ${linkReading(kind as TicketLinkKind, 'out')} ${other}`;
+    }
     case 'claim.contested':
       return 'Conflicting claim recorded';
     case 'claim.contested_resolved': {
@@ -234,7 +249,61 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
       // read as itself here, not as a missing case.
       return resolution === null ? event.type : `Conflicting claim resolved: ${resolution}`;
     }
+    // Knowledge Graph spec D §3.1 (KG-D Task 3): the concept stream's sentences.
+    case 'concept.created': {
+      const name = str(payload, 'name');
+      if (name === null) return event.type;
+      return str(payload, 'fromSuggestion') === null ? `Created the concept ${name}` : `Created the concept ${name} from a suggestion`;
+    }
+    case 'concept.renamed': {
+      const name = str(payload, 'name');
+      return name === null ? event.type : `Renamed the concept to ${name}`;
+    }
+    case 'concept.described':
+      return str(payload, 'summary') === null ? 'Cleared the summary' : 'Changed the summary';
+    case 'concept.item_tagged':
+    case 'concept.item_untagged': {
+      const kind = str(payload, 'itemKind');
+      const id = str(payload, 'itemId');
+      if (kind !== 'ticket' && kind !== 'note') return event.type;
+      // A redacted item (`itemId: ''`, Task 4's history redaction; `str` reads '' as null) reads "a ticket" / "a note".
+      const label = (id === null ? undefined : ctx.itemLabel?.(kind, id)) ?? (kind === 'ticket' ? 'a ticket' : 'a note');
+      return event.type === 'concept.item_tagged' ? `Added ${label}` : `Removed ${label} from the concept`;
+    }
+    case 'concept.linked':
+    case 'concept.unlinked': {
+      const other = str(payload, 'otherId');
+      const relation = str(payload, 'relation');
+      if (other === null || (relation !== 'broader' && relation !== 'related')) return event.type;
+      const name = ctx.conceptName?.(other) ?? other;
+      if (event.type === 'concept.unlinked') return `Removed the link to ${name}`;
+      return relation === 'broader' ? `Set ${name} as a broader concept` : `Linked the related concept ${name}`;
+    }
+    case 'concept.merged': {
+      const into = str(payload, 'intoId');
+      return into === null ? event.type : `Merged into ${ctx.conceptName?.(into) ?? into}`;
+    }
+    case 'concept.deleted':
+      return 'Deleted the concept';
+    // KG-D Task 5: on the workspace stream, hashes only, so there is nothing to name.
+    case 'workspace.concept_suggestion_rejected':
+      return 'Rejected a suggested concept';
     default:
       return event.type;
   }
 }
+
+/**
+ * Every type `describeEvent` has an arm for, in switch order (KG-D T7). The D2 audit reads it to judge each MCP
+ * write tool's `history` leg (`apps/server/test/mcp/d2-audit.test.ts`, 27.517). It is DATA copied from the switch,
+ * so 27.517's app half (`test/history-rendered.test.ts`) holds it to the switch's case labels both ways.
+ */
+export const HISTORY_RENDERED_TYPES: readonly string[] = [
+  'ticket.created', 'ticket.field_set', 'ticket.transitioned', 'visibility.set', 'ticket.assigned',
+  'ticket.collaborator_added', 'ticket.collaborator_removed', 'ticket.workflow_rebound', 'ticket.reparented',
+  'ticket.ranked', 'ticket.closed', 'ticket.reopened', 'ticket.deleted', 'ticket.restored',
+  'comment.added', 'comment.edited', 'comment.deleted', 'attachment.added',
+  'ticket.link_added', 'ticket.link_removed',
+  'claim.contested', 'claim.contested_resolved',
+  ...CONCEPT_EVENT_TYPES, 'workspace.concept_suggestion_rejected',
+];

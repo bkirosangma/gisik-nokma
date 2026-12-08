@@ -3,7 +3,7 @@ import { filterSpecSchema } from '@gisik-nokma/domain';
 import { HttpError } from '../http-client.js';
 import type { Session } from '../session.js';
 import { bodyAsMarkdown } from './markdown-io.js';
-import { readOrNotFound } from './reads.js';
+import { readLinkedFrom, readOrNotFound } from './reads.js';
 
 export type ToolDefinition = {
   name: string;
@@ -65,8 +65,8 @@ export function readTools(session: Session): ToolDefinition[] {
       description:
         'Full-text search across the tickets and notes you can see in one workspace. Returns at most 50 hits ' +
         'and has no pages — narrow the query, `kinds` or the filter rather than expecting a next page. ' +
-        '`kinds` limits it to tickets, notes, or both (the default is both); `mode: "meaning"` ranks notes by ' +
-        'what they say rather than the words they use and answers notes only. ' +
+        '`kinds` limits it to tickets, notes, or both (the default is both); `mode: "meaning"` ranks by ' +
+        'what they say rather than the words they use, for tickets (their title, description and comments) and notes alike. ' +
         'A ticket key such as "CCSO-12" (any case) returns that ticket first, also by a key it held before a ' +
         'prefix change. Use list_tickets when you need to enumerate.',
       inputSchema: { ...searchShape, kinds: z.array(z.enum(['ticket', 'note'])).min(1).optional(), mode: z.enum(['lexical', 'meaning']).optional() },
@@ -150,7 +150,10 @@ export function readTools(session: Session): ToolDefinition[] {
       name: 'get_ticket',
       description:
         'Read one ticket in full: its visibility row, its folded state (assignee, collaborators, ' +
-        'custom fields, transition history), its title, who last moved it, its parent and its rollup. ' +
+        'custom fields, transition history), its title, who last moved it, its parent, its rollup and its typed links ' +
+        '(`links`: kind, direction "out"/"in" and the other ticket, visible ends only). ' +
+        'linkedFrom lists the first 20 tickets, notes and comments you can see that reference this ticket, with the sentence each sits in ' +
+        '(the reference marked [[…]]); total counts only those. ' +
         'A ticket you cannot see is indistinguishable from one that does not exist — both answer not_found.',
       inputSchema: { workspaceId: z.string().min(1), ticketId: z.string().min(1) },
       handler: async (args) => {
@@ -159,13 +162,24 @@ export function readTools(session: Session): ToolDefinition[] {
           session,
           `/v1/workspaces/${encodeURIComponent(parsed.workspaceId)}/tickets/${encodeURIComponent(parsed.ticketId)}`,
           'ticket',
-        )) as { ticketState?: { fields?: Record<string, { value: unknown }> } } & Record<string, unknown>;
+        )) as { ticketState?: { fields?: Record<string, { value: unknown }>; links?: unknown } } & Record<string, unknown>;
+        // Typed links, both directions, visible ends only (typed-links T4): the links route, not the folded outbound `ticketState.links`.
+        const linked = (await readOrNotFound(
+          session,
+          `/v1/workspaces/${encodeURIComponent(parsed.workspaceId)}/tickets/${encodeURIComponent(parsed.ticketId)}/links`,
+          'ticket',
+        )) as { links: Array<{ kind: string; direction: 'out' | 'in'; ticket: { id: string; key: string | null; title: string } }> };
         // The description is a document: answer it as Markdown (with what Markdown cannot show), never as the raw tree.
         const { description, ...fields } = detail.ticketState?.fields ?? {};
+        // One representation of links: `ticketState.links` (outbound ids only) is dropped in favour of `links`.
+        const { links: _outbound, ...state } = detail.ticketState ?? {};
         return {
           ...detail,
-          ...(detail.ticketState === undefined ? {} : { ticketState: { ...detail.ticketState, ...(detail.ticketState.fields === undefined ? {} : { fields }) } }),
+          ...(detail.ticketState === undefined ? {} : { ticketState: { ...state, ...(detail.ticketState.fields === undefined ? {} : { fields }) } }),
           description: bodyAsMarkdown(description?.value ?? null),
+          links: linked.links.map((l) => ({ kind: l.kind, direction: l.direction, ticket: { id: l.ticket.id, key: l.ticket.key, title: l.ticket.title } })),
+          // "Linked from" (Knowledge Graph spec B §4): read last, so a ticket the caller cannot see has already answered not_found.
+          linkedFrom: await readLinkedFrom(session, parsed.workspaceId, { kind: 'ticket', id: parsed.ticketId }),
         };
       },
     },

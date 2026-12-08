@@ -28,13 +28,32 @@ export type SweepEntry = { args: Record<string, unknown>; session?: Partial<Sess
  */
 /** The ticket-detail answer the T9 sweep entries read (`key`, `title`, a rank, a workflow). */
 const TICKET_DETAIL = { key: 'W-1', title: 'A ticket', ticketState: { fields: {}, rank: 'm', workflowId: 'wf' }, rollup: null };
+/** The references route's empty page (KG-B T4: get_ticket and get_note read it). */
+const NO_REFERENCES = { total: 0, items: [], nextCursor: null };
+/** A minimal `SuggestionView` (KG-D T5: `resolve_suggestion` finds it by id). */
+const SWEEP_SUGGESTION = {
+  id: 's',
+  label: 'a · b',
+  terms: ['a', 'b'],
+  score: 1,
+  computedAt: '2026-10-05T10:00:00.000Z',
+  signature: 'a'.repeat(64),
+  itemHashes: ['b'.repeat(32), 'c'.repeat(32), 'd'.repeat(32)],
+  items: [{ kind: 'ticket', id: 't', label: 'T' }],
+};
+/** A minimal `ConceptView` (KG-D T4: every concept tool but the list reads one). */
+const SWEEP_CONCEPT = { id: 'c', name: 'C', summary: '', itemCount: 0, createdBy: 'u', origin: 'web', workspaceId: 'w', createdAt: '2026-10-05T10:00:00.000Z', fromSuggestion: null, items: [], links: [] };
 
 export const SWEEP: Record<string, SweepEntry> = {
   // read begin
   search: { args: { workspaceId: 'w', query: 'q' } },
   search_tickets: { args: { workspaceId: 'w', query: 'q' } },
   list_tickets: { args: { projectId: 'p' } },
-  get_ticket: { args: { workspaceId: 'w', ticketId: 't' } },
+  // Typed links T4: get_ticket also reads the links route, which answers `{ links }`; KG-B T4: and the references route, a `LinkedFromPage`.
+  get_ticket: {
+    args: { workspaceId: 'w', ticketId: 't' },
+    session: { get: async (path) => (path.endsWith('/links') ? { links: [] } : path.includes('/references?') ? NO_REFERENCES : TICKET_DETAIL) },
+  },
   list_members: { args: { workspaceId: 'w' } },
   // read end
   create_ticket: { args: { workspaceId: 'w', projectId: 'p', typeId: 'ty', title: 'A ticket' } },
@@ -64,7 +83,8 @@ export const SWEEP: Record<string, SweepEntry> = {
   // comment end
   // note begin (T7)
   list_notes: { args: { workspaceId: 'w' }, session: { get: async () => ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
-  get_note: { args: { noteId: 'n' }, session: { get: async () => ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
+  // KG-B T4: get_note also reads the references route of the note's workspace.
+  get_note: { args: { noteId: 'n' }, session: { get: async (path) => path.includes('/references?') ? NO_REFERENCES : ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
   create_note: { args: { workspaceId: 'w', title: 'T' }, session: { get: async () => ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
   update_note: { args: { noteId: 'n', title: 'T2' }, session: { get: async () => ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
   link_note: { args: { noteId: 'n', ticketId: 't', action: 'attach' }, session: { get: async () => ({ note: { noteId: 'n', workspaceId: 'w', homeProjectId: '', authorId: 'u', title: 'N', scope: { mode: 'private' }, attachedTickets: [], deleted: false, createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z', body: null }, notes: [], versions: [], body: null }) } },
@@ -88,6 +108,10 @@ export const SWEEP: Record<string, SweepEntry> = {
   restore_ticket: { args: { workspaceId: 'w', ticketId: 't' } },
   get_ticket_history: { args: { ticketId: 't' }, session: { get: async () => ({ ticketId: 't', events: [] }) } },
   rank_ticket: { args: { workspaceId: 'w', ticketId: 't', after: 'n' }, session: { get: async () => TICKET_DETAIL } },
+  link_tickets: {
+    args: { workspaceId: 'w', ticketId: 't', targetId: 'n', kind: 'blocks', action: 'remove' },
+    session: { get: async () => ({ links: [{ kind: 'blocks', direction: 'out', ticket: { id: 'n' } }] }) },
+  },
   // ticket end
   // discovery begin (T10)
   list_ticket_types: { args: { workspaceId: 'w' }, session: { get: async () => ({ ticketTypes: [] }) } },
@@ -118,4 +142,30 @@ export const SWEEP: Record<string, SweepEntry> = {
   // trash begin (T13)
   list_deleted: { args: {} },
   // trash end
+  // graph begin (KG-D T2, T6)
+  graph_neighbours: {
+    args: { center: { kind: 'ticket', id: 't' }, hops: 1 },
+    session: { get: async (path) => (path === '/v1/me/workspaces' ? { workspaces: [{ workspaceId: 'w', name: 'W', prefix: 'W', role: 'owner', archived: false, projects: [] }] } : { hop: 1, items: [], edges: [], frontier: [], truncated: false, cursor: null }) },
+  },
+  graph_path: { args: { from: { kind: 'ticket', id: 't' }, to: { kind: 'note', id: 'n' } }, session: { get: async () => ({ from: 'ticket:t', to: 'note:n', paths: [], items: [] }) } },
+  graph_trace: {
+    args: { from: { kind: 'ticket', id: 't' }, kind: 'blocks', direction: 'out' },
+    session: { get: async () => ({ from: 'ticket:t', kind: 'blocks', direction: 'out', chain: [], items: [], sentences: [] }) },
+  },
+  similar: { args: { workspaceId: 'w', item: { kind: 'ticket', id: 't' } }, session: { get: async () => ({ workspaceId: 'w', item: { kind: 'ticket', id: 't' }, hits: [] }) } },
+  // graph end
+  // concept begin (KG-D T4, T5)
+  list_concepts: { args: { workspaceId: 'w' }, session: { get: async () => ({ workspaceId: 'w', concepts: [] }) } },
+  get_concept: { args: { conceptId: 'c' }, session: { get: async () => SWEEP_CONCEPT } },
+  // KG-D T7 (27.516): these four entries POST (no preview: a create, an add that narrows nobody, an accept), so the
+  // D2 audit's "posts only what it declares" leg runs over each D write tool's events, not over [].
+  manage_concept: { args: { action: 'create', workspaceId: 'w', name: 'C' }, session: { get: async () => SWEEP_CONCEPT } },
+  tag_items: {
+    args: { conceptId: 'c', action: 'add', items: [{ kind: 'ticket', id: 't' }] },
+    session: { get: async (path) => (path.includes('/audience') ? { conceptId: 'c', members: 2, before: 2, after: 2 } : SWEEP_CONCEPT) },
+  },
+  link_concepts: { args: { conceptId: 'c', otherId: 'd', relation: 'related', action: 'add' }, session: { get: async () => SWEEP_CONCEPT } },
+  review_suggestions: { args: { workspaceId: 'w' }, session: { get: async () => ({ workspaceId: 'w', suggestions: [] }) } },
+  resolve_suggestion: { args: { workspaceId: 'w', suggestionId: 's', action: 'accept', name: 'S' }, session: { get: async () => ({ workspaceId: 'w', suggestions: [SWEEP_SUGGESTION] }) } },
+  // concept end
 };

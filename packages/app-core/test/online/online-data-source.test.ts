@@ -395,6 +395,19 @@ describe('3.40 the four answerable reads, at the paths the server registers', ()
     expect(await source.query.getTicket(WORKSPACE, 'nope')).toBeNull();
     expect(await source.query.getMembers(WORKSPACE)).toEqual([]);
   });
+
+  it('27.061 control: online getTicketLinks maps the wire whole, key included; a 404 is []', async () => {
+    const T = newUlid();
+    const OTHER = newUlid();
+    const row = { kind: 'blocks', direction: 'in', ticket: { id: OTHER, projectId: 'p1', key: 'GN-142', title: 'Ice maker', stateCategory: 'active' } };
+    const { fetchImpl } = recordingFetch({ [`/v1/workspaces/${WORKSPACE}/tickets/${T}/links`]: { links: [row] } });
+    const source = createOnlineDataSource({ baseUrl: '', fetchImpl });
+    expect(await source.query.getTicketLinks(WORKSPACE, T)).toEqual([row]);
+    // N3 (AMEND p11): a read 404 is an answer (http.ts: a GET 404 resolves null).
+    const { fetchImpl: none } = recordingFetch({});
+    const gone = createOnlineDataSource({ baseUrl: '', fetchImpl: none });
+    expect(await gone.query.getTicketLinks(WORKSPACE, 'nope')).toEqual([]);
+  });
 });
 
 /**
@@ -1618,5 +1631,83 @@ describe('22.123 getGroups reads the workspace group tree', () => {
     // CONTROL: the same read against a route that answers 404 REJECTS — "no groups" is never inferred from it.
     const refused = createOnlineDataSource({ baseUrl: '', fetchImpl: recordingFetch({}).fetchImpl });
     await expect(refused.query.getGroups(WORKSPACE)).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe('27.548 getItemConcepts, the concepts that hold one item (Knowledge Graph spec D, KG-D Task 9)', () => {
+  const LIST = { workspaceId: 'w', concepts: [{ id: 'c', name: 'Scroll on phones', summary: '', itemCount: 2, createdBy: 'u1', origin: 'web' }] };
+
+  it('27.548 GETs the workspace list filtered by `item=<kind>:<id>` and answers the body\'s `concepts`; control: a note is asked for as a note', async () => {
+    const { fetchImpl, calls } = recordingFetch({ '/v1/workspaces/w/concepts': LIST });
+    const { query } = createOnlineDataSource({ baseUrl: '', fetchImpl });
+    expect(await query.getItemConcepts('w', { kind: 'ticket', id: 't' })).toBe(LIST.concepts);
+    expect(await query.getItemConcepts('w', { kind: 'note', id: 'n' })).toBe(LIST.concepts);
+    expect(calls.map((call) => call.input)).toEqual(['/v1/workspaces/w/concepts?item=ticket%3At', '/v1/workspaces/w/concepts?item=note%3An']);
+    expect(calls.every((call) => call.init?.method === undefined || call.init.method === 'GET')).toBe(true);
+  });
+
+  it('27.548 a 404 (a hidden or trashed item, a non-member) is re-raised as HttpError 404, never an empty list', async () => {
+    const { query } = createOnlineDataSource({ baseUrl: '', fetchImpl: recordingFetch({}).fetchImpl });
+    const err = await query.getItemConcepts('w', { kind: 'ticket', id: 't' }).then(
+      (value) => ({ resolved: value }),
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(HttpError);
+    expect((err as HttpError).status).toBe(404);
+  });
+});
+
+describe('27.520 the four concept reads (Knowledge Graph spec D, KG-D Task 8)', () => {
+  const CONCEPT = { id: 'c', workspaceId: 'w', name: 'Scroll on phones', items: [], links: [] };
+  const EVENT = { id: 'e1', type: 'concept.created', version: 1, payload: { name: 'Scroll on phones' }, actorId: 'u1', origin: 'web', clientTime: '2026-10-06T04:00:00.000Z', serverTime: '2026-10-06T04:00:01.000Z', seq: 7 };
+  const HISTORY = { conceptId: 'c', events: [EVENT] };
+  const SUGGESTIONS = { workspaceId: 'w', suggestions: [{ id: 's1', label: 'drag · column' }] };
+  const AUDIENCE = { conceptId: 'c', members: 9, before: 6, after: 3 };
+  const ANSWERS = {
+    '/v1/concepts/c': CONCEPT,
+    '/v1/concepts/c/history': HISTORY,
+    '/v1/workspaces/w/suggestions': SUGGESTIONS,
+    '/v1/workspaces/w/concepts/audience': AUDIENCE,
+  };
+
+  it('27.520 each read GETs its exact path and answers the unwrapped value; control: no conceptId leaves `conceptId=` out', async () => {
+    const { fetchImpl, calls } = recordingFetch(ANSWERS);
+    const { query } = createOnlineDataSource({ baseUrl: '', fetchImpl });
+    expect(await query.getConcept('c')).toBe(CONCEPT);
+    // the ticket history's event shape, mapped as that one is (`ConceptHistoryResponse`): the body's `events`, not the body
+    expect(await query.getConceptHistory('c')).toEqual([EVENT]);
+    expect(await query.getSuggestions('w')).toBe(SUGGESTIONS.suggestions);
+    expect(await query.getConceptAudience('w', 'c', [{ kind: 'ticket', id: 't' }, { kind: 'note', id: 'n' }])).toBe(AUDIENCE);
+    expect(calls.map((call) => call.input)).toEqual([
+      '/v1/concepts/c',
+      '/v1/concepts/c/history',
+      '/v1/workspaces/w/suggestions',
+      '/v1/workspaces/w/concepts/audience?conceptId=c&add=ticket%3At&add=note%3An',
+    ]);
+    // every one is a read: nothing is posted
+    expect(calls.every((call) => call.init?.method === undefined || call.init.method === 'GET')).toBe(true);
+
+    // CONTROL: a concept that does not exist yet (Confirm's preview) sends no `conceptId=`
+    const none = recordingFetch(ANSWERS);
+    await createOnlineDataSource({ baseUrl: '', fetchImpl: none.fetchImpl }).query.getConceptAudience('w', null, [{ kind: 'ticket', id: 't' }]);
+    expect(none.calls.map((call) => call.input)).toEqual(['/v1/workspaces/w/concepts/audience?add=ticket%3At']);
+  });
+
+  it('27.520 a 404 (absent, hidden, or a guest) is re-raised as HttpError 404 by EACH of the four, never an empty answer', async () => {
+    const { query } = createOnlineDataSource({ baseUrl: '', fetchImpl: recordingFetch({}).fetchImpl });
+    const reads: Array<[string, () => Promise<unknown>]> = [
+      ['getConcept', () => query.getConcept('c')],
+      ['getConceptHistory', () => query.getConceptHistory('c')],
+      ['getSuggestions', () => query.getSuggestions('w')],
+      ['getConceptAudience', () => query.getConceptAudience('w', 'c', [{ kind: 'ticket', id: 't' }])],
+    ];
+    for (const [name, read] of reads) {
+      const err = await read().then(
+        (value) => ({ resolved: value }),
+        (e: unknown) => e,
+      );
+      expect(err, name).toBeInstanceOf(HttpError);
+      expect((err as HttpError).status, name).toBe(404);
+    }
   });
 });

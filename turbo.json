@@ -122,11 +122,35 @@
         "$TURBO_ROOT$/apps/web/app/**",
         "$TURBO_ROOT$/apps/desktop/src/**",
         "$TURBO_ROOT$/apps/mobile/src/**",
+        "$TURBO_ROOT$/packages/knowledge-graph/src/**",
         "$TURBO_ROOT$/apps/*/test/**",
         "$TURBO_ROOT$/packages/*/test/**",
         "$TURBO_ROOT$/apps/*/package.json",
         "$TURBO_ROOT$/packages/*/package.json"
       ]
+    },
+    // KG-C T1: the browser suite drives Chromium against the BUILT knowledge-graph package and reads the stylesheet the view ships.
+    "@gisik-nokma/knowledge-graph-browser#test": {
+      "dependsOn": ["^build"],
+      // The Playwright port (13.2280, 27.360): `ctl gate` exports KG_PW_PORT=3291 and turbo's strict env mode would drop it. A pass-through variable is
+      // not hashed, so the port changes no cache key.
+      "passThroughEnv": ["KG_PW_PORT"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/knowledge-graph/src/**", "$TURBO_ROOT$/packages/ui/src/ui.css"]
+    },
+    // kg-walk-fixes item 3 (27.078): `harness/sheet-errors.tsx` imports the web app's `globals.css` and `shell-refusal.tsx`, and
+    // `apps/web` is not this package's dependency, so `^build` never folds them into the hash: without these an edit to either
+    // replayed a cached green.
+    "@gisik-nokma/workflow-canvas-browser#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/app/globals.css", "$TURBO_ROOT$/apps/web/src/shell-refusal.tsx"]
+    },
+    // The same hole in `typecheck` (13.1719): this package's tsconfig includes `harness`, so tsc follows
+    // `harness/sheet-errors.tsx` into `shell-refusal.tsx` (`tsc --listFiles` lists it), and a change to ShellRefusal's props
+    // must re-check the harness. Only `inputs` differ from the generic `typecheck`. `globals.css` is left out: it carries no
+    // types (`vite/client` declares `*.css`), so it cannot change what tsc reports.
+    "@gisik-nokma/workflow-canvas-browser#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/shell-refusal.tsx"]
     },
     // `reporting-scope-guard.test.ts` walks SEVEN trees (its own `SCANNED_ROOTS`),
     // and three CSS-binding suites read `packages/ui/src/ui.css` — the stylesheet

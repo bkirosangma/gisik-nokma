@@ -95,7 +95,10 @@ import type { Projection } from './registry.js';
  *
  * Two events narrow "never deleted": a purge (`rederiveWorkspaceLexemes`, trash
  * series Plan 2) and a prefix change (above), which re-derive the workspace's
- * vocabulary from its current rows.
+ * vocabulary from its current rows. So does one boot, once: the re-derive of
+ * every workspace's vocabulary (`backfill-note-vocabularies.ts`, 18.526), which
+ * drops the words a pre-fix link to another workspace's ticket left behind, and
+ * with them every word no current row holds.
  */
 
 type NoteSourceRow = {
@@ -245,7 +248,10 @@ async function reindexNotesAttachedInWorkspace(tx: PoolClient, workspaceId: stri
 }
 
 /**
- * `"<key> <title>\n"` per attached LIVE ticket, in ticket-id order.
+ * `"<key> <title>\n"` per attached LIVE ticket of the note's OWN workspace (`workspaceId`), in ticket-id order. A
+ * link to another workspace's ticket, written before 18.500 refused it, indexes nothing (18.522): it would make the
+ * note a hit for that ticket's words, and put them in this workspace's vocabulary. Rows written before this line are
+ * re-derived once at boot (`backfill-note-search-binds.ts`), and then every vocabulary (`backfill-note-vocabularies.ts`).
  *
  * A deleted ticket contributes nothing — its line is dropped rather than kept
  * and marked, because a search hit whose snippet names a ticket the reader
@@ -255,10 +261,10 @@ async function ticketTextOf(tx: PoolClient, workspaceId: string, noteId: string)
   const { rows } = await tx.query<AttachedTicketRow>(
     `SELECT t.ticket_id, t.project_id, t.fields -> 'title' ->> 'value' AS title
        FROM proj_note_attachments na
-       JOIN proj_tickets t ON t.ticket_id = na.ticket_id
+       JOIN proj_tickets t ON t.ticket_id = na.ticket_id AND t.workspace_id = $2
       WHERE na.note_id = $1 AND ${LIVE_TICKET_WHERE}
       ORDER BY t.ticket_id`,
-    [noteId],
+    [noteId, workspaceId],
   );
   // The common case, and the one worth short-circuiting: no attachments means
   // none of the three key reads below runs at all.
@@ -323,7 +329,8 @@ export async function rederiveWorkspaceLexemes(tx: PoolClient, workspaceId: stri
     'SELECT title, body_text, ticket_text FROM proj_note_search WHERE workspace_id = $1 ORDER BY note_id',
     [workspaceId],
   );
-  for (const row of rows) {
-    await insertLexemes(tx, workspaceId, `${row.title} ${row.body_text} ${row.ticket_text}`);
-  }
+  // ONE insert for the workspace, not one per row (18.531: a 1 000-note workspace took 2.2 s with an insert per row,
+  // 0.14 s with one, under the workspace lock).
+  // A space separates words, so the joined text splits into exactly the words the rows give one by one.
+  await insertLexemes(tx, workspaceId, rows.map((row) => `${row.title} ${row.body_text} ${row.ticket_text}`).join(' '));
 }

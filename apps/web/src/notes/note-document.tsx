@@ -5,13 +5,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import type { TicketEditorSlotProps } from '@gisik-nokma/editor';
 import { ReadingProgress, extractReadingMeta, readingTimeMinutes, type ReadingMeta } from '@gisik-nokma/editor/reading';
 import { TicketEditorSlot, exportMarkdown, prefetchEditor, uploadAttachmentHttp } from '../editor-slot.js';
-import { Button } from '@gisik-nokma/ui';
+import { GraphPanel } from '../knowledge-graph/graph-panel.js';
+import { TicketGraphTab } from '../knowledge-graph/ticket-graph-tab.js';
+import { Button, Sheet } from '@gisik-nokma/ui';
+import { kgNodeId } from '@gisik-nokma/knowledge-graph/ids';
 import {
   DeleteDialog,
   TicketSheet,
   actorLabelFrom,
   UNKNOWN_PERSON,
+  LinkedFromSection,
+  ConceptsRow,
   classifyBatch,
+  linkedFromHref,
   makeSubmittedFactory,
   mentionCandidatesOf,
   restoreSeeds,
@@ -29,6 +35,7 @@ import { docToPlainText, type NoteDetail, type NoteSummary } from '@gisik-nokma/
 import { useAppServices, useCurrentUser, useSessionStatus } from '../providers.js';
 import { ShellRefusal } from '../shell-refusal.js';
 import { peopleProps } from '../people-props.js';
+import { mayChangeConcepts } from '../workspace-viewer.js';
 import { buildProjectPageQueryTickets, buildWorkspaceQueryTickets, ticketRefHrefIn } from '../ticket-ref-callbacks.js';
 import { DraftRestoreBanner } from './draft-restore-banner.js';
 import { HistoryPanel } from './history-panel.js';
@@ -72,6 +79,39 @@ const newNoteIds = new Set<string>();
 const NONE: never[] = [];
 export function markNoteAsNew(noteId: string): void {
   newNoteIds.add(noteId);
+}
+
+/**
+ * "Linked from" on a note (Knowledge Graph spec B §3.1). Its own component, not a
+ * query in `NoteDocumentBody`: the body learns the note's workspace only once the
+ * note has loaded, and its early returns come before this mount, so a hook there
+ * would have no workspace to ask with on the first render.
+ */
+function NoteLinkedFrom({
+  dataSource,
+  workspaceId,
+  noteId,
+  nameOf,
+  onNavigate,
+}: {
+  dataSource: DataSource;
+  workspaceId: string;
+  noteId: string;
+  nameOf: (userId: string) => string;
+  onNavigate: (href: string) => void;
+}) {
+  const linkedFrom = useLiveQuery(dataSource, workspaceId, `${noteId}:linked-from`, () =>
+    dataSource.query.getLinkedFrom(workspaceId, { kind: 'note', id: noteId }),
+  );
+  return (
+    <LinkedFromSection
+      page={linkedFrom}
+      loadMore={(cursor) => dataSource.query.getLinkedFrom(workspaceId, { kind: 'note', id: noteId }, cursor)}
+      hrefOf={(row) => linkedFromHref(row, ticketRefHrefIn(workspaceId))}
+      nameOf={nameOf}
+      onNavigate={onNavigate}
+    />
+  );
 }
 
 /**
@@ -600,6 +640,8 @@ function NoteDocumentBody({
   const authorName = useMemo(() => (note === null ? '' : nameOf(note.authorId)), [note, nameOf]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** Spec C §1: the note's Knowledge Graph panel, a byline action like History. Closed, the graph is not mounted. */
+  const [graphOpen, setGraphOpen] = useState(false);
   /**
    * Bumped on any write whose effect a mounted `NoteEditorPane` cannot pick
    * up from a changed PROP alone, and folded into the pane's `key` below —
@@ -632,6 +674,8 @@ function NoteDocumentBody({
    */
   const [markedHere, setMarkedHere] = useState(false);
   const [restoreRefusal, setRestoreRefusal] = useState<string | null>(null);
+  /** The Concepts row's refused write (KG-D Task 9), in the page's one server-refusal shape. */
+  const [conceptRefusal, setConceptRefusal] = useState<string | null>(null);
 
   /**
    * READ or EDIT (smoothness G-3, 25.340–25.349). An existing note opens to read: the rendered document, no
@@ -753,8 +797,29 @@ function NoteDocumentBody({
           else void markdown.then((text) => navigator.clipboard.writeText(text));
         }}
         onOpenHistory={() => setHistoryOpen(true)}
+        onOpenGraph={() => setGraphOpen(true)}
         {...(canEditNow ? { onDelete: () => setDeleting(true) } : {})}
       />
+
+      {/* Knowledge Graph spec D §6 (KG-D Task 9): the note's concepts, directly under the byline on every width. Removing
+          is a member's (spec D §3.3), not only the author's, so it is the workspace role that withholds it, never
+          `canEdit`; a concept's name opens this note's Knowledge Graph, where the concept sits on the first ring. */}
+      {user === null ? null : (
+        <ConceptsRow
+          workspaceId={note.workspaceId}
+          item={{ kind: 'note', id: note.noteId }}
+          dataSource={dataSource}
+          make={makeSubmittedFactory({ actorId: user.id, origin: 'web' })}
+          onRefusal={(r) => setConceptRefusal(r.reason)}
+          readOnly={!mayChangeConcepts(workspace?.role)}
+          onOpenConcept={() => setGraphOpen(true)}
+        />
+      )}
+      {conceptRefusal === null ? null : (
+        <p role="alert" className="gn-refusal gn-refusal--server">
+          {conceptRefusal}
+        </p>
+      )}
 
       {note.deleted ? (
         <div className="gn-notes__deleted-banner" role="status" data-testid="note-deleted-banner">
@@ -818,6 +883,17 @@ function NoteDocumentBody({
         )}
       </div>
 
+      {/* "Linked from" (Knowledge Graph spec B §3.1): in the document flow, desktop and phone.
+          The page's only side column is the `On this page` TOC (notes-page.tsx), empty on a phone;
+          spec C's tabbed side panel is where this moves. */}
+      <NoteLinkedFrom
+        dataSource={dataSource}
+        workspaceId={note.workspaceId}
+        noteId={note.noteId}
+        nameOf={nameOf}
+        onNavigate={(href) => router.push(href)}
+      />
+
       <NoteComments
         workspaceId={note.workspaceId}
         noteId={note.noteId}
@@ -845,6 +921,21 @@ function NoteDocumentBody({
         }}
       />
 
+      {/* The note's Knowledge Graph (spec C §1). The note has no tabbed side panel, so it is built as History is: a byline
+          action that opens a Sheet. `Sheet` renders nothing while closed (`packages/ui/src/components/sheet.tsx:117`), so
+          the graph mounts when it opens and unmounts when it closes: closed, it costs nothing. A ticket opened from it
+          closes the Sheet and opens on this page, as every badge does. */}
+      <Sheet open={graphOpen} title="Knowledge Graph" onClose={() => setGraphOpen(false)}>
+        <GraphPanel
+          centre={kgNodeId('note', note.noteId)}
+          workspaceId={note.workspaceId}
+          onOpenTicket={(id) => {
+            setGraphOpen(false);
+            openTicket(id);
+          }}
+        />
+      </Sheet>
+
       {/* A ticket the locator will not place mounts no sheet at all and
           leaves this sentence in its place — the same arm My Work draws for
           its own `contested` section. */}
@@ -871,10 +962,13 @@ function NoteDocumentBody({
           ticketId={openTicketId}
           currentUserId={currentUserId}
           canModerateComments={workspace?.role === 'owner' || workspace?.role === 'admin'}
+          canChangeConcepts={mayChangeConcepts(workspace?.role)}
           attachments={openTicketAttachments.data ?? undefined}
           attachmentsUnavailable={openTicketAttachments.error ?? undefined}
           onClose={closeTicket}
           editorSlot={TicketEditorSlot}
+          // spec C §1: the fourth tab
+          knowledgeGraphSlot={TicketGraphTab}
           queryTickets={buildProjectPageQueryTickets(dataSource, note.workspaceId, openTicketProjectId)}
           resolveTicketHref={ticketRefHrefIn(note.workspaceId)}
           workspaceName={workspace?.name ?? null}
