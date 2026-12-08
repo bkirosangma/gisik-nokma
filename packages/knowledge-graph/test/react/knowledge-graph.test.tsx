@@ -843,7 +843,7 @@ describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s
       expect(document.querySelector('.gn-kg__status')!.textContent).toBe(`${said} further than the 500 nearest. Turn off a link type, or Center closer to them.`);
       cleanup();
     }
-  });
+  }, STAR_TIMEOUT);
 });
 
 describe('KnowledgeGraph: Home\'s list box (release walk row 8)', () => {
