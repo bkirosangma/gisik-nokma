@@ -105,6 +105,8 @@ async function along(page: Page, ref: string, toward: string, d: number): Promis
 }
 
 test('27.278 trap 10, arrows: the head of a blocks edge is visible just outside the centre card and outside a compact chip; control: the same probe with the edge removed finds no head', async ({ page }) => {
+  // nine redraws, each waiting for the renderer to be still (>= 0.5 s apiece, up to 10 s): 12 s here, past the 120 s budget on a CI runner's software GL
+  test.slow(!!process.env['CI'], 'nine still-waits on SwiftShader: several times slower on the CI runner than on a dev machine');
   await openAdapter(page);
   const centre = await headProbe(page, 'blocks|ticket:t133|ticket:t142');
   expectHead(centre);

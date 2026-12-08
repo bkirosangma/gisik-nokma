@@ -216,9 +216,14 @@ test('27.281 the glide: a new centre tweens the items while the frame (the norma
   for (const f of r.frames) for (const ref of unmoved) if (f[ref]) expect(f[ref]).toEqual(r.start[ref]);
   const moved = Object.keys(r.start).find((ref) => r.end[ref] && Math.hypot(r.end[ref]!.x - r.start[ref]!.x, r.end[ref]!.y - r.start[ref]!.y) > 20)!;
   expect(moved).toBeDefined();
-  const between = (v: number, a: number, b: number) => v > Math.min(a, b) && v < Math.max(a, b);
-  const mid = r.frames.filter((f) => f[moved] && (between(f[moved]!.x, r.start[moved]!.x, r.end[moved]!.x) || between(f[moved]!.y, r.start[moved]!.y, r.end[moved]!.y)));
-  expect(mid.length).toBeGreaterThanOrEqual(3); // control: it eased over several frames (the plan's "frames ≥ 10" in 340 ms, `sigtest.cjs`)
+  // control: the move is a TWEEN, not a jump. `glideFrame` is time-based (320 ms, eased), so how many frames land inside it is the
+  // machine's (SwiftShader paints 4 to 9 locally, 2 on a CI runner); what the glide owns is WHERE a frame lands: one position
+  // strictly between start and end, ON the segment joining them (parameter in (0, 1), no sideways drift). A jump has none.
+  const a = r.start[moved]!, b = r.end[moved]!, len = Math.hypot(b.x - a.x, b.y - a.y);
+  const along = (p: { x: number; y: number }) => ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len);
+  const off = (p: { x: number; y: number }) => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / len;
+  const mid = r.frames.filter((f) => f[moved] && along(f[moved]!) > 0.001 && along(f[moved]!) < 0.999 && off(f[moved]!) < 1e-6 * len);
+  expect(mid.length).toBeGreaterThanOrEqual(1);
   // the frame is the config's own box, not the stage: with `autoRescale: false` and no custom box, Sigma frames by the
   // stage size, which holds still above, so only a resize can tell the two apart
   await page.setViewportSize({ width: 1000, height: 720 });
