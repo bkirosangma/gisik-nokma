@@ -269,6 +269,14 @@ test('27.285 momentum: a drag released while moving coasts on in its direction (
   const drag = async (rest: number) => {
     const at = { x: s.left + s.width * 0.3, y: s.top + s.height * 0.85 };
     const c0 = await camera(page);
+    // The camera AT release is read in the page, by a capture listener that runs before Sigma's own mouseup: a
+    // round trip between the last move and the release would spend Sigma's dragTimeout (100 ms; inertia only when
+    // the mouseup comes within it of the last move), which a slow CI runner did (coast 0, #1165).
+    await page.evaluate(() => {
+      const w = window as unknown as { __atUp: unknown };
+      w.__atUp = null;
+      window.addEventListener('mouseup', () => { w.__atUp = window.__kg.probe!.camera(); }, { capture: true, once: true });
+    });
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     for (let i = 1; i <= 10; i += 1) {
@@ -276,8 +284,9 @@ test('27.285 momentum: a drag released while moving coasts on in its direction (
       await page.waitForTimeout(12);
     }
     if (rest > 0) await page.waitForTimeout(rest);
-    const atRelease = await camera(page);
     await page.mouse.up();
+    const atRelease = (await page.evaluate(() => (window as unknown as { __atUp: unknown }).__atUp)) as Awaited<ReturnType<typeof camera>>;
+    expect(atRelease).not.toBeNull();
     await still(page);
     const end = await camera(page);
     return { dragged: atRelease.x - c0.x, coast: end.x - atRelease.x };
