@@ -99,6 +99,11 @@ test('27.701 CONTROL (browser): the ticket tab and the note panel (the view in a
  * focus then fell to the sheet's first stop. The view hands it to its canvas first.
  */
 async function centreOnT133(page: Page): Promise<void> {
+  // After a Back the view re-centres and re-lays out; under load (a full gate) GN-133 was still moving when its point was
+  // read, and the double-click landed on GN-160 / the GN-133→GN-142 edge (the failure snapshot). Wait for the view and
+  // for GN-133's own point to hold still before reading it.
+  await stillView(page);
+  await waitStill(page, () => page.evaluate(() => window.__kgView.probe!.viewportOf('ticket:t133')));
   const p = await page.evaluate(() => {
     const s = document.querySelector('.gn-kg__stage')!.getBoundingClientRect();
     const v = window.__kgView.probe!.viewportOf('ticket:t133')!;
