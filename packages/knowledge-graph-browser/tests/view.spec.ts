@@ -298,7 +298,8 @@ test('27.329 the edge tooltip: the sentence inside the canvas, clamped at the ri
   await expect(tip).toHaveText('GN-133 blocks GN-142');
   const t3 = await box(page, '.gn-kg__tip');
   expect(t3.right).toBeLessThanOrEqual(canvas.right - 8);
-  // a sentence past the 320 px cap (the tip's max-width, 20rem): near the right edge the clamp uses the CAPPED width, exactly.
+  // a long sentence (47 characters, up to the tip's 320 px cap, `max-width: 20rem` border-box): near the right edge the clamp uses the
+  // tip's MEASURED width, exactly. It is read off the live tip, not assumed: the width is the system font's (SF 314px, DejaVu Sans 320px capped).
   // The view measures against the mount (`.gn-kg__mount`, the image inside the canvas), so the expected left is read off it.
   await panEdgeTo('concept:c1', 'ticket:t142', canvas.right - 20);
   await stillView(page);
@@ -309,8 +310,12 @@ test('27.329 the edge tooltip: the sentence inside the canvas, clamped at the ri
   });
   expect(far.x - mount.left).toBeGreaterThan(mount.width - 342); // the precondition: x + 14 passes the clamp at width 320
   await page.mouse.move(far.x, far.y);
-  await expect(tip).toHaveText('Scroll position on phone sheets includes GN-142'); // 47 characters: an estimate of 349 px, capped at 320
+  await expect(tip).toHaveText('Scroll position on phone sheets includes GN-142'); // 47 characters: the old estimate was 349 px, capped at 320
+  const longTip = await box(page, '.gn-kg__tip');
+  const tipWidth = longTip.right - longTip.left;
+  expect(tipWidth, 'the long sentence is wider than the short one and within the 320px cap').toBeGreaterThan(t3.right - t3.left);
+  expect(tipWidth).toBeLessThanOrEqual(320);
   const left = await page.evaluate(() => Number(/translate\(([-\d.]+)px/.exec((document.querySelector('.gn-kg__tip') as HTMLElement).style.transform)![1]));
-  expect(left).toBe(mount.width - 320 - 8);
+  expect(left).toBeCloseTo(mount.width - tipWidth - 8, 1);
   expect((await box(page, '.gn-kg__tip')).right).toBeLessThanOrEqual(canvas.right);
 });
