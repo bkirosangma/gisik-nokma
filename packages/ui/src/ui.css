@@ -9962,14 +9962,17 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
    The whole pair fits at `0 1rem` from 331px. */
 .gn-group-toggle .gn-segmented__item { flex: 0 1 auto; }
 @media (max-width: 22.5rem) {
-  .gn-group-toggle .gn-segmented__item { padding-inline: 0.625rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .gn-group-toggle .gn-segmented__item { padding-inline: 0.625rem; min-width: 0; }
+  .gn-group-toggle .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 /* The widths above are measured in SF (macOS). Where the system stack falls to a wider face (DejaVu Sans on Linux: the pair is
-   296px against a 272px row at 320, even half-padded), a label yields by ellipsis instead of spilling the row. A pair that fits
-   is untouched: the items are content-sized and only shrink when the row is short. From 361px (the arm above covers 360 and
-   down, and carries the ellipsis there so the 27.686 control that deletes it sees the spill). */
-@media (min-width: 22.5625rem) {
-  .gn-group-toggle .gn-segmented__item { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+   296px against a 272px row at 320, even half-padded), the label (a `.gn-segmented__label` span, since `text-overflow` cannot
+   ellipsise a bare text child) yields by ellipsis instead of spilling the row. A pair that fits is untouched: the items are
+   content-sized and only shrink when the row is short. From just past 22.5rem (`width > 22.5rem`, no 1px hole at 360/361; the
+   arm above covers 360 and down, and carries the ellipsis there so the 27.686 control that deletes it sees the spill). */
+@media (width > 22.5rem) {
+  .gn-group-toggle .gn-segmented__item { min-width: 0; }
+  .gn-group-toggle .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 /* Under neo the pressed segment's bar sits 0.375rem off the item's bottom edge, and a wrapped label's second line ran
    into it. A deeper bottom padding keeps the bar below the text at any line count; one line stays at the 44px floor. */

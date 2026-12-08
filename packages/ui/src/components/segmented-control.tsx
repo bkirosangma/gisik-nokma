@@ -194,7 +194,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
-            {option.label}
+            <span className="gn-segmented__label">{option.label}</span>
           </button>
         );
       })}

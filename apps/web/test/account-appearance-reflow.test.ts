@@ -59,6 +59,15 @@ describe('20.661 the Appearance segmented items fit their card at 320 px', () =>
     // difference: 1rem at rest, half of it only for this card and only when the card is narrower than its labels.
     expect(/\.gn-segmented__item\s*\{[^}]*padding:\s*0 1rem;/.test(UI)).toBe(true);
     expect(/\.gn-account__appearance \.gn-segmented__item\s*\{/.test(WEB.replace(/@media[^{]*\{[\s\S]*?\}\s*\}/g, ''))).toBe(false);
+    // 27.718: the ellipsis lives on the label SPAN (a bare text child of the inline-flex item is an anonymous flex item that
+    // `text-overflow` cannot reach), never on the item; and the wider-face arm (> 26rem, up to 30rem) has the same pair.
+    const label = inMedia(WEB, '(max-width: 26rem)', '.gn-account__appearance .gn-segmented__label');
+    expect(label).toHaveLength(1);
+    expect(label[0]).toMatch(/overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(narrow[0]).not.toMatch(/text-overflow/);
+    const wide = inMedia(WEB, '(width > 26rem) and (width <= 30rem)', '.gn-account__appearance-group .gn-segmented__label');
+    expect(wide).toHaveLength(1);
+    expect(wide[0]).toMatch(/text-overflow:\s*ellipsis;/);
     // The 44px tap floor is height, and is not touched by the narrowing.
     expect(narrow[0]).not.toMatch(/min-height/);
     // Item 1 (27.686) made every label one line, so the track is wider (319px at 0 1rem, 271px at 0 0.5rem in neo): the padding

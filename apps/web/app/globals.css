@@ -1157,7 +1157,16 @@ input, textarea, select { font-family: inherit; }
    `keepSelectedInView`) rather than spilling out of the card. Scoped to this card and these widths: the shared item keeps
    `0 1rem` for sign-in, inbox, help and the ticket-type editor (20.661). */
 @media (max-width: 26rem) {
-  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; flex-basis: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .gn-account__appearance .gn-segmented__item { padding: 0 0.5rem; flex-basis: auto; min-width: 0; }
+  .gn-account__appearance .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* From 360px (below it the track scrolls, so the squeeze is moot) the track's own 4px padding and 2px gaps (12px of the 272 at
+   360) are given back to the labels: SF's three labels need 275px there (measured 2026-12-08, Chromium on macOS: 263 of items
+   + 12 of track), which only fitted before because the last item spilled into the track's padding; with the ellipsis on the
+   label that 3px squeeze printed "…" on Apple HIG at 360-363. Padding 2px and no gap leave 267px, so SF and the 315px DejaVu
+   track both fit from 360 with nothing cut. */
+@media (width >= 22.5rem) and (width <= 26rem) {
+  .gn-account__appearance .gn-segmented { padding-inline: 2px; column-gap: 0; }
 }
 @media (max-width: 22.4375rem) {
   .gn-account__appearance .gn-segmented {
@@ -1169,17 +1178,21 @@ input, textarea, select { font-family: inherit; }
 }
 /* The widths above are measured in SF (macOS). The system stack falls to a WIDER face elsewhere (DejaVu Sans on Linux, measured in
    Playwright's Linux Chromium: the half-padded track is 315px against a 312px card at 360, the full-padded one 343 against 329 at
-   417), so from 360px up the labels yield instead of spilling the card: sized from their text (`flex-basis: auto`, the three share
-   what is left) and ellipsised past it (`min-width: 0`). Up to 26rem that sits in the half-padding rule above, so the 27.686 control
-   that deletes the padding arm sees the spill; from 26.0625rem it has its own rule here. Where the three fit, as in SF, nothing yields and nothing is clipped. Up to
-   359px the item keeps its one-line width, because there the track scrolls. The wider arm stops at 30rem: past it the card has room
-   and the three keep their equal thirds. (Case 27.686.) Selectors avoid `.gn-account__appearance .gn-segmented`, the string the
-   27.686 controls delete the padding and scroller arms by. */
-@media (min-width: 26.0625rem) and (max-width: 30rem) {
-  .gn-account__appearance-group .gn-segmented__item { flex-basis: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+   417), so from 360px up the labels yield instead of spilling the card: the item is sized from its text (`flex-basis: auto`, the
+   three share what is left) and its label, a `.gn-segmented__label` span (a bare text child is an anonymous flex item, which
+   `text-overflow` cannot ellipsise), is cut with an ellipsis past it. Up to 26rem that sits in the half-padding rule above, so
+   the 27.686 control that deletes the padding arm sees the spill; from just past 26rem (`width > 26rem`, no 1px hole at 416/417)
+   it has its own rule here. Where the three fit, as in SF, nothing yields and nothing is clipped. Up to 359px the item keeps
+   its one-line width, because there the track scrolls. The wider arm stops at 30rem: past it the card has room and the three
+   keep their equal thirds. (Case 27.686.) Selectors avoid `.gn-account__appearance .gn-segmented`, the string the 27.686
+   controls delete the padding and scroller arms by. */
+@media (width > 26rem) and (width <= 30rem) {
+  .gn-account__appearance-group .gn-segmented__item { flex-basis: auto; min-width: 0; }
+  .gn-account__appearance-group .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 22.4375rem) {
-  .gn-account__appearance-group .gn-segmented__item { flex: 0 0 auto; min-width: auto; overflow: visible; }
+  .gn-account__appearance-group .gn-segmented__item { flex: 0 0 auto; min-width: auto; }
+  .gn-account__appearance-group .gn-segmented__label { overflow: visible; }
 }
 
 .gn-account__appearance-group {

@@ -49,12 +49,13 @@ function measure(page: Page): Promise<Hosts> {
     const items = (element: HTMLElement) =>
       [...element.querySelectorAll<HTMLElement>('[role="tab"], [role="radio"]')].map((item) => {
         const range = document.createRange();
-        range.selectNodeContents(item);
+        range.selectNodeContents(item.querySelector('.gn-segmented__label') ?? item);
         const r = item.getBoundingClientRect();
         return {
           name: item.textContent ?? '',
           selected: item.getAttribute('aria-selected') === 'true' || item.getAttribute('aria-checked') === 'true',
-          lines: range.getClientRects().length,
+          // Distinct line TOPS, not rect count: an ellipsised line reports a second rect (the cut text) at the SAME top, a wrapped one a new top.
+          lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
           left: r.left,
           right: r.right,
           padLeft: parseFloat(getComputedStyle(item).paddingLeft),
@@ -94,6 +95,14 @@ for (const width of [320, 359, 360, 361, 390, 412, 416, 417, 1280] as const) {
       expect(m.style.group.cw, "the harness card is the live app's: viewport - 88px").toBe(width - 88);
       expect(m.grouping.row.cw, "the harness row is the live app's: viewport - 48px").toBe(width - 48);
     }
+    // A label that yields (wider system face) is ellipsised ON ITS SPAN: the item's bare text child is an anonymous flex item that
+    // `text-overflow` cannot reach. Vacuous where nothing yields (SF), real in DejaVu Sans on Linux.
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.gn-segmented__label')]
+        .filter((label) => label.scrollWidth > label.clientWidth)
+        .map((label) => ({ name: label.textContent, textOverflow: getComputedStyle(label).textOverflow, overflow: getComputedStyle(label).overflowX })),
+    );
+    for (const label of clipped) expect(label, `${label.name}: clipped text ends in an ellipsis`).toMatchObject({ textOverflow: 'ellipsis', overflow: 'hidden' });
     for (const item of [...m.style.items, ...m.theme.items, ...m.grouping.items]) expect(item.lines, `${item.name}: one line`).toBe(1);
 
     // /account's Style.
@@ -145,7 +154,7 @@ for (const width of [320, 359, 360, 361, 390, 412, 416, 417, 1280] as const) {
     if (width === 320) {
       // CONTROLs, same leg: the scroller arm gone, Style spills its card; the Group arm gone, the pair spills its row.
       expect(await dropRules(page, 'gn-account__appearance .gn-segmented', '22.4375rem'), 'the scroller arm was found and deleted').toBe(1);
-      expect(await dropRules(page, 'gn-group-toggle .gn-segmented__item', '22.5rem'), 'the Group arm was found and deleted').toBe(1);
+      expect(await dropRules(page, 'gn-group-toggle .gn-segmented__item', '(max-width: 22.5rem)'), 'the Group arm was found and deleted').toBe(1);
       const bare = await measure(page);
       expect(bare.style.card.sw, 'CONTROL: without the scroller Style spills its card at 320').toBeGreaterThan(bare.style.card.cw);
       expect(bare.grouping.row.sw, 'CONTROL: without the arm the Group pair spills its row at 320').toBeGreaterThan(bare.grouping.row.cw);

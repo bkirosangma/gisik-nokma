@@ -27,7 +27,7 @@ function startFrom(page: Page): Promise<{ sw: number; cw: number; options: Optio
     const options = [...track.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => {
       const box = tab.getBoundingClientRect();
       const range = document.createRange();
-      range.selectNodeContents(tab);
+      range.selectNodeContents(tab.querySelector('.gn-segmented__label') ?? tab);
       const text = range.getBoundingClientRect();
       const after = getComputedStyle(tab, '::after');
       const bar =
