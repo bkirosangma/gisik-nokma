@@ -10,7 +10,7 @@ import { KnowledgeGraph } from '../../src/react/knowledge-graph.js';
 import type { GraphRingQuery, GraphSource, KnowledgeGraphProps, ScopeChoices } from '../../src/react/types.js';
 import { item } from '../engine/fixture.js';
 import { fakeRenderer } from './fake-renderer.js';
-import { fixtureSource, type FixtureOptions } from './fixture/fixture-source.js';
+import { fixtureSource, gate, type FixtureOptions } from './fixture/fixture-source.js';
 
 /*
  * The view over a fake renderer (cases 27.313–27.326, 27.365–27.367, 27.661–27.664, 27.669). The source is a test-only copy of the browser harness's
@@ -180,15 +180,18 @@ describe('KnowledgeGraph: rings, cache and race (spec C §2.2, §2.3)', () => {
   });
 
   it('27.318 Review Focus 2: two centre changes in quick succession draw only the second; a late answer for the first is never drawn', async () => {
-    const { fake, fx, rerender } = setup({ centre: T('t118') }, { delayFor: (q) => (q.center === T('t118') ? 300 : 0) });
+    const late118 = gate(); // t118's answers are held until AFTER the second centre has drawn, whatever the machine's speed
+    const { fake, fx, rerender } = setup({ centre: T('t118') }, { delayFor: (q) => (q.center === T('t118') ? late118.wait : 0) });
     // the t118-only items, from the two fixture walks (rings 1–3 each): asserted non-empty, or "none of them" holds of anything
     const reach = (c: string) => new Set(walk(fx.all, c, new Set(CHIP_GROUPS), 3, () => true).order);
     const of133 = reach(T('t133'));
     const only118 = [...reach(T('t118'))].filter((r) => !of133.has(r));
     expect(only118.length).toBeGreaterThan(0);
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(fx.log.some((q) => q.center === T('t118'))).toBe(true)); // the first request is out (and held)
     rerender({ centre: T('t133') });
-    await new Promise((r) => setTimeout(r, 600));
+    await waitFor(() => expect(fake.calls.some((c) => c.nodes.some((n) => n.ref === T('t133') && n.center))).toBe(true));
+    late118.release(); // now the first centre's answer arrives late
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)); }); // let it land (and, if the guard were missing, draw)
     expect(fx.log.some((q) => q.center === T('t118'))).toBe(true); // the late request was made
     const at = fake.calls.findIndex((c) => c.nodes.some((n) => n.ref === T('t133') && n.center));
     expect(at).toBeGreaterThanOrEqual(0);
@@ -278,11 +281,13 @@ describe('27.689 a failed FIRST ring is the graph\'s failure, and the view state
   });
 
   it('27.689 while ring 1 is out nothing is counted either (no "0 items"); control: once it lands, the count and the chip counts read', async () => {
-    const { fake } = setup({}, { delayFor: (q) => (q.hops === 1 ? 150 : 0) });
+    const ring1 = gate();
+    const { fake } = setup({}, { delayFor: (q) => (q.hops === 1 ? ring1.wait : 0) });
     expect(screen.getByText('Loading the Knowledge Graph')).toBeInTheDocument();
     expect(count()).toBe('\u00a0'); // no count, but the line is held (a no-break space), so the bar keeps its height
     expect(chipCounts()).toEqual([]);
     expect(canvasName()).toBe('Knowledge Graph');
+    ring1.release();
     await drawn(fake, T('t126'));
     expect(count()).toMatch(/^[1-9]\d* items within 2 hops/);
     expect(chipCounts()).toHaveLength(CHIP_GROUPS.length);
@@ -300,21 +305,29 @@ describe('27.689 a failed FIRST ring is the graph\'s failure, and the view state
   });
 });
 
+/** The two 500-node stars (27.326, 27.707) draw ~1000 items through jsdom: ~1 s on a laptop, but several times that on a shared CI runner, where they overran the
+ * 20 s package budget. They wait on conditions, not clocks, so a generous per-test ceiling costs nothing when they are fast. */
+const STAR_TIMEOUT = 90_000;
+
 describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
   it('27.320 before ring 1 answers the skeleton and the canvas are both there; control: after it the skeleton is gone', async () => {
-    const { fake } = setup({}, { delayFor: (q) => (q.hops === 1 ? 150 : 0) });
+    const ring1 = gate(); // ring 1 answers when released, not after a clock
+    const { fake } = setup({}, { delayFor: (q) => (q.hops === 1 ? ring1.wait : 0) });
     expect(screen.getByText('Loading the Knowledge Graph')).toBeInTheDocument();
     expect(document.querySelector('.gn-kg__canvas')).not.toBeNull();
+    ring1.release();
     await drawn(fake, T('t126'));
     expect(screen.queryByText('Loading the Knowledge Graph')).toBeNull();
     expect(document.querySelector('.gn-kg__canvas')).not.toBeNull();
     cleanup();
     // a later hop still out: ring 1 is drawn, so no skeleton
-    const late = setup({}, { delayFor: (q) => (q.hops === 2 ? 300 : 0) });
+    const ring2 = gate(); // held until the test releases it: "ring 2 has not answered" is a fact, not a race against a timer
+    const late = setup({}, { delayFor: (q) => (q.hops === 2 ? ring2.wait : 0) });
     await drawn(late.fake, T('t118'));
     expect(hopsOf(late.fx.log)).toEqual([1, 2]);
     expect(refsOf(late.fake.last())).not.toContain(T('t125')); // GN-125 is hop 2: ring 2 has not answered
     expect(screen.queryByText('Loading the Knowledge Graph')).toBeNull();
+    ring2.release();
     // a config change (a phone/desktop switch) remounts the renderer, and the NEW one is fed the graph it missed: every ring in
     // first, so the only draw left to come is the re-feed (the phone's one hop is already in the cache: no request)
     await drawn(late.fake, T('t126'));
@@ -736,7 +749,7 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
     act(() => o.fake.pick({ kind: 'node', ref: f1.ref, double: false }));
     await waitFor(() => expect(status()).toBe('GN-3 is in the fog. Center on GN-2 to reach it.'));
     expect(o.fake.last().states.selected).toBe(a.ref);
-  });
+  }, STAR_TIMEOUT);
 
   it('27.326 the count line, literal: two hops, a project chosen, a capped world, a phone; control: one hop is singular', async () => {
     const a = setup();
@@ -805,7 +818,7 @@ describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s
       await waitFor(() => expect(count()).toBe(`${noun}${tail}, 1 more in the fog (1 outside the scope)`));
       cleanup();
     }
-  });
+  }, STAR_TIMEOUT);
 
   it('27.707 the "further out" sentence agrees with its number: 1 item is, 2 items are', async () => {
     // the 600-star above, smaller: k children, each with one child. The centre and 499 children are the 500 clear; the other
