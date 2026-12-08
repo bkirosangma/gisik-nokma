@@ -749,7 +749,7 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
     act(() => o.fake.pick({ kind: 'node', ref: f1.ref, double: false }));
     await waitFor(() => expect(status()).toBe('GN-3 is in the fog. Center on GN-2 to reach it.'));
     expect(o.fake.last().states.selected).toBe(a.ref);
-  }, STAR_TIMEOUT);
+  });
 
   it('27.326 the count line, literal: two hops, a project chosen, a capped world, a phone; control: one hop is singular', async () => {
     const a = setup();
@@ -791,7 +791,7 @@ describe('KnowledgeGraph: states, keys and the trail (spec C §3, §6)', () => {
     const one = setup({ hops: 1 });
     await drawn(one.fake, T('t125'));
     expect(count()).toBe('11 items within 1 hop, 11 more in the fog');
-  });
+  }, STAR_TIMEOUT);
 });
 
 describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s walk note, 16:50)', () => {
@@ -818,7 +818,7 @@ describe('KnowledgeGraph: the count says "1 item", as it says "1 hop" (lane 2\'s
       await waitFor(() => expect(count()).toBe(`${noun}${tail}, 1 more in the fog (1 outside the scope)`));
       cleanup();
     }
-  }, STAR_TIMEOUT);
+  });
 
   it('27.707 the "further out" sentence agrees with its number: 1 item is, 2 items are', async () => {
     // the 600-star above, smaller: k children, each with one child. The centre and 499 children are the 500 clear; the other
