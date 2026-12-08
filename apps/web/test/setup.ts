@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { clearLiveQueryCache } from '@gisik-nokma/app-core';
 import '@testing-library/jest-dom/vitest';
@@ -12,6 +12,11 @@ import '@testing-library/jest-dom/vitest';
  * toggle was still mounted and still carrying its own aria-label.
  */
 afterEach(cleanup);
+
+/** `waitFor` / `findBy*` wait for a condition, not for a clock: Testing Library's 1000 ms default is a ceiling on how slow a machine may be, and a
+ * shared CI runner (several times slower than a laptop) blew through it (18.199: the lazy editor body had not mounted yet). 10 s costs
+ * nothing when the condition holds (it polls and returns at once); a broken test still fails, only later. Under the per-test 20 s `testTimeout`. */
+configure({ asyncUtilTimeout: 10_000 });
 
 /**
  * EVERY case starts with no remembered state.
