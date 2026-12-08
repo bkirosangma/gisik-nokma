@@ -154,7 +154,7 @@ describe('28.186 a note linked to a draft is the author\'s alone (R66, Q16)', ()
 
     // The world is the one under test, not an empty one: none of the three erased ids has a row, every attach is
     // still in its note's ledger (the erasure keeps the notes and their events, 28.185), and the ledger remains are
-    // the ones the predicate reads (`migrations/1791600000000_drafts.sql:54-60`).
+    // the ones the predicate reads (`migrations/1792600000000_drafts.sql:54-60`).
     for (const id of [d, q, r]) expect((await db.pool.query('SELECT 1 FROM proj_tickets WHERE ticket_id = $1', [id])).rowCount, id).toBe(0);
     for (const noteId of [n, nq, nr]) {
       expect(

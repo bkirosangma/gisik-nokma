@@ -1500,7 +1500,7 @@ describe('29.406-29.409 a stale row written after the boot pass read its due set
  * 18:31). A rolling deploy runs the OLD instance's `overwriteSnapshot` beside the new code, and its DO UPDATE sets
  * neither `fold_version` nor `write_token`. On a ticket row the new instance has already restated it writes old-shape
  * state (no work periods), and the row would keep the current fold and its old `created_at`, which neither the due
- * query nor ruling E sees. Migration `1792100300000_snapshots-write-token.sql` handles that write in the database:
+ * query nor ruling E sees. Migration `1792800300000_snapshots-write-token.sql` handles that write in the database:
  * every new writer sets a fresh `write_token`, and a BEFORE UPDATE trigger demotes a ticket-row update that leaves the
  * token as it was (`fold_version` 1, `created_at` the write's own clock), so ruling E refuses the row and the next pass
  * restates it. The same migration makes `created_at`'s default the insert's own clock, for an old instance's INSERT.

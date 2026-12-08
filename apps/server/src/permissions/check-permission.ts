@@ -6,7 +6,7 @@ import {
   membershipRevokedPayload,
   noteAttachedPayload,
   noteCreatedPayload,
-  noteDetachedPayload,
+  noteDetachedPayload, noteMovedPayload,
   projectCreatedPayload,
   projectUpdatedPayload,
   istDayOf,
@@ -15,6 +15,7 @@ import {
   ticketCreatedPayload,
   ticketLinkAddedPayload,
   ticketReparentedPayload,
+  ticketTransitionedPayloadSchema,
   visibilitySetPayload,
   draftAllows,
   draftNotAllowedReason,
@@ -29,6 +30,7 @@ import { canSee, getResolvedVisibility } from '../visibility/can-see.js';
 import { canOpen, ticketAccess } from '../visibility/can-open.js';
 import { canReadNote, loadNoteForVisibility, noteArmReach } from '../visibility/can-read-note.js';
 import { checkCommentAuthority } from './check-comment-authority.js';
+import { checkConceptPermission, checkSuggestionRejection } from './check-concept.js';
 import { checkLifecycle } from './check-lifecycle.js';
 import { hasProjectAdminRights, resolveEffectiveRole, type EffectiveRole } from './effective-role.js';
 
@@ -1025,6 +1027,11 @@ function projectsNamedBy(env: EventEnvelope): readonly string[] {
     // exactly as this docblock records one entity kind over.
     case 'note.created':
       return [noteCreatedPayload.parse(env.payload).homeProjectId].filter((id) => id !== '');
+    // A move re-files the note under the project it names, so that project meets the rule above
+    // (task/notes-cross-workspace-followup, 18.520): before this case a move named any id at all, a project of
+    // another workspace included, and nothing asked.
+    case 'note.moved':
+      return [noteMovedPayload.parse(env.payload).homeProjectId].filter((id) => id !== '');
     default:
       return [];
   }
@@ -1496,6 +1503,63 @@ const NOTE_HOME_REASON = 'You are not a member of the project this note is filed
 const NOTE_TICKET_REASON = 'You cannot see the ticket this note would be attached to.';
 
 /**
+ * Whether `ticketId` names a ticket of `workspaceId`, the note's own workspace (task/notes-cross-workspace-attach,
+ * 18.500–18.503). `canSee` resolves the role in the TICKET's workspace, and the ingest door's entity↔workspace guard
+ * binds only the event's own entity (the note), so on their own they admitted a person who is in both workspaces: a
+ * note of one workspace linked to a ticket of another, and that workspace's readers then read the ticket's title. The
+ * workspace is the one `proj_entity_heads` holds (`readEntityHead`'s row), the binding that guard itself trusts. An
+ * unknown id has no row, and every caller refuses a false with the sentence an unknown ticket gets, so the bind is no
+ * existence oracle.
+ */
+async function ticketInWorkspace(db: Queryable, ticketId: string, workspaceId: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM proj_entity_heads WHERE entity_kind = 'ticket' AND entity_id = $1 AND workspace_id = $2",
+    [ticketId, workspaceId],
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Whether `entityId` is bound to anything other than a ticket of `workspaceId`: a ticket of another workspace, or an
+ * entity of another kind (task/notes-cross-workspace-followup, 18.524). An id bound NOWHERE answers false, and that is
+ * the point: a reopen's cause names a child that the NEXT event creates (`buildReopenPair` and `reopenAndProceed` file
+ * the parent's transition first), so a child that is not yet a ticket is the ordinary case and is not refused.
+ */
+async function boundElsewhere(db: Queryable, entityId: string, workspaceId: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM proj_entity_heads WHERE entity_id = $1 AND NOT (entity_kind = 'ticket' AND workspace_id = $2)",
+    [entityId, workspaceId],
+  );
+  return rowCount !== 0;
+}
+
+/**
+ * Whether a reopen in ANOTHER workspace already names `ticketId` as its child (18.524): the other half of
+ * `boundElsewhere`, asked when the child is born, because a cause may name an id that is bound nowhere yet. Served by
+ * the partial index `events_reopen_child_idx` (migration 1792500000000).
+ */
+async function namedAsChildElsewhere(db: Queryable, ticketId: string, workspaceId: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM events WHERE type = 'ticket.transitioned' AND payload #>> '{cause,childTicketId}' = $1 AND workspace_id <> $2 LIMIT 1",
+    [ticketId, workspaceId],
+  );
+  return rowCount !== 0;
+}
+
+/**
+ * The home-project rule a note is filed under, ONE rule for `note.created` and `note.moved` (18.520–18.521): a
+ * project other than the workspace level must be one the actor is on. `eff.projects` holds only this workspace's
+ * live projects (rule A) and the actor's own roster rows, so a project of another workspace, one nobody founded and
+ * one the actor is not on all get this one sentence: no existence oracle. The OWNER is exempt here and is held instead
+ * by `checkProjectExists` (founded in this workspace) and `checkLifecycle` (not deleted), which every actor also meets.
+ */
+function noteHomeRefusal(ctx: VisibilityContext, homeProjectId: string): Refusal | null {
+  return homeProjectId !== '' && ctx.eff.workspaceRole !== 'owner' && !ctx.eff.projects.has(homeProjectId)
+    ? refuseWith(NOTE_PERMISSION_RULE, NOTE_HOME_REASON)
+    : null;
+}
+
+/**
  * The events only the author (or an admin who can read it, or the owner) may
  * send — spec §4.2's D6 row.
  *
@@ -1503,7 +1567,8 @@ const NOTE_TICKET_REASON = 'You cannot see the ticket this note would be attache
  * change its audience on a ticket and the one that adds a comment. `note.moved`
  * is in the set although it only re-files the note: it moves the note under a
  * different project's visibility, which is a reader-visible change and not a
- * reader's act.
+ * reader's act. And the project it names meets `note.created`'s home rule
+ * (`noteHomeRefusal`, 18.520).
  */
 const NOTE_AUTHOR_EVENTS = new Set([
   'note.renamed',
@@ -1554,16 +1619,22 @@ const NOTE_AUTHOR_EVENTS = new Set([
  * is in this workspace and is not deleted, and that the project in
  * `homeProjectId` exists and is not archived.
  *
- * - The TICKET half is discharged by `canSee`, which answers false for a ticket
- *   that does not exist or is not in the workspace, plus
- *   `loadNoteForVisibility`'s `ticketIsLive` filter — the `attachTicketId` arm
- *   below and the attach/detach arm.
- * - The PROJECT half is discharged in TWO places, and the split is the ordering
- *   rule `checkProjectExists`'s docblock states: EXISTENCE is asked there, which
- *   is why `projectsNamedBy` gained a `note.created` case, and MEMBERSHIP is
- *   asked here (`eff.projects.has`). Existence first is what makes the refusal
- *   honest — someone filing under a project nobody founded is told that, not
- *   that they are not a member of it.
+ * - The TICKET half is discharged by `ticketInWorkspace` (the ticket is in the
+ *   NOTE's workspace: an unknown id is in none) and `canSee` (this person may
+ *   see it), plus `loadNoteForVisibility`'s `ticketIsLive` filter — the
+ *   `attachTicketId` arm below and the attach/detach arm. `canSee` alone never
+ *   said "in this workspace": it resolves the role in the TICKET's own
+ *   workspace, which is how a person in two workspaces linked a note of one to
+ *   a ticket of the other until task/notes-cross-workspace-attach (18.500).
+ * - The PROJECT half is discharged in THREE places, for `note.created` and
+ *   `note.moved` alike: MEMBERSHIP here (`noteHomeRefusal`), EXISTENCE in
+ *   `checkProjectExists` (which is why `projectsNamedBy` has a case for each),
+ *   and LIVENESS in `checkLifecycle`. This pass runs BEFORE the existence pass,
+ *   so a non-owner filing under a project nobody founded, or one of another
+ *   workspace, is told they are not a member of it: one sentence for every
+ *   project they are not on, which is what keeps it from being an existence
+ *   oracle (18.525). The owner, exempt here, is told the project does not
+ *   exist; so is a member holding a roster row for an id nobody founded (18.042).
  * - **The archived half is NOT implemented, for notes or for tickets.** Nothing
  *   in this chain refuses a write under an archived project — `projectExists`
  *   does not read the column and no call site does — so closing it for notes
@@ -1579,10 +1650,14 @@ export async function checkNotePermission(env: EventEnvelope, ctx: VisibilityCon
     // throw here is a sequencing break rather than a user error — the same
     // argument `projectsNamedBy` makes for parsing.
     const p = noteCreatedPayload.parse(env.payload);
-    if (p.homeProjectId !== '' && role !== 'owner' && !ctx.eff.projects.has(p.homeProjectId)) {
-      return refuseWith(NOTE_PERMISSION_RULE, NOTE_HOME_REASON);
-    }
-    if (p.attachTicketId !== undefined && !(await canSee(ctx.db, ctx.sessionUserId, p.attachTicketId))) {
+    const homeRefusal = noteHomeRefusal(ctx, p.homeProjectId);
+    if (homeRefusal !== null) return homeRefusal;
+    // The new note is homed in the event's workspace, so that is the workspace its ticket must be in (18.501).
+    if (
+      p.attachTicketId !== undefined &&
+      !((await ticketInWorkspace(ctx.db, p.attachTicketId, env.workspaceId)) &&
+        (await canSee(ctx.db, ctx.sessionUserId, p.attachTicketId)))
+    ) {
       return refuseWith(NOTE_PERMISSION_RULE, NOTE_TICKET_REASON);
     }
     return null;
@@ -1599,23 +1674,30 @@ export async function checkNotePermission(env: EventEnvelope, ctx: VisibilityCon
     const isAuthor = loaded.note.authorId === ctx.sessionUserId;
     const isOwner = role === 'owner';
     const isAdminReader = role === 'admin'; // readable is already established above
-    return isAuthor || isOwner || isAdminReader
-      ? null
-      : refuseWith(NOTE_PERMISSION_RULE, NOTE_NOT_YOURS_REASON);
+    if (!(isAuthor || isOwner || isAdminReader)) return refuseWith(NOTE_PERMISSION_RULE, NOTE_NOT_YOURS_REASON);
+    // Whose note it is comes first; then a move's new home meets the rule a new note's does (18.520–18.521).
+    return env.type === 'note.moved' ? noteHomeRefusal(ctx, noteMovedPayload.parse(env.payload).homeProjectId) : null;
   }
   if (env.type === 'note.attached' || env.type === 'note.detached') {
     // BOTH halves, and the readability half is already spent above: a reader of
     // the note who cannot OPEN the ticket (see it, or be the author of the
     // draft, G11 below) is refused, and a person who can see the ticket but not
     // the note never reaches this line. Attaching is how a
-    // note's audience is widened, so it is not a reader's act alone.
+    // note's audience is widened, so it is not a reader's act alone. And the
+    // ticket must be in the NOTE's workspace (18.500): seeing it is asked in the
+    // ticket's own workspace, so a person in both workspaces could otherwise
+    // link across them. The detach is bound too: it can name any ticket id, and
+    // a committed one puts that id in the note's event stream for its readers.
     const { ticketId } = (env.type === 'note.attached' ? noteAttachedPayload : noteDetachedPayload).parse(
       env.payload,
     );
     // G11 (drafts spec R66): `canOpen`, not `canSee`. The author of a draft attaches notes to it; everyone else is
     // refused with the sentence an unknown ticket gets. `note.created {attachTicketId}` above keeps `canSee` on
     // purpose: a creation event cannot be withheld from the note's other readers (28.191).
-    if (!(await canOpen(ctx.db, ctx.sessionUserId, ticketId))) {
+    if (
+      !((await ticketInWorkspace(ctx.db, ticketId, loaded.note.workspaceId)) &&
+        (await canOpen(ctx.db, ctx.sessionUserId, ticketId)))
+    ) {
       return refuseWith(NOTE_PERMISSION_RULE, NOTE_TICKET_REASON);
     }
     return null;
@@ -1659,6 +1741,11 @@ export async function checkVisibilityPermission(
       payload.assigneeId ?? null,
     );
     if (assigneeRefusal !== null) return assigneeRefusal;
+    // A reopen elsewhere already names this id as its child (18.524): born here, it would make that workspace's cause
+    // name a ticket of this one. Its own workspace's child is born as usual.
+    if (await namedAsChildElsewhere(ctx.db, env.entity.id, env.workspaceId)) {
+      return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
+    }
     return null;
   }
 
@@ -1683,6 +1770,17 @@ export async function checkVisibilityPermission(
   // same list for the client precheck and the replica.
   if (access === 'own-draft' && !draftAllows(env.type)) {
     return refuseWith(DRAFT_NOT_ALLOWED_RULE, draftNotAllowedReason(env.type));
+  }
+
+  // A reopen's cause names its child (task/notes-cross-workspace-followup, 18.524), and the engine reads it as opaque:
+  // it may not name a ticket of another workspace, nor something that is not a ticket. A child not born yet is bound
+  // nowhere and passes (`boundElsewhere`); its birth in another workspace is refused at `ticket.created` above.
+  if (env.type === 'ticket.transitioned') {
+    const transition = ticketTransitionedPayloadSchema.safeParse(env.payload);
+    const child = transition.success ? transition.data.cause?.childTicketId : undefined;
+    if (child !== undefined && (await boundElsewhere(ctx.db, child, env.workspaceId))) {
+      return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
+    }
   }
 
   /**
@@ -1977,18 +2075,29 @@ export async function checkMembershipOwnerAuthority(
  * someone no longer in the workspace (see `./effective-role.ts`, and the table
  * comment on the migration). `resolveEffectiveRole` is the only safe reader.
  *
- * Four passes, one context, and the ORDER is load-bearing at every seam:
+ * One context, a chain of passes, and the ORDER is load-bearing at every seam:
  *
  * 1. `checkRolePermission` — pure, and first because a claim from someone who
  *    is not here at all should not cause a single lookup.
- * 2. `checkMembershipOwnerAuthority` — the owner-only act the role gate cannot
- *    finish, because it needs the TARGET's current row. Second rather than
- *    third so that a claim from below admin is still answered by the pure pass
- *    above without a read, which is the property pass 1 exists to hold.
- * 3. `checkProjectExists` — before any membership question about a project, so
+ * 2. `checkNotePermission` — the note kind's write authority, directly after
+ *    the role gate (its call site says why).
+ * 3. `checkConceptPermission` — the concept kind's (Knowledge Graph spec D
+ *    §3.3), for the note pass's reason. It reads nothing for any other kind.
+ *    `checkSuggestionRejection` follows it, for the one workspace-stream
+ *    concept act (a rejected suggestion, KG-D Task 5); it reads nothing for any
+ *    other type.
+ * 4. `checkMembershipOwnerAuthority` — the owner-only act the role gate cannot
+ *    finish, because it needs the TARGET's current row. Before every other
+ *    reading pass, so that a claim from below admin is still answered by the
+ *    pure pass above without a read (passes 2 and 3 read nothing for a
+ *    membership claim), which is the property pass 1 exists to hold.
+ * 5. `checkProjectExists` — before any membership question about a project, so
  *    a nonexistent project is reported as one (owner decision 2026-08-26).
- * 4. `checkVisibilityPermission` — the audience questions, plus the two write-
+ * 6. `checkPrefixReservation`, `checkGroupRules`, `checkLifecycle` — the prefix,
+ *    group-tree and trash state questions, each placed as its call site says.
+ * 7. `checkVisibilityPermission` — the audience questions, plus the two write-
  *    authority questions that had to be sequenced after a database read.
+ * 8. `checkCommentAuthority` — last, after every audience question.
  *
  * The call site is unchanged: this is still the one `SubmissionGate` the ingest
  * pipeline applies at the client door.
@@ -2029,7 +2138,18 @@ export async function checkPermission(
   if (noteRefusal !== null) {
     return noteRefusal;
   }
-  // SECOND, and after the role gate on purpose: it is the question the role
+  // Knowledge Graph spec D §3.3: the concept kind's own pass, here for the note pass's reason (above).
+  const conceptRefusal = await checkConceptPermission(env, permissionContext);
+  if (conceptRefusal !== null) {
+    return conceptRefusal;
+  }
+  // KG-D Task 5: a suggestion's rejection, on the WORKSPACE stream (so the concept pass never reads it), beside it.
+  const suggestionRefusal = await checkSuggestionRejection(env, permissionContext);
+  if (suggestionRefusal !== null) {
+    return suggestionRefusal;
+  }
+  // After the role gate on purpose (and after the note and concept passes, which
+  // read nothing for a membership claim): it is the question the role
   // gate cannot finish. `checkRolePermission` settles "are you at least an
   // admin"; this settles "and are you an owner, for the one act that is
   // owner-only" — which needs the TARGET's row, so it is the first pass that
@@ -2043,7 +2163,7 @@ export async function checkPermission(
   if (projectRefusal !== null) {
     return projectRefusal;
   }
-  // FIFTH — the prefix a project is founded under, or moves to, must be free in
+  // The prefix a project is founded under, or moves to, must be free in
   // its workspace and not reserved to another project (owner ruling 2026-09-20;
   // reservation: prefixes/groups Task 3). Grouped with the project-shaped
   // questions above and, like them, strictly downstream of the role gates: a
@@ -2061,7 +2181,7 @@ export async function checkPermission(
   if (groupRefusal !== null) {
     return groupRefusal;
   }
-  // SIXTH — trash series, Plan 1 Task 4 (spec §4). State refusals ("already
+  // Trash series, Plan 1 Task 4 (spec §4). State refusals ("already
   // deleted", "delete it first", "unmark it first") for the eight lifecycle
   // types, answered from the item's own row. `now` is the wall clock at the
   // door; `checkLifecycle` itself takes it as a parameter so a test can pin it.

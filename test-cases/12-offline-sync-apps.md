@@ -1393,13 +1393,13 @@ failure this bucket has recorded before, caught here by a compiler instead of by
   accepted claims. This is one of the two channels ruling P30 names for accepted-for-now, and the case
   measures it moving rather than existing.
 - 12.185 ✅ **The methods that refuse, enumerated by id rather than counted**, and the enumeration is
-  compared against `Object.keys(REPLICA_GAPS)` so the registry and the behaviour cannot drift, in that
-  registry's key order:
-  `getMyWorkspaces`, `getGroups`, `getDeletedItems`, `getMembers`, `getTicketAttachments`, `getTicketComments`, `search`, `searchNotes`, `getMyWork`, `getAttention`, `getFlow`, `getWorkspaceSettings`, `getPreferences`, `putPreferences`, `getMyWorkPreferences`, `putMyWorkPreferences`, `getLinkedFrom` *(AMENDED 2026-10-06, the main sync: my-work-global T2's two preference methods joined the registry from main, ahead of `getLinkedFrom`)*. **⚠ CORRECTED 2026-10-05 (the Workflow graph, Part 3 T3, which added `getFlow`): this
-  read "NINE methods refuse" and listed nine, while the test's own title said FOURTEEN: `getGroups`,
-  `getDeletedItems`, `getTicketComments`, `searchNotes` and `getLinkedFrom` had joined the registry
-  without joining this line. The count is gone from the line and from the test's title; the list is the
-  claim.** **⚠ CORRECTED 2026-09-20, and the count
+  compared against `Object.keys(REPLICA_GAPS)` so the registry and the behaviour cannot drift:
+  `getMyWorkspaces`, `getGroups`, `getDeletedItems`, `getMembers`, `getTicketAttachments`,
+  `getTicketComments`, `search`, `searchNotes`, `getMyWork`, `getAttention`, `getHome`, `getFlow`,
+  `getWorkspaceSettings`, `getPreferences`, `putPreferences`, `getMyWorkPreferences`, `putMyWorkPreferences`, `getLinkedFrom`, `getConcept`, `getConceptHistory`, `getSuggestions`, `getConceptAudience`, `getItemConcepts`. **⚠ AMENDED 2026-10-06 (the sync of main into the workflow-graph release): the count is gone from the line (it was TWENTY-TWO on main) and `getFlow` (Workflow graph Part 3 T3, 29.245) joined the list after `getHome`; the list is the claim.** **⚠ CORRECTED 2026-10-06 (the merge of KG-D Task 8 into KG-D Task 9): this read "TWENTY-ONE" and listed twenty-one while the test ("TWENTY-TWO methods refuse") and `REPLICA_GAPS` held twenty-two: Task 9's `getItemConcepts` (27.548) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (KG-D Task 8): this read "SEVENTEEN" and listed seventeen while the test ("TWENTY-ONE methods refuse") and `REPLICA_GAPS` held twenty-one: the four concept reads (27.520) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (the sync of main's My work global release): this read "FIFTEEN" until the merge added main's two user-level My work preference halves (30.029).** **⚠ CORRECTED 2026-10-05
+  (Knowledge Graph E Task 3, which added `getHome`): this read "NINE" and listed nine while the test held
+  fourteen — `getGroups`, `getDeletedItems`, `getTicketComments`, `searchNotes` and `getLinkedFrom` had joined
+  the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-09-20, and the count
   was wrong in BOTH halves rather than late by one:** this read "SEVEN methods refuse" and listed
   seven — `getWorkspaceSettings` has been in the registry since second wave Task 6 and had never been
   added to the list here, and `getTicketAttachments` joined it with the attachments read. **The number
