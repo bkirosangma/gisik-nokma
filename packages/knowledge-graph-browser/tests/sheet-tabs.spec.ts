@@ -20,7 +20,7 @@ import { dropRules, dropSharedNowrap } from './css-controls.js';
  *   scroll a button focused by a click), so the reveal is what these legs witness.
  */
 
-const NAMES = ['Details', 'History', 'Attachments', 'Knowledge Graph'] as const;
+const NAMES = ['Details', 'History', 'Attachments', 'Graph'] as const;
 
 type Tab = { name: string; selected: boolean; left: number; right: number; lines: number; textLeft: number; textRight: number; textBottom: number; padLeft: number; bar: { top: number; centre: number } | null };
 type Measure = {
@@ -84,14 +84,14 @@ async function open(page: Page, width: number, query = ''): Promise<void> {
   await page.waitForLoadState('networkidle');
   expect(await page.evaluate(() => window.innerWidth), 'the literal viewport width took').toBe(width);
   await expect(page.getByRole('tablist', { name: 'Ticket sections' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Knowledge Graph' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Graph' })).toBeVisible();
 }
 
 /** Selects a section the way a reader does with a pointer, and waits for its panel. */
 async function choose(page: Page, name: (typeof NAMES)[number]): Promise<void> {
   await page.getByRole('tab', { name }).click();
   await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
-  if (name === 'Knowledge Graph') await expect(page.locator('.gn-kg__bar')).toBeVisible();
+  if (name === 'Graph') await expect(page.locator('.gn-kg__bar')).toBeVisible();
 }
 
 const WIDTHS = [360, 390, 640, 641, 768, 1280] as const;
@@ -125,18 +125,18 @@ for (const width of WIDTHS) {
       // section (the loop's last); layout is read synchronously after the deletion.
       expect(await dropRules(page, 'gn-ticket-sheet__sections'), 'the phone arm\'s two rules were found and deleted').toBe(2);
       const bare = await measure(page);
-      expect(bare.tabs.find((x) => x.selected)!.name).toBe('Knowledge Graph');
+      expect(bare.tabs.find((x) => x.selected)!.name).toBe('Graph');
       expect(bare.body.sw, 'CONTROL: without the phone arm the body scrolls sideways at 360').toBeGreaterThan(bare.body.cw);
     }
     if (width === 1280) {
       // CONTROL, same leg: the shared item's nowrap gone (ui.css `.gn-segmented__item`), "Knowledge Graph" breaks again.
       expect(await dropSharedNowrap(page), 'the shared one-line declaration was found and removed').toBe(1);
       const bare = await measure(page);
-      const graph = bare.tabs.find((x) => x.name === 'Knowledge Graph')!;
+      const graph = bare.tabs.find((x) => x.name === 'Graph')!;
       expect(graph.selected).toBe(true);
       expect(graph.lines, 'CONTROL: without nowrap "Knowledge Graph" breaks in the 640px sheet').toBe(2);
       expect(graph.bar!.top, 'CONTROL: and the bar crosses its second line').toBeLessThan(graph.textBottom);
-      for (const tab of bare.tabs.filter((x) => x.name !== 'Knowledge Graph')) expect(tab.lines, `CONTROL: ${tab.name} still one line`).toBe(1);
+      for (const tab of bare.tabs.filter((x) => x.name !== 'Graph')) expect(tab.lines, `CONTROL: ${tab.name} still one line`).toBe(1);
     }
   });
 }
@@ -152,7 +152,7 @@ test('27.682 at a literal 360px the keyboard reaches all four, and the selected 
   };
   await step('ArrowRight', 'History');
   await step('ArrowRight', 'Attachments');
-  await step('ArrowRight', 'Knowledge Graph');
+  await step('ArrowRight', 'Graph');
   // Back from the end: History sits under the START fade unless it is brought in clear of it (the scroll-padding).
   await step('ArrowLeft', 'Attachments');
   await step('ArrowLeft', 'History');
@@ -164,10 +164,10 @@ test('27.682 at a literal 360px the keyboard reaches all four, and the selected 
     return track.atStart === (track.sl > 1 ? 'false' : 'true');
   }, 'the start is faded exactly when the track is scrolled off it (the scroll event lags a smooth scroll)').toBe(true);
   await step('ArrowRight', 'Attachments');
-  await step('ArrowRight', 'Knowledge Graph');
+  await step('ArrowRight', 'Graph');
   await step('ArrowRight', 'Details'); // wraps
   expect((await measure(page)).track.sl).toBe(0);
-  await step('End', 'Knowledge Graph');
+  await step('End', 'Graph');
   await step('Home', 'Details');
 });
 
@@ -176,12 +176,12 @@ for (const width of [360, 390] as const) {
     const tapSliver = async () => {
       const at = await page.evaluate(() => {
         const track = document.querySelector('[role="tablist"][aria-label="Ticket sections"]')!.getBoundingClientRect();
-        const graph = [...document.querySelectorAll('[role="tab"]')].find((x) => x.textContent === 'Knowledge Graph')!.getBoundingClientRect();
+        const graph = [...document.querySelectorAll('[role="tab"]')].find((x) => x.textContent === 'Graph')!.getBoundingClientRect();
         return { x: track.right - 4, y: (graph.top + graph.bottom) / 2, hidden: graph.right > track.right };
       });
       expect(at.hidden, 'the tab starts half hidden past the track end').toBe(true);
       await page.mouse.click(at.x, at.y);
-      await expect(page.getByRole('tab', { name: 'Knowledge Graph' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
     };
     // CONTROL first: the track's scrollTo stubbed out, the tap selects but the tab stays cut by the track end.
     await open(page, width);
@@ -190,11 +190,11 @@ for (const width of [360, 390] as const) {
     });
     await tapSliver();
     await page.waitForTimeout(500);
-    expect(inView(await measure(page), 'Knowledge Graph'), 'CONTROL: without the reveal the tapped tab stays half hidden').toBe(false);
+    expect(inView(await measure(page), 'Graph'), 'CONTROL: without the reveal the tapped tab stays half hidden').toBe(false);
     // The product: the same tap, the reveal brings it in.
     await open(page, width);
     await tapSliver();
-    await expect.poll(async () => inView(await measure(page), 'Knowledge Graph'), 'the tapped tab is wholly in view').toBe(true);
+    await expect.poll(async () => inView(await measure(page), 'Graph'), 'the tapped tab is wholly in view').toBe(true);
   });
 }
 
@@ -203,7 +203,7 @@ test('27.683 at a literal 360px the graph\'s Add link takes the sheet back to De
     await open(page, 360, '?world=lonely');
     await page.getByRole('tab', { name: 'Details' }).focus();
     await page.keyboard.press('End');
-    await expect.poll(async () => inView(await measure(page), 'Knowledge Graph')).toBe(true);
+    await expect.poll(async () => inView(await measure(page), 'Graph')).toBe(true);
     expect((await measure(page)).track.sl, 'scrolled to the end: Details is off the start').toBeGreaterThan(0);
     if (!reveal) {
       await page.evaluate(() => {

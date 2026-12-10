@@ -47,8 +47,9 @@ import {
   type EditorSlotComponent,
   type EditorSlotSubmission,
   type EditorSlotUpload,
-  type KnowledgeGraphSlotComponent,
 } from './editor-slot.js';
+import { GraphTab } from './graph-tab.js';
+import { availableGraphViews, writeGraphView, type GraphSlotComponent, type GraphSlots } from './graph-slots.js';
 import { HistoryList } from './history-list.js';
 import { formatRollup } from './rollup-text.js';
 import { TicketLinksSection } from './ticket-links-section.js';
@@ -245,10 +246,14 @@ export type TicketSheetProps = {
   onClose: () => void;
   editorSlot?: EditorSlotComponent;
   /**
-   * The Knowledge Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the web
-   * passes `TicketGraphTab`. Absent = no tab: the sheet keeps its three (16.81's first mount).
+   * The Knowledge view of the Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the
+   * web passes `TicketGraphTab`. Typed as every Graph-tab view is: it receives the sheet's shared selection (D-W3-16). Absent
+   * with no other graph view = no tab: the sheet keeps its three (16.81's first mount). A draft is no part of the Knowledge
+   * Graph, so the sheet leaves this view out for one.
    */
-  knowledgeGraphSlot?: KnowledgeGraphSlotComponent;
+  knowledgeGraphSlot?: GraphSlotComponent;
+  /** The Workflow view of the Graph tab (Workflow and Timeline graphs, Part 3). A slot like `editorSlot`: app-core never imports the renderer. */
+  workflowGraphSlot?: GraphSlotComponent;
   uploadEvidence?: (file: File) => Promise<{ attachmentId: string }>;
   /**
    * The ticket's files — what `DataSourceQuery.getTicketAttachments` reads.
@@ -756,6 +761,7 @@ export function TicketSheet({
   onClose,
   editorSlot,
   knowledgeGraphSlot,
+  workflowGraphSlot,
   uploadEvidence,
   attachments,
   attachmentsUnavailable,
@@ -776,7 +782,6 @@ export function TicketSheet({
   assignOutsider,
 }: TicketSheetProps) {
   const EditorSlot = editorSlot ?? PlainTextEditorSlot;
-  const KnowledgeGraphSlot = knowledgeGraphSlot;
   const [tabChosen, setTab] = useState<'details' | 'history' | 'attachments' | 'graph'>('details');
   // Unit 5(b), owner: "I thought we already made the attachment feature but
   // i dont see where we can attach files in our build" — the Attachments
@@ -1025,10 +1030,22 @@ export function TicketSheet({
   // The shown tab is derived, so no frame draws a tablist with nothing selected; the effect then forgets the choice,
   // so a publish does not bring History back unasked.
   const readIsDraft = read.data?.draft === true;
-  const tab = readIsDraft && tabChosen === 'history' ? 'details' : tabChosen;
+  /**
+   * WTG3 T6: the views of the Graph tab, built once (Part 4 adds `timeline` here and nothing else). The Knowledge view is
+   * left out for a draft: a draft is not in the Knowledge Graph (drafts spec, the Knowledge Graph row: "no"; the Workflow
+   * and Timeline graphs are where a draft appears, to its author). The Graph tab is then there only when a view remains.
+   */
+  const graphSlots: GraphSlots = {
+    ...(knowledgeGraphSlot === undefined || readIsDraft ? {} : { knowledge: knowledgeGraphSlot }),
+    ...(workflowGraphSlot === undefined ? {} : { workflow: workflowGraphSlot }),
+  };
+  const hasGraph = availableGraphViews(graphSlots).length > 0;
+  const tab = (readIsDraft && tabChosen === 'history') || (tabChosen === 'graph' && !hasGraph) ? 'details' : tabChosen;
   useEffect(() => {
     if (readIsDraft && tabChosen === 'history') setTab('details');
   }, [readIsDraft, tabChosen]);
+  /** The node the Graph tab's views share (D-W3-16): the sheet holds it, so a switch of view does not lose it. */
+  const [graphSelected, setGraphSelected] = useState<string | null>(null);
   /** The Discard confirm's counts, read when Discard is pressed (decision 9); `null` while the confirm is closed. */
   const [discardAsk, setDiscardAsk] = useState<DiscardCounts | null>(null);
   /** A draft action's answer that is not a server refusal: the unreached sentence, the unread counts, a queued publish. */
@@ -3547,6 +3564,7 @@ export function TicketSheet({
       title={ticketRead.title}
       onClose={onClose}
       full={sheetFull}
+      wide={tab === 'graph' && hasGraph}
       /*
         THE HEADER'S OWN COLUMN: the location breadcrumb, then the title as a
         CONTROL. Both are the prototype's (`desktop.dc.html:1101-1116` — a
@@ -3977,12 +3995,13 @@ export function TicketSheet({
           tab is BUILT rather than assumed, and `16.81`'s count moved 2 → 3 in
           the same change.
 
-          Spec C §1: a FOURTH tab, `Knowledge Graph`, when the host passes
-          `knowledgeGraphSlot`; 16.81 counts both mounts (three without the slot,
-          four with it, 27.341).
+          Spec C §1: a FOURTH tab when the host passes a graph view (`knowledgeGraphSlot`, and since WTG3 T6
+          `workflowGraphSlot`); it is named `Graph` because it holds the views behind an inner switch (29.256; it was
+          `Knowledge Graph` while the Knowledge view was its only one). 16.81 counts both mounts (three without a view,
+          four with one, 27.341).
 
           kg-walk-fixes-2 (release walk part 2, P2-1; cases 27.680–27.686): every label stays on ONE line
-          (`.gn-ticket-sheet__sections`, `ui.css`), so "Knowledge Graph" no longer breaks under neo's selected bar. On a
+          (`.gn-ticket-sheet__sections`, `ui.css`), so a long label no longer breaks under neo's selected bar. On a
           phone the four are wider than the sheet, so the track scrolls inside itself (`fade` cues the hidden side) and
           `keepSelectedInView` brings the chosen tab wholly into view; the sheet's body never scrolls sideways. */}
       {isDraft ? (
@@ -4007,7 +4026,7 @@ export function TicketSheet({
           // Drafts T8: History is not a tab on a draft (spec §12.3).
           ...(isDraft ? [] : [{ value: 'history' as const, label: 'History' }]),
           { value: 'attachments', label: 'Attachments' },
-          ...(KnowledgeGraphSlot !== undefined ? [{ value: 'graph' as const, label: 'Knowledge Graph' }] : []),
+          ...(hasGraph ? [{ value: 'graph' as const, label: 'Graph' }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -4779,7 +4798,15 @@ export function TicketSheet({
             make={make}
             onRefusal={(r) => setServerRefusal(r)}
             readOnly={canChangeConcepts !== true}
-            {...(KnowledgeGraphSlot === undefined ? {} : { onOpenConcept: () => setTab('graph') })}
+            {...(graphSlots.knowledge === undefined
+              ? {}
+              : {
+                  onOpenConcept: () => {
+                    // a concept lives in the Knowledge view: open the tab on it, whatever view was remembered
+                    writeGraphView('knowledge');
+                    setTab('graph');
+                  },
+                })}
           />
           <TicketNotesSection
             dataSource={dataSource}
@@ -4913,15 +4940,16 @@ export function TicketSheet({
             onDismiss={() => setAttachRefusals([])}
           />
         </div>
-      ) : tab === 'graph' && KnowledgeGraphSlot !== undefined ? (
-        <div className="gn-ticket-sheet__graph">
-          <KnowledgeGraphSlot
-            workspaceId={workspaceId}
-            ticketId={ticketId}
-            onOpenTicket={onOpenTicket}
-            onShowLinks={() => setTab('details')}
-          />
-        </div>
+      ) : tab === 'graph' && hasGraph ? (
+        <GraphTab
+          slots={graphSlots}
+          workspaceId={workspaceId}
+          ticketId={ticketId}
+          selected={graphSelected}
+          onSelect={setGraphSelected}
+          onOpenTicket={onOpenTicket}
+          onShowLinks={() => setTab('details')}
+        />
       ) : tab === 'attachments' ? (
         <div className="gn-ticket-sheet__attachments">
           {attachmentsUnavailable === undefined ? (
