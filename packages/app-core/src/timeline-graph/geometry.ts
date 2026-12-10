@@ -23,6 +23,9 @@ export const ZOOM = { day: 56, week: 24, month: 8 } as const;
 export type ZoomName = keyof typeof ZOOM;
 export const clampPpd = (n: number): number => Math.min(PPD_MAX, Math.max(PPD_MIN, n));
 export const zoomNameOf = (ppd: number): ZoomName | null => (Object.entries(ZOOM).find(([, v]) => v === ppd)?.[0] as ZoomName | undefined) ?? null;
+/** The preset a free zoom (Ctrl + wheel) is nearest to, by ratio: the radio group shows it lit while the reader is between two. */
+export const nearestZoom = (ppd: number): ZoomName =>
+  (Object.entries(ZOOM) as [ZoomName, number][]).reduce((best, [name, v]) => (Math.abs(Math.log(ppd / v)) < Math.abs(Math.log(ppd / ZOOM[best])) ? name : best), 'week' as ZoomName);
 
 /** The scroll offset that keeps the day under `anchorPx` (a distance from the viewport's start) where it was when ppd changes. */
 export const anchorScroll = (scroll: number, anchorPx: number, oldPpd: number, newPpd: number): number => ((scroll + anchorPx) * newPpd) / oldPpd - anchorPx;

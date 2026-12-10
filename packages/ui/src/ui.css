@@ -10146,7 +10146,8 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-switch:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; border-radius: 6px; }
 .gn-tlg-switch-track { position: relative; width: 30px; height: 18px; flex: none; box-sizing: border-box; border: 1.5px solid var(--gn-border-strong); border-radius: 9px; background: var(--gn-surface); }
 .gn-tlg-switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--gn-text-muted); }
-.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track { background: var(--gn-accent); border-color: var(--gn-accent); }
+/* On: the in-progress category fill under an inverted knob at the other end (both declared pairs, 29.319), so the position says it as well as the colour. */
+.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track { background: var(--gn-category-active); border-color: var(--gn-category-active); }
 .gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track::after { left: 14px; background: var(--gn-text-inverted); }
 .gn-tlg-legend { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 0 6px; list-style: none; font-size: 12px; color: var(--gn-text-muted); }
 .gn-tlg-swatch { display: inline-flex; width: 18px; height: 14px; margin-right: 6px; align-items: center; justify-content: center; border-radius: 3px; box-sizing: border-box; font-size: 10px; vertical-align: middle; }

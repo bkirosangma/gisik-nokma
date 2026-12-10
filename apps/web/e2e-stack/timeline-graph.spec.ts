@@ -13,6 +13,9 @@ import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
  *   - after a wheel over the panel (desktop) and after a touch DRAG over it (phone, CDP `Input.dispatchTouchEvent`), the PAGE's `scrollY` is
  *     unchanged (read after a 300 ms wait: `mouse.wheel` does not wait for the scroll), with the control that the same gesture moved the
  *     panel's own scroll position, so the unchanged page is the panel's `overscroll-behavior`, not a gesture that never arrived.
+ * The spec gives the first card a start today and a due date 90 days out through the sheet's own Details fields, so the Timeline has a bar and
+ * is wider (and, on a phone, taller) than its panel: a pan has somewhere to go, and the control below can tell a gesture that arrived from one
+ * that did not. NOT RUN by the lane that wrote it (no stack was up and a lane may not start one): case 29.325 is marked 🟡 until it is.
  * The numbers print as `tlg-geometry <json> machine <platform/arch>`; quote them LOCAL in the commit.
  */
 const ORIGIN = process.env['TLG_ORIGIN'] ?? '';
@@ -26,9 +29,18 @@ async function openTimeline(page: Page): Promise<void> {
   expect(ticketId).not.toBe('');
   await page.goto(`${ORIGIN}/w/${workspaceId}/p/${projectId}?ticket=${ticketId}`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  const iso = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  for (const [label, value] of [['Start date', iso(0)], ['Due date', iso(90)]] as const) {
+    const field = page.getByLabel(label);
+    await field.fill(value);
+    await field.blur();
+    await expect(field).toHaveValue(value);
+    await expect(field).toBeEnabled({ timeout: 10_000 }); // the save finished (the input is disabled while it is in flight)
+  }
   await page.getByRole('tab', { name: 'Graph' }).click();
   await page.getByRole('tab', { name: 'Timeline' }).click();
   await expect(page.locator('.gn-tlg-panel')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.gn-tlg-bar').first()).toBeVisible({ timeout: 20_000 }); // the dated ticket is drawn: the legs below are not vacuous
 }
 
 const box = async (page: Page, sel: string) => {
@@ -50,14 +62,14 @@ test('29.325 desktop: the panel fills the space under the toolbar and a wheel pa
   const trayH = (await page.locator('.gn-tlg-tray').count()) === 0 ? 0 : (await box(page, '.gn-tlg-tray')).height;
   expect(Math.abs(tlg.height - toolbar.height - legend.height - trayH - panel.height)).toBeLessThanOrEqual(2);
   expect(Math.round(sheet.width)).toBeGreaterThanOrEqual(1100);
-  const bar = page.locator('.gn-tlg-bar').first();
-  const barH = (await bar.count()) === 0 ? null : (await bar.boundingBox())?.height ?? null;
-  if (barH !== null) expect(Math.round(barH)).toBe(28);
+  const barH = (await page.locator('.gn-tlg-bar').first().boundingBox())?.height ?? 0;
+  expect(Math.round(barH)).toBe(28);
   const before = await page.evaluate(() => ({ y: window.scrollY, h: document.scrollingElement?.scrollHeight ?? 0, left: document.querySelector('.gn-tlg-panel')?.scrollLeft ?? 0 }));
   await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
   await page.mouse.wheel(600, 400);
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => ({ y: window.scrollY, h: document.scrollingElement?.scrollHeight ?? 0, left: document.querySelector('.gn-tlg-panel')?.scrollLeft ?? 0 }));
+  expect(after.left, 'the wheel reached the panel and moved its content').toBeGreaterThan(before.left);
   expect(after.y).toBe(before.y);
   expect(after.h).toBe(before.h);
   console.log(`tlg-geometry ${JSON.stringify({ viewport: '1240x900', panel: Math.round(panel.height), toolbar: Math.round(toolbar.height), legend: Math.round(legend.height), barH, before, after })} machine ${process.platform}/${process.arch}`);
@@ -70,8 +82,7 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   const panel = await box(page, '.gn-tlg-panel');
   expect(panel.height).toBeGreaterThanOrEqual(320);
   expect(await page.locator('.gn-tlg').getAttribute('data-orientation')).toBe('portrait');
-  const col = page.locator('.gn-tlg-bar').first();
-  if ((await col.count()) > 0) expect(Math.round((await col.boundingBox())?.width ?? 0)).toBe(112);
+  expect(Math.round((await page.locator('.gn-tlg-bar').first().boundingBox())?.width ?? 0)).toBe(112);
   if ((await page.locator('.gn-tlg-tray').count()) > 0) await expect(page.locator('.gn-tlg-tray-head')).toHaveAttribute('aria-expanded', 'false');
   const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
   const before = await read();
@@ -83,6 +94,7 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(300);
   const after = await read();
+  expect(after.top, 'the touch drag reached the panel and moved its content').toBeGreaterThan(before.top);
   expect(after.y).toBe(before.y);
   console.log(`tlg-geometry ${JSON.stringify({ viewport: '390x844', panel: Math.round(panel.height), before, after })} machine ${process.platform}/${process.arch}`);
   await context.close();

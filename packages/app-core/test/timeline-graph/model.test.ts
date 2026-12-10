@@ -59,4 +59,13 @@ describe('29.322 / 29.318 fromFlowRead', () => {
     const m = fromFlowRead(fflow([dec, skipped], []), TODAY);
     expect(m.entries.find((e) => e.id === 'S')?.segments).toEqual([{ start: '2026-10-02', end: '2026-10-02', pass: 1, type: 'stub' }]);
   });
+  it('29.321 a loop whose target has no bar is not drawn and its target is in the tray with the outcome named', () => {
+    const decision = fnode('D', { kind: 'decision', planned: [], periods: [{ start: '2026-10-01', end: '2026-10-01', pass: 1 }], outcome: 'Needs rework' });
+    const target = fnode('T', { planned: [], tray: 'no-estimate' });
+    const m = fromFlowRead(fflow([decision, target], [fedge('D', 'T', { label: 'Needs rework', loop: true, chosen: true, taken: 1 })]), TODAY);
+    expect(m.entries.map((e) => e.id)).toEqual(['D']);
+    expect(m.tray.map((t) => t.id)).toEqual(['T']);
+    expect(m.tray[0]?.reachedBy?.outcome).toBe('Needs rework'); // the tray says which outcome sent the work here (spec 29.321)
+    expect(m.edges).toHaveLength(1); // the edge is kept; `buildScene` skips it for want of a bar (scene.test: 29.321)
+  });
 });

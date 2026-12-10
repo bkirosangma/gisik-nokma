@@ -8,6 +8,11 @@ export type Windowed = {
   /** The quantised window now. `onWindow` reports each change after this one. */
   current(): View;
   onWindow(cb: (v: View) => void): () => void;
+  /**
+   * The adapter zooms on its own (Ctrl + wheel, a pinch, `+` and `-`): this reports the scale it moved to, so the view can lay the bars out at
+   * the same px per day. The adapter draws nothing; without this a Ctrl + wheel would rescale the scroll position under bars that did not.
+   */
+  onScale(cb: (ppd: number) => void): () => void;
   destroy(): void;
 };
 
@@ -52,9 +57,15 @@ export function attachDriver(el: HTMLElement, opts: AttachOptions): Windowed {
     return { x0: q(x), x1: q(x + el.clientWidth) + opts.quantisePx, y0: q(y), y1: q(y + el.clientHeight) + opts.quantisePx };
   };
   const listeners = new Set<(v: View) => void>();
+  const scaleListeners = new Set<(ppd: number) => void>();
   let view = read();
   let last = keyOf(view);
+  let lastScale = adapter.scale();
   const stop = adapter.onFrame(() => {
+    if (adapter.scale() !== lastScale) {
+      lastScale = adapter.scale();
+      for (const cb of [...scaleListeners]) cb(lastScale);
+    }
     const next = read();
     const key = keyOf(next);
     if (key === last) return;
@@ -69,9 +80,14 @@ export function attachDriver(el: HTMLElement, opts: AttachOptions): Windowed {
       listeners.add(cb);
       return () => void listeners.delete(cb);
     },
+    onScale: (cb) => {
+      scaleListeners.add(cb);
+      return () => void scaleListeners.delete(cb);
+    },
     destroy: () => {
       stop();
       listeners.clear();
+      scaleListeners.clear();
       adapter.destroy();
     },
   };

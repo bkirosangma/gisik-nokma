@@ -92,8 +92,12 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
     win.current = w;
     setView(w.current());
     const off = w.onWindow((v) => setView(v));
+    // The adapter's own zoom (Ctrl + wheel, `+` / `-`) is the reader zooming: lay the bars out at its scale, so the scroll it anchored still
+    // points at the same day (a re-attach starts the adapter at the new scale, with the scroll where it put it).
+    const offScale = w.onScale((s) => setPpd((cur) => (Math.abs(s - cur) < 0.01 ? cur : clampPpd(s))));
     return () => {
       off();
+      offScale();
       w.destroy();
       win.current = null;
     };

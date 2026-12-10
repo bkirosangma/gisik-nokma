@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TimelineGraph, type TimelineGraphProps } from '../../src/timeline-graph/timeline-graph.js';
 import type { SceneEntry } from '../../src/timeline-graph/scene.js';
@@ -53,6 +53,18 @@ describe('29.324 zoom changes the px per day', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     expect(barWidth('A')).toBe(16);
     expect(screen.getByRole('radio', { name: 'Week' }).getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('29.314 the reader’s own zoom reaches the bars', () => {
+  it('29.314 Ctrl + wheel on the panel changes the px per day the bars are drawn at (the adapter and the drawing never disagree); the radio shows the nearest preset', async () => {
+    render(<TimelineGraph {...props()} />);
+    const panel = screen.getByRole('region', { name: 'Timeline' });
+    expect(barWidth('A')).toBe(48);
+    fireEvent.wheel(panel, { deltaY: -50, ctrlKey: true });
+    await waitFor(() => expect(barWidth('A')).toBeGreaterThan(48));
+    expect(barWidth('A')).toBeLessThan(112);
+    expect(screen.getByRole('radio', { name: 'Day' }).getAttribute('aria-checked')).toBe('true'); // 24 * e^0.6 = 43.7 px/day: nearer Day (56) than Week (24) by ratio
   });
 });
 
