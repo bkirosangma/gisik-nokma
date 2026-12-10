@@ -4784,7 +4784,7 @@ export function TicketSheet({
             own order (spec §10.1); the Concepts row is Knowledge Graph spec
             D §6's (KG-D Task 9), directly above Notes, and draws nothing while
             the semantic layer is off or the ticket is in no concept. Its name
-            opens the Knowledge Graph tab, where the concept sits on the
+            opens the Graph tab, where the concept sits on the
             ticket's first ring. The row's `readOnly` is the host's
             `canChangeConcepts` (the viewer's workspace role: a guest reads
             only, spec D §3.3), never `editorSlot`: every web host mounts an

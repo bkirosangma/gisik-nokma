@@ -3,7 +3,7 @@ import { dropRules, dropSharedNowrap } from './css-controls.js';
 
 /*
  * The ticket sheet's four sections in a real browser (kg-walk-fixes-2 item 1; the release walk's P2-1), on
- * `harness/sheet-tabs.html`: the REAL `TicketSheet` with the REAL Knowledge Graph in its fourth tab, ui.css and the web
+ * `harness/sheet-tabs.html`: the REAL `TicketSheet` with the REAL Knowledge Graph in its fourth (Graph) tab, ui.css and the web
  * app's globals.css, neo light. Every leg sets a LITERAL viewport width and asserts `window.innerWidth` took it.
  *
  * - 27.680 / 27.681: with each section selected in turn, `.gn-sheet__body` never scrolls sideways, every label is ONE line
@@ -11,10 +11,10 @@ import { dropRules, dropSharedNowrap } from './css-controls.js';
  *   label and within it. Below 40rem the track itself scrolls (overflow-x auto, wider than its box, 0.625rem a side); from
  *   641px it does not (overflow-x visible, 1rem a side). CONTROLs, same leg, on the live stylesheet: at 360 the sheet's
  *   phone arm deleted, the body scrolls sideways; at 1280 the shared item's `nowrap` removed (case 27.686, ui.css
- *   `.gn-segmented__item`), "Knowledge Graph" breaks onto two lines under the bar while the other three stay one line.
+ *   `.gn-segmented__item`), the old two-word label breaks onto two lines under the bar while the other three stay one line (since WTG3 T6 the label is `Graph`, so the control reads the computed `white-space`).
  * - 27.682: the keyboard alone (arrows with wraparound, Home, End) reaches all four at 360, and the selected tab is the
  *   focused one and wholly inside the track, clear of a faded edge.
- * - 27.683: a TAP on the visible sliver of Knowledge Graph at 360 and 390 brings it wholly into view, and the graph's
+ * - 27.683: a TAP on the visible sliver of the Graph tab at 360 brings it wholly into view, and the graph's
  *   Add link (the host taking the sheet back to Details) brings Details back. CONTROL, same legs: with the track's
  *   `scrollTo` stubbed out, Chrome leaves the tapped tab half hidden and Details off the start (measured: Chrome does not
  *   scroll a button focused by a click), so the reveal is what these legs witness.
@@ -122,7 +122,7 @@ for (const width of WIDTHS) {
       if (!phone) expect(m.track.sw, 'the four fit from 641px').toBe(m.track.cw);
     }
     if (width === 360) {
-      // CONTROL, same leg: the sheet's phone arm gone, the walk's failure comes back. Knowledge Graph is still the selected
+      // CONTROL, same leg: the sheet's phone arm gone, the walk's failure comes back. Graph is still the selected
       // section (the loop's last); layout is read synchronously after the deletion.
       expect(await dropRules(page, 'gn-ticket-sheet__sections'), 'the phone arm\'s two rules were found and deleted').toBe(2);
       const bare = await measure(page);
@@ -140,6 +140,8 @@ for (const width of WIDTHS) {
       const bare = await measure(page);
       const graph = bare.tabs.find((x) => x.name === 'Graph')!;
       expect(graph.selected).toBe(true);
+      // the real labels stay on one line even without nowrap: no label is long enough to wrap in the 640px sheet
+      for (const tab of bare.tabs) expect(tab.lines, `${tab.name} is one line with the real label`).toBe(1);
     }
   });
 }
@@ -176,7 +178,7 @@ test('27.682 at a literal 360px the keyboard reaches all four, and the selected 
 
 // WTG3 T6: 360 only. At 390 the four tabs now fit the track, so there is no sliver to tap.
 for (const width of [360] as const) {
-  test(`27.683 at a literal ${width}px a tap on Knowledge Graph's visible sliver brings it wholly into view; CONTROL: Chrome alone does not`, async ({ page }) => {
+  test(`27.683 at a literal ${width}px a tap on the Graph tab's visible sliver brings it wholly into view; CONTROL: Chrome alone does not`, async ({ page }) => {
     const tapSliver = async () => {
       const at = await page.evaluate(() => {
         const track = document.querySelector('[role="tablist"][aria-label="Ticket sections"]')!.getBoundingClientRect();

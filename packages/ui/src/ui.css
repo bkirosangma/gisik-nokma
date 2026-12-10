@@ -3395,7 +3395,7 @@ a.gn-ticket-sheet__crumb--link {
    be present, so the row must not be arranged for one of them. */
 .gn-ticket-sheet__chips { display: flex; gap: 0.625rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; }
 .gn-ticket-sheet__restricted { color: var(--gn-restricted); }
-/* The sheet's four sections (Details, History, Attachments, Knowledge Graph), the track `ticket-sheet.tsx` passes as
+/* The sheet's four sections (Details, History, Attachments, Graph), the track `ticket-sheet.tsx` passes as
    `className` (kg-walk-fixes-2, release walk part 2 P2-1; cases 27.680–27.686). Each label is ONE line at every width
    by the shared item's own `nowrap` (`.gn-segmented__item`), so the longest no longer breaks "Knowledge" over "Graph".
    On a phone the four one-line labels (412px of track at 0.625rem a side, measured) are wider than the track's box
@@ -7921,7 +7921,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
   font-size: 0.95rem;
   font-weight: 500;
   /* kg-walk-fixes-2 item 1 (planner 14:48, release walk P2-1(b); cases 27.681, 27.686): a label is ONE line in
-     every segmented control. `flex: 1` shares the track from a zero basis, so a two-word label ("Knowledge Graph" in the
+     every segmented control. `flex: 1` shares the track from a zero basis, so a two-word label ("Knowledge Graph", the Graph tab's former label, in the
      ticket sheet, "This workspace" in Home's Start from) broke at its space even with room to spare, and neo's
      selected bar, drawn 6px above the item's foot, crossed its second line. A track whose one-line labels outgrow its
      box trims its side padding (/account's Style below 26rem, My work's Group below 22.5rem) or scrolls inside itself
