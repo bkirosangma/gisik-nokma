@@ -71,11 +71,12 @@ import type {
 // What a roster JOIN's value is built with. A REAL runtime import, unlike the
 // two type-only ones below: this module is what resolves an actor id to
 // something printable, and the rule for that is `memberLabel`'s.
+import type { DecideRefusalRead } from '../data-source.js';
 import { memberLabel } from '../member-label.js';
 // The list entry union lives with the component that renders it; see the note
 // on the same import in `../data-source.ts`. Type-only, so no runtime edge.
 import type { AttachmentListEntry } from '../views/attachment-list.js';
-import type { MyWorkPreferences } from '@gisik-nokma/domain';
+import type { DecidePlanRead, DecideWriteRead, MyWorkPreferences } from '@gisik-nokma/domain';
 // The comment view type lives with its component for the same reason, and the
 // same type-only import keeps the dependency erased at runtime.
 import type { TicketComment } from '../views/comments-thread.js';
@@ -3273,4 +3274,74 @@ export function mapFlow(raw: unknown): FlowRead {
     if (!Array.isArray(body[key])) throw new Error(`mapFlow: ${key} is missing or not an array`);
   }
   return body as unknown as FlowRead;
+}
+
+/** `{ plan }` from a dry run: every member is checked, because the confirmation lists exactly what this says. */
+export function mapDecidePlan(raw: unknown): DecidePlanRead {
+  const plan = asRecord(raw, 'decide response.plan');
+  const hidden = plan['hiddenMoves'];
+  if (typeof hidden !== 'boolean') throw new MappingError('decide response.plan.hiddenMoves', 'a boolean');
+  const blocked = plan['blocked'];
+  let blockedRead: DecidePlanRead['blocked'] = null;
+  if (blocked !== null) {
+    const record = asRecord(blocked, 'decide response.plan.blocked');
+    const ticketId = record['ticketId'];
+    if (ticketId !== null && typeof ticketId !== 'string') throw new MappingError('decide response.plan.blocked.ticketId', 'a string or null');
+    blockedRead = {
+      ticketId: ticketId as string | null,
+      reason: asString(record['reason'], 'decide response.plan.blocked.reason'),
+      sentence: asString(record['sentence'], 'decide response.plan.blocked.sentence'),
+    };
+  }
+  return {
+    moves: asArray(plan['moves'], 'decide response.plan.moves').map((row, index) => {
+      const move = asRecord(row, `decide response.plan.moves[${index}]`);
+      const kind = move['kind'];
+      if (kind !== 'reopen' && kind !== 'backlog' && kind !== 'not-taken') throw new MappingError(`decide response.plan.moves[${index}].kind`, 'reopen, backlog or not-taken');
+      return { ticketId: asString(move['ticketId'], `decide response.plan.moves[${index}].ticketId`), kind };
+    }),
+    hiddenMoves: hidden,
+    started: asArray(plan['started'], 'decide response.plan.started').map((id, index) => asString(id, `decide response.plan.started[${index}]`)),
+    blocked: blockedRead,
+  };
+}
+
+/** `{ filed: ['ticket.decided', …], pass, revised }` from a committed write (D-W3-54). `revised` is `null` or `{from, to}`, each a string or null. */
+export function mapDecideFiled(raw: unknown): DecideWriteRead {
+  const body = asRecord(raw, 'decide response');
+  const pass = body['pass'];
+  if (typeof pass !== 'number' || !Number.isInteger(pass)) throw new MappingError('decide response.pass', 'an integer');
+  const revised = body['revised'];
+  if (revised === undefined) throw new MappingError('decide response.revised', 'null or {from, to}');
+  let revisedRead: DecideWriteRead['revised'] = null;
+  if (revised !== null) {
+    const record = asRecord(revised, 'decide response.revised');
+    const side = (key: 'from' | 'to'): string | null => {
+      const value = record[key];
+      if (value !== null && typeof value !== 'string') throw new MappingError(`decide response.revised.${key}`, 'a string or null');
+      return value as string | null;
+    };
+    revisedRead = { from: side('from'), to: side('to') };
+  }
+  return {
+    filed: asArray(body['filed'], 'decide response.filed').map((type, index) => asString(type, `decide response.filed[${index}]`)),
+    pass,
+    revised: revisedRead,
+  };
+}
+
+/**
+ * The answers of the Decide door that are DATA, not failures: the route's own `{ rule, reason }` at 409 or 422, and its one 404 (a
+ * decision that is gone, hidden or not one is the same answer). Anything else (a 401, a 500, a body that is not a refusal) is `null`
+ * and the caller rethrows.
+ */
+export function mapDecideRefusal(status: number, body: unknown): DecideRefusalRead | null {
+  if (status === 404) return { ok: false, rule: 'decision.not-found', reason: 'That decision is no longer here.' };
+  if (status !== 409 && status !== 422) return null;
+  if (typeof body !== 'object' || body === null) return null;
+  const record = body as Record<string, unknown>;
+  const rule = record['rule'];
+  const reason = record['reason'] ?? record['message'];
+  if (typeof rule !== 'string' || typeof reason !== 'string') return null;
+  return { ok: false, rule, reason };
 }
