@@ -554,7 +554,12 @@ type AbsenceDecision =
   // note and its snippet quotes the marker.
   | 'getLinkedFrom'
   // Knowledge Graph E Task 3. Counts and ids only: no title or body travels through it.
-  | 'getHome';
+  | 'getHome'
+  // WTG Part 4 T4 (29.308): the Timeline graph's three reads and Home's scope summary.
+  | 'getTimelineIndex'
+  | 'getTimelineChunk'
+  | 'getTimelineTray'
+  | 'getHomeSummary';
 
 /**
  * The compile-time tripwire. Widening `keyof DataSourceQuery` past
@@ -795,6 +800,26 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
     carries: false,
     why: 'Knowledge Graph E: six counts and their ids, no title, key or body, so the marker (a ticket TITLE) cannot reach it even before the delete. A tombstone leaves its counts and ids through `LIVE_TICKET_WHERE` in `routes/home.ts`, which 27.606 pins.',
   },
+  getTimelineIndex: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: entries carry ids, keys, segments and counts, never a title, so the marker (a ticket TITLE) cannot reach it even before the delete. The core loads through `LIVE_TICKET_WHERE` (apps/server/src/timeline/load.ts), which the timeline reads tests pin.',
+  },
+  getTimelineChunk: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: a chunk carries titles, but only for tickets with a segment in its window and this file plants no dated ticket, so the marker cannot reach it before the delete either. The same core, loaded through `LIVE_TICKET_WHERE`, serves it; a dated, deleted ticket is pinned by the timeline reads tests (29.299).',
+  },
+  getTimelineTray: {
+    verdict: 'excluded',
+    carries: true,
+    why: 'WTG Part 4: the child is undated, so it is on the tray WITH its title (the marker) before the delete; the core loads through `LIVE_TICKET_WHERE`, so after the delete the row is gone.',
+  },
+  getHomeSummary: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: counts and ids, no title, key or body, so the marker cannot reach it. A tombstone leaves its counts and ids through the shared collector (29.306).',
+  },
 };
 
 /**
@@ -805,6 +830,9 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
  * `putPreferences` needs a value, so it round-trips `getPreferences`'s own
  * answer rather than a hand-built document.
  */
+/** One scope over this file's workspace (WTG Part 4 T4): Everyone, no project. A function because `workspaceId` is set in `beforeAll`. */
+const timelineScope = () => ({ workspaceIds: [workspaceId], projectIds: [] as string[], mine: false });
+
 function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unknown>> {
   return {
     getMyWorkspaces: () => ds.getMyWorkspaces(),
@@ -881,6 +909,11 @@ function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unk
     purgedAmong: () => ds.purgedAmong([childId]),
     getLinkedFrom: () => ds.getLinkedFrom(workspaceId, { kind: 'note', id: noteId }),
     getHome: () => ds.getHome(workspaceId),
+    // One scope: this workspace, Everyone. `null` (nothing readable) would be an empty world, so the positive pass below would catch it for the tray.
+    getTimelineIndex: () => ds.getTimelineIndex(timelineScope()),
+    getTimelineChunk: () => ds.getTimelineChunk(timelineScope(), { from: '2026-01-05', to: '2026-02-01' }),
+    getTimelineTray: () => ds.getTimelineTray(timelineScope()),
+    getHomeSummary: () => ds.getHomeSummary(timelineScope()),
   };
 }
 
@@ -957,8 +990,8 @@ it('TYPE TRIPWIRE: every member of DataSourceQuery is enumerated, or tsc refuses
   // `getTicketLinks`; 29 until Knowledge Graph B Task 3 added `getLinkedFrom`; 30 until Knowledge Graph E
   // Task 3 added `getHome`; 31 until drafts T8 added `getMyDrafts`; 32 until the Workflow graph (Part 3 T3) added
   // `getFlow`; 33 until my-work-global T3 added the user-level `getMyWorkPreferences` / `putMyWorkPreferences`
-  // pair (35), and Knowledge Graph D Task 8 the four concept reads (39), and Task 9 `getItemConcepts` (40).
-  expect(MEMBERS).toHaveLength(40);
+  // pair (35), and Knowledge Graph D Task 8 the four concept reads (39), and Task 9 `getItemConcepts` (40); 44 after WTG Part 4 T4 added `getTimelineIndex`, `getTimelineChunk`, `getTimelineTray` and `getHomeSummary` (29.308).
+  expect(MEMBERS).toHaveLength(44);
   // A control on the control: a table where nothing carries would make the
   // positive pass below vacuous and the negative pass unfalsifiable.
   expect(CARRIERS.length).toBeGreaterThanOrEqual(7);
