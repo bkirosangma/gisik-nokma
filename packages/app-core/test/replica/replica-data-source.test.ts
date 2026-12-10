@@ -491,7 +491,7 @@ describe('12.182-12.184 the replica-only surface, and what it confesses', () => 
 });
 
 describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
-  it('12.185 27.141 27.633 27.520 27.548 29.245 TWENTY-THREE methods refuse, enumerated by id rather than counted', async () => {
+  it('12.185 27.141 27.633 27.520 27.548 29.245 29.308 TWENTY-SEVEN methods refuse, enumerated by id rather than counted', async () => {
     const { ds } = await fixture();
     const refusals: Array<[string, () => Promise<unknown>]> = [
       ['getMyWorkspaces', () => ds.query.getMyWorkspaces()],
@@ -545,6 +545,12 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // Added by Knowledge Graph E Task 3 (case 27.633), directly under `getAttention`: the position `REPLICA_GAPS`
       // gained the key at. Home's numbers are a computed server read; a local count would disagree with the server's.
       ['getHome', () => ds.query.getHome(WS)],
+      // Added by Workflow and Timeline graphs Part 4 T4 (case 29.308), directly under `getHome`, where `REPLICA_GAPS` gained the four keys: a scope
+      // spans workspaces, a roster and attachment counts the device does not hold.
+      ['getTimelineIndex', () => ds.query.getTimelineIndex({ workspaceIds: [WS], projectIds: [], mine: false })],
+      ['getTimelineChunk', () => ds.query.getTimelineChunk({ workspaceIds: [WS], projectIds: [], mine: false }, { from: '2026-10-05', to: '2026-11-01' })],
+      ['getTimelineTray', () => ds.query.getTimelineTray({ workspaceIds: [WS], projectIds: [], mine: false })],
+      ['getHomeSummary', () => ds.query.getHomeSummary({ workspaceIds: [WS], projectIds: [], mine: false })],
       // Added by second wave Task 6. This list is enumerated rather than
       // counted, and it is compared against `Object.keys(REPLICA_GAPS)` below,
       // so adding the method to the replica WITHOUT adding it here reddens this
@@ -588,9 +594,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
         // property this line holds is that the owner is a NAMED plan the client
         // must change — widening the set to the plans that will actually do the
         // work keeps the property; hard-coding any one of them would have made
-        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`. The Knowledge Graph series (specs A–E) added the FIFTH, naming the spec letter that does the work. The Workflow graph (Part 3 T3) added the SIXTH, for `getFlow`.
+        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`. The Knowledge Graph series (specs A–E) added the FIFTH, naming the spec letter that does the work. The Workflow graph (Part 3 T3) added the SIXTH, for `getFlow`. Workflow and Timeline graphs Part 4 Task 4 added the next, for the four timeline reads.
         expect(absence.owner, `${name}: ${absence.field}`).toMatch(
-          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan|Knowledge Graph spec [A-E]|Workflow graph plan): /,
+          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan|Knowledge Graph spec [A-E]|Workflow graph plan|Workflow and Timeline graphs Part [1-5]): /,
         );
       }
       names.push(name);

@@ -112,6 +112,14 @@ export function foldBands(layout: FlowLayout, idsInOrder: readonly string[]): Fl
   });
   const placed = new Map(nodes.map((n) => [n.id, n]));
 
+  /** The x-extent of a node's LAYER: every node of its band whose columns overlap it, because a Decision (176) is wider than a ticket (140) beside it. */
+  const layerSpan = (node: PlacedNode, band: number): { left: number; right: number } => {
+    let left = node.x;
+    let right = node.x + node.width;
+    for (const n of nodes) if (nodeBand.get(n.id) === band && n.x < node.x + node.width && n.x + n.width > node.x) { left = Math.min(left, n.x); right = Math.max(right, n.x + n.width); }
+    return { left, right };
+  };
+
   // Crossing edges, in the caller's flow order, so lanes are assigned the same way every time.
   const order = new Map(idsInOrder.map((id, i) => [id, i]));
   const crossing = layout.edges
@@ -135,8 +143,8 @@ export function foldBands(layout: FlowLayout, idsInOrder: readonly string[]): Fl
     const first = shiftPoint(e.points[0]!, bands[sb]!);
     const last = shiftPoint(e.points[e.points.length - 1]!, bands[tb]!);
     const down = tb > sb;
-    const dropX = from.x + from.width + 24;
-    const enterX = to.x - 24;
+    const dropX = layerSpan(from, sb).right + 24;
+    const enterX = layerSpan(to, tb).left - 24;
     const outLane = down ? lane(sb) : lane(sb - 1);
     const inLane = down ? lane(tb - 1) : lane(tb);
     const wayX = HIGHWAY_X + (highway % 5) * HIGHWAY_STEP;

@@ -76,6 +76,10 @@ describe('orientation and diff', () => {
     expect(diff.added).toEqual(['e']);
     expect(diff.removed).toEqual(['d']);
     expect(diff.stable).toBeCloseTo(2 / 3);
+    // the tolerance is inclusive: exactly 1 px is not a move, 1.01 px is
+    const edge = (dx: number): FlowLayout => at([['a', dx, 0]]);
+    expect(diffLayouts(at([['a', 0, 0]]), edge(1)).moved).toEqual([]);
+    expect(diffLayouts(at([['a', 0, 0]]), edge(1.01)).moved.map((m) => m.id)).toEqual(['a']);
     expect(diffLayouts(a, a).stable).toBe(1);
     expect(diffLayouts(a, at([['z', 0, 0]])).stable).toBe(1);
   });

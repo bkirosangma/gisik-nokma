@@ -26,6 +26,13 @@ describe('folding a strip into bands', () => {
     const row = (n: number): FlowLayout => ({ width: 0, height: 0, orientation: 'landscape', edges: [], nodes: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, x: 32 + i * 212, y: 32, width: 140, height: 64 })) });
     const eight = row(8);
     expect(foldBands(eight, eight.nodes.map((n) => n.id))).toBe(eight);
+    // parallel lanes stay distinct (LANE_STEP): two edges that cross bands never share a horizontal run in the gap between them.
+    // A band-crossing route is the one that goes down the left-margin highway (x under the padding).
+    const lanes = (await layoutFlow(inProcessEngine(), mockupFlow(), options)).edges.filter((e) => e.points.some((p) => p.x < 24));
+    expect(lanes.length).toBeGreaterThan(1);
+    const runs = lanes.flatMap((e) => e.points.slice(0, -1).map((a, i) => ({ id: e.id, y: a.y, from: Math.min(a.x, e.points[i + 1]!.x), to: Math.max(a.x, e.points[i + 1]!.x), flat: a.y === e.points[i + 1]!.y })).filter((r) => r.flat && r.to - r.from > 0));
+    const shared = runs.filter((r, i) => runs.some((o, j) => j !== i && o.id !== r.id && o.y === r.y && o.from < r.to && r.from < o.to));
+    expect(shared, 'two band-crossing edges share a lane').toEqual([]);
     const nine = row(9);
     expect(bandsOf(foldBands(nine, nine.nodes.map((n) => n.id)))).toBe(3);
     expect(bandsOf(nine)).toBe(1);
@@ -37,7 +44,22 @@ describe('folding a strip into bands', () => {
       const n = [9, 14, 20, 40, 80, 150][seed % 6]!;
       const base = syntheticFlow(n, Math.round(n * 1.3), seed);
       // every fifth ticket carries a stack of note blocks, so the fold meets boxes taller than their shapes
-      const flow = { ...base, nodes: base.nodes.map((node, i) => (i % 5 === 0 ? { ...node, notes: { width: 140, height: 88 } } : node)) };
+      // every fourth ticket is a Decision (176 x 108, one port per out-edge, its out-edges labelled) and the flow carries one loop edge:
+      // a 176-wide Decision in a layer of 140-wide tickets once made the drop column run THROUGH the wider neighbour (review FIX 1)
+      const decided = new Set(base.nodes.filter((_, i) => i % 4 === 3).map((node) => node.id));
+      const loopFrom = base.nodes[n - 1]!.id;
+      const loopId = `${loopFrom}>n1`;
+      const flow = {
+        ...base,
+        nodes: base.nodes.map((node, i) => {
+          const shaped = decided.has(node.id) ? { ...node, shape: 'decision' as const, width: 176, height: 108 } : node;
+          return i % 5 === 0 ? { ...shaped, notes: { width: 140, height: 88 } } : shaped;
+        }),
+        edges: [
+          ...base.edges.map((e) => (decided.has(e.source) ? { ...e, label: 'Yes' } : e)),
+          ...(base.edges.some((e) => e.id === loopId) ? [] : [{ id: loopId, source: loopFrom, target: 'n1', label: 'again', loop: true }]),
+        ],
+      };
       const layout = await layoutFlow(inProcessEngine(), flow, options);
       for (const c of crossings(layout)) bad.push(`seed ${seed} n ${n}: ${c}`);
       for (let i = 0; i < layout.nodes.length; i += 1)
