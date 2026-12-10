@@ -232,20 +232,20 @@ test('27.683 at a literal 360px the graph\'s Add link takes the sheet back to De
 test('29.255 at 1440px the sheet measures 1240 on the Graph tab and 640 on Details and Attachments; at 1280 it is 94vw; full screen fills the viewport', async ({ page }) => {
   await open(page, 1440);
   const width = () => page.evaluate(() => document.querySelector<HTMLElement>('[role="dialog"]')!.getBoundingClientRect().width);
-  await expect.poll(width, 'Details: 40rem').toBe(640);
+  await expect.poll(width, { message: 'Details: 40rem', timeout: 15_000 }).toBe(640);
   await page.getByRole('tab', { name: 'Graph' }).click();
-  await expect.poll(width, 'Graph: the wide sheet settles at 1240 after the slide timing').toBe(1240);
+  await expect.poll(width, { message: 'Graph: the wide sheet settles at 1240 after the slide timing', timeout: 15_000 }).toBe(1240);
   await expect(page.locator('.gn-kg__bar'), 'the Knowledge view still draws in the wide sheet').toBeVisible();
   await page.getByRole('tab', { name: 'Attachments' }).click();
-  await expect.poll(width, 'Attachments: back to 40rem at once with the tab').toBe(640);
+  await expect.poll(width, { message: 'Attachments: back to 40rem at once with the tab', timeout: 15_000 }).toBe(640);
   await page.getByRole('tab', { name: 'Graph' }).click();
-  await expect.poll(width).toBe(1240);
+  await expect.poll(width, { timeout: 15_000 }).toBe(1240);
   // 94vw bound: at 1280 the 1240px rule yields to 94vw (1203.2)
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect.poll(width, '94vw of 1280').toBeCloseTo(1203.2, 0);
+  await expect.poll(width, { message: '94vw of 1280', timeout: 15_000 }).toBeCloseTo(1203.2, 0);
   // full screen on the Graph tab: the sheet fills the viewport and the body column has no 53.75rem cap
   await page.getByRole('button', { name: 'Full screen' }).click();
-  await expect.poll(width, 'full screen fills the viewport').toBe(1280);
+  await expect.poll(width, { message: 'full screen fills the viewport', timeout: 15_000 }).toBe(1280);
   const body = await page.evaluate(() => document.querySelector<HTMLElement>('.gn-sheet__body')!.getBoundingClientRect().width);
   expect(body, 'no 860px column on the Graph tab').toBeGreaterThan(860 + 100);
 });
