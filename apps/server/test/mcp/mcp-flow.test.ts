@@ -4,7 +4,7 @@ import { NOT_A_MEMBER_REASON, PERMISSION_ROLE_RULE } from '../../src/permissions
 import { applyCommitted, makeCommitted } from '../helpers/apply.js';
 import { createTestDatabase, type TestDatabase } from '../helpers/db.js';
 import { runDoorMatrix } from './helpers/door-matrix.js';
-import { buildDoorWorld, callTool, mk, ok, rawEvents, until } from './helpers/flow-world.js';
+import { buildDoorWorld, callTool, mk, ok, rawEvents, reachableTerminals, until } from './helpers/flow-world.js';
 
 /** Graph Part 5, hosted door. Every call is a `tools/call` on `POST /mcp`. Run LOCALLY. */
 let db: TestDatabase;
@@ -184,5 +184,71 @@ describe('29.382 29.383 get_timeline through the hosted door', () => {
     const stranger = await callTool(w.app, w.stranger.token, 'get_timeline', args);
     expect(stranger.isError).toBe(true);
     expect(stranger.text).toBe('workspace not found or not visible to you');
+  });
+});
+
+describe('29.384 29.385 29.386 resolve_decision through the hosted door', () => {
+  const world = async (tail: string) => {
+    const w = await buildDoorWorld(db, tail);
+    const decision = await mk(w, w.owner, 'Client decides', { typeId: 'decision' });
+    const yes = await mk(w, w.owner, 'Pitch');
+    const no = await mk(w, w.owner, 'Rework');
+    const link = (targetId: string, label: string) => ok(w, w.owner, 'link_tickets', { workspaceId: w.workspaceId, ticketId: decision, targetId, kind: 'leads_to', action: 'add', label });
+    await link(yes, 'Yes');
+    await link(no, 'No');
+    return { w, decision, yes, no };
+  };
+  const state = async (w: Awaited<ReturnType<typeof buildDoorWorld>>, ticketId: string) =>
+    (await ok(w, w.owner, 'get_ticket', { workspaceId: w.workspaceId, ticketId })) as { key: string; ticketState: { stateId: string; outcome?: string | null }; resolution?: { kind: string; outcome: string; decision: { id: string } | null }; passes?: Array<{ pass: number; outcome: string | null; revisions: unknown[] }> };
+
+  it('29.384 29.386 a branch: the preview names what would close and writes nothing; the key writes through the door; the flow closes the other branch Not taken', async () => {
+    const { w, decision, yes, no } = await world('3791');
+    await ok(w, w.owner, 'transition_ticket', { workspaceId: w.workspaceId, ticketId: decision, to: 'todo' });
+    await ok(w, w.owner, 'transition_ticket', { workspaceId: w.workspaceId, ticketId: decision, to: 'doing' });
+    expect(await reachableTerminals(w, decision), '29.384 needs one reachable terminal state in the Decision workflow (DC-3 seed)').toEqual(['done']); // precondition (planner ruling 2026-10-04)
+    const key = (await state(w, decision)).key;
+    const preview = (await ok(w, w.owner, 'resolve_decision', { workspaceId: w.workspaceId, ticketId: decision, outcome: 'Yes' })) as { preview?: boolean; tickets: Array<{ key: string | null; move: string }> };
+    expect(preview.preview).toBe(true);
+    expect(preview.tickets).toContainEqual(expect.objectContaining({ key: (await state(w, no)).key, move: 'closed-not-taken' })); // named through the caller's flow read
+    expect((await state(w, decision)).ticketState.outcome ?? null).toBeNull(); // the preview wrote nothing
+    const lower = (await ok(w, w.owner, 'resolve_decision', { workspaceId: w.workspaceId, ticketId: decision, outcome: 'Yes', confirm_name: key.toLowerCase() })) as { preview?: boolean };
+    expect(lower.preview).toBe(true); // control: only the exact key writes
+    const written = (await ok(w, w.owner, 'resolve_decision', { workspaceId: w.workspaceId, ticketId: decision, outcome: 'Yes', confirm_name: key })) as { filed: string[]; pass: number; revised: { from: string | null; to: string | null } | null; cascade: string; finish: { closed: boolean } };
+    expect(written).toMatchObject({ filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null, cascade: 'pending', finish: { closed: true } });
+    const after = await state(w, decision);
+    expect(after.ticketState.stateId).toBe('done');
+    expect(after.ticketState.outcome).toBe('Yes'); // control for the `?? null` leg above: the member is read where Part 2 folds it
+    expect(after.passes?.map((p) => [p.pass, p.outcome])).toEqual([[1, 'Yes']]);
+    const notTaken = await until('the flow closing the other branch', async () => {
+      const t = await state(w, no);
+      return t.resolution?.kind === 'not-taken' ? t : null;
+    });
+    expect(notTaken.resolution).toMatchObject({ kind: 'not-taken', outcome: 'Yes', decision: { id: decision } });
+    expect((await state(w, yes)).resolution).toBeUndefined(); // the chosen branch is not touched
+  });
+
+  it('29.385 a revision is recorded as one and a clear removes the outcome; every decided event is the caller\'s, origin mcp', async () => {
+    const { w, decision } = await world('3792');
+    // close: false sends finishStateId null: the Decide door records the outcome only, the Decision stays unfinished and nothing else moves
+    const call = (args: Record<string, unknown>) => ok(w, w.owner, 'resolve_decision', { workspaceId: w.workspaceId, ticketId: decision, close: false, ...args });
+    const key = (await state(w, decision)).key;
+    expect(await call({ outcome: 'Yes' })).toMatchObject({ filed: ['ticket.decided'], pass: 1, revised: null, cascade: 'none', finish: { closed: false, why: 'close-not-requested' } });
+    expect((await state(w, decision)).passes).toHaveLength(1);
+    expect(await call({ outcome: 'No' })).toMatchObject({ pass: 1, revised: { from: 'Yes', to: 'No' } }); // the door's own answer
+    const mid = await state(w, decision);
+    expect(mid.ticketState.outcome).toBe('No');
+    expect(mid.passes?.[0]?.revisions).toHaveLength(1);
+    await call({ outcome: null, confirm_name: key }); // a clear, through the same door
+    expect((await state(w, decision)).ticketState.outcome ?? null).toBeNull();
+    const rows = await db.pool.query<{ origin: string; actor_id: string }>(`SELECT DISTINCT origin, actor_id FROM events WHERE entity_id = $1 AND type = 'ticket.decided'`, [decision]);
+    expect(rows.rows).toEqual([{ origin: 'mcp', actor_id: w.owner.userId }]); // one door, origin by authKind (S9)
+  });
+
+  it('29.386 door rows: a stranger is answered uniformly; a member may decide', async () => {
+    const { w, decision } = await world('3793');
+    // close: false records the outcome only (finishStateId null), so nothing moves and no key is asked for
+    await runDoorMatrix(w, [
+      { tool: 'resolve_decision', args: () => ({ workspaceId: w.workspaceId, ticketId: decision, outcome: 'Yes', close: false }), stranger: 'ticket not found or not visible to you', allowed: { caller: 'member', eventType: 'ticket.decided' } },
+    ]);
   });
 });

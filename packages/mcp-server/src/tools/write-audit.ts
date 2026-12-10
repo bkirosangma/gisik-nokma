@@ -220,6 +220,8 @@ export const MCP_WRITE_AUDIT: Readonly<Record<string, WriteAudit>> = {
   // Route-only (POST …/drafts/publish): the server writes ticket.published; the ticket then shows in the list.
   publish_draft: { events: [], surface: { file: LIST, marker: 'gn-list__key' }, remove: 'ticket.deleted' },
   discard_draft: { events: ['ticket.discarded'], surface: { file: 'packages/app-core/src/views/drafts-list.tsx', marker: 'gn-drafts__row' }, remove: null },
+  // Route-only (POST …/decide): the server files ticket.decided (and the finishing ticket.transitioned); History renders it, and a member revises or clears it with another ticket.decided.
+  resolve_decision: { events: [], surface: { file: 'packages/app-core/src/views/history-copy.ts', marker: "case 'ticket.decided'" }, remove: 'ticket.decided' },
   set_wait_for_all: { events: ['ticket.field_set'], surface: { file: 'packages/app-core/src/views/history-copy.ts', marker: 'waitForAll' }, remove: 'ticket.field_set' },
 };
 

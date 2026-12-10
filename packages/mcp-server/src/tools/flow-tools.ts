@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { Session } from '../session.js';
 import { readFlow, toFlowAnswer } from './flow-answer.js';
+import { hasEffects, planTickets, previewSentence, toDecidePlan } from './decision.js';
+import { DECIDE_PATH, decideDoorPlanSchema, decideFiledSchema, isDraftDetail, parseWire, postDecide } from './flow-seams.js';
+import { confirmOrPreview } from './preview.js';
+import { readOrNotFound } from './reads.js';
 import { isIsoDay, readTimeline, windowError } from './timeline-window.js';
 import type { ToolDefinition } from './read-tools.js';
 import { envelopeFor, submitOne } from './submit.js';
@@ -13,6 +17,43 @@ const timelineShape = {
   limit: z.number().int().min(1).max(500).optional(), cursor: z.string().regex(/^\d+$/).optional(),
 };
 const waitShape = { workspaceId: id, ticketId: id, value: z.boolean() };
+
+const TICKET_PATH = (workspaceId: string, ticketId: string): string => `/v1/workspaces/${encodeURIComponent(workspaceId)}/tickets/${encodeURIComponent(ticketId)}`;
+const decisionTicketSchema = z.object({
+  key: z.string().nullable(),
+  ticketState: z.object({
+    draft: z.unknown().optional(), // Drafts T4 G7: present on a draft (isDraftDetail)
+    stateId: z.string(), stateCategory: z.string(), workflowId: z.string(),
+    outcome: z.string().nullable().optional(), // Part 2: absent when there is none
+  }),
+});
+type DecisionTicket = z.infer<typeof decisionTicketSchema>;
+const readDecision = async (session: Session, workspaceId: string, ticketId: string): Promise<DecisionTicket> =>
+  parseWire(decisionTicketSchema, await readOrNotFound(session, TICKET_PATH(workspaceId, ticketId), 'ticket'), 'ticket');
+
+const WORKFLOW_PATH = (workspaceId: string, workflowId: string): string => `/v1/workspaces/${encodeURIComponent(workspaceId)}/workflows/${encodeURIComponent(workflowId)}`;
+const workflowReadSchema = z.object({ workflow: z.object({
+  states: z.array(z.object({ id: z.string(), name: z.string(), category: z.string() })),
+  transitions: z.array(z.object({ from: z.string(), to: z.string() })),
+}) });
+type Candidate = { id: string; name: string };
+/** Spec §14 :795 (planner ruling 2026-10-04): the terminal states reachable from the Decision's current state by ONE declared edge (`from` the state or `*`), in declared order. */
+async function terminalCandidates(session: Session, workspaceId: string, ticket: DecisionTicket): Promise<Candidate[]> {
+  const { workflow } = parseWire(workflowReadSchema, await readOrNotFound(session, WORKFLOW_PATH(workspaceId, ticket.ticketState.workflowId), 'workflow'), 'workflow');
+  const here = ticket.ticketState.stateId;
+  return workflow.states
+    .filter((st) => st.category === 'terminal' && workflow.transitions.some((t) => (t.from === here || t.from === '*') && t.to === st.id))
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** What happened to the Decision itself, from the request, the door's own `filed` list (no re-read) and the candidates read before the request. */
+function finishAnswer(ticket: DecisionTicket, ask: { outcome: string | null; close: boolean }, filed: readonly string[], candidates: readonly Candidate[]): Record<string, unknown> {
+  if (ask.outcome === null) return { closed: false, why: 'outcome-cleared' };
+  if (ticket.ticketState.stateCategory === 'terminal') return { closed: false, why: 'already-finished' };
+  if (!ask.close) return { closed: false, why: 'close-not-requested' };
+  if (filed.includes('ticket.transitioned')) return { closed: true };
+  return { closed: false, why: candidates.length > 1 ? 'several-terminal-states' : 'no-terminal-state-reachable', candidates: candidates.map(({ id, name }) => ({ id, name })) };
+}
 
 /**
  * The Workflow / Timeline graph tools (Graph Part 5). One module, five tools, appended one per task:
@@ -66,6 +107,47 @@ export function flowTools(session: Session): ToolDefinition[] {
         return readTimeline(session, { workspaceIds: a.workspaceIds ?? [a.workspaceId!], projectIds: a.projectIds ?? [], mine: a.mine ?? false }, {
           from: a.from, to: a.to, includeTray: a.includeTray ?? false, limit: a.limit ?? 200, cursor: a.cursor,
         });
+      },
+    },
+    {
+      name: 'resolve_decision',
+      description:
+        'Record which way a Decision goes. outcome is one of the labels on the arrows leaving it, or null to clear the choice. A first choice is a new pass; a different choice later is a REVISION of the current pass ' +
+        '(it is recorded as one); clearing returns the steps the Decision had marked "Not taken" to Backlog. By default (close: true) the Decision is also finished in the same step when exactly ONE finished status can be reached from where it is; with none or several it records the outcome only and finish.candidates lists them; ' +
+        'close: false records the outcome only. When the Decision is not finished, `finish.why` says why; use transition_ticket to finish it. Choosing can move OTHER tickets: reopen a loop, send its steps back to Backlog, close the branch not taken. ' +
+        'When it would, confirm_name must be the Decision\'s KEY (e.g. GN-145); without it you get a preview of exactly what would move and nothing changes. closeStarted lists started steps on the branch being left to close as "Not taken" ' +
+        '(default: they keep going; the preview lists them). The moves are made by the flow a moment after this call and show in get_flow. Revise it, or clear it with outcome null, to undo.',
+      inputSchema: { workspaceId: id, ticketId: id, outcome: z.string().min(1).nullable(), close: z.boolean().optional(), closeStarted: z.array(id).max(50).optional(), confirm_name: z.string().optional() },
+      handler: async (args) => {
+        const a = z.object({ workspaceId: id, ticketId: id, outcome: z.string().min(1).nullable(), close: z.boolean().optional(), closeStarted: z.array(id).max(50).optional(), confirm_name: z.string().optional() }).parse(args);
+        const ticket = await readDecision(session, a.workspaceId, a.ticketId);
+        if (isDraftDetail(ticket)) throw new Error('a draft cannot be decided: publish it first (publish_draft, or publish_flow for the whole flow).');
+        const from = ticket.ticketState.outcome ?? null;
+        const close = a.close ?? true;
+        const door = DECIDE_PATH(a.workspaceId, a.ticketId);
+        // Spec §14 :795 `close` (ruling P1; (planner ruling 2026-10-04)): with close and an outcome, an unfinished Decision finishes only when EXACTLY ONE
+        // terminal state is reachable from its current state by one declared edge; that id rides both requests. None or several: null (record
+        // the outcome only) and the candidates in the answer. close: false sends null. A clear or a finished Decision omits it, as before.
+        const finishing = close && a.outcome !== null && ticket.ticketState.stateCategory !== 'terminal';
+        const candidates = finishing ? await terminalCandidates(session, a.workspaceId, ticket) : [];
+        const finishStateId = finishing && candidates.length === 1 ? candidates[0]!.id : null;
+        const body = { outcome: a.outcome, from, closeStarted: a.closeStarted ?? [], ...(finishing || !close ? { finishStateId } : {}) };
+        // The server's own plan, with the steps the caller cannot see counted: nothing is written by this request.
+        const dry = parseWire(decideDoorPlanSchema, await postDecide(session, door, { ...body, dryRun: true }), 'decide plan').plan;
+        // The engine's own sentence, verbatim (ruling P3): nothing has been written.
+        if (dry.blocked !== null) throw new Error(`refused by decision.cascade-blocked: ${dry.blocked.sentence}`);
+        const nodes = dry.moves.length + dry.started.length > 0 ? (await readFlow(session, a.workspaceId, a.ticketId)).nodes : [];
+        const plan = toDecidePlan(dry, nodes);
+        if (hasEffects(plan)) {
+          const preview = await confirmOrPreview(ticket.key ?? a.ticketId, a.confirm_name, async () => ({
+            sentence: previewSentence(plan, { outcome: a.outcome, revised: from !== null }),
+            counts: { reopened: plan.reopened.length, backToBacklog: plan.backToBacklog.length, closedNotTaken: plan.closedNotTaken.length },
+          }));
+          if (preview !== null) return { ...preview, tickets: planTickets(plan), startedTickets: plan.startedTickets, hiddenMoves: plan.hiddenMoves };
+        }
+        const written = parseWire(decideFiledSchema, await postDecide(session, door, body), 'decide');
+        // pass and revised are the door's own answer (ruling P2): no re-read.
+        return { filed: written.filed, pass: written.pass, revised: written.revised, cascade: hasEffects(plan) ? 'pending' : 'none', finish: finishAnswer(ticket, { outcome: a.outcome, close }, written.filed, candidates) };
       },
     },
   ];
