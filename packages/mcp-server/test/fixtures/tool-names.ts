@@ -69,6 +69,17 @@ export const TOOL_NAMES_BY_MODULE = {
     'get_flow',
     // flow end
   ],
+  graph: [
+    // graph begin (KG-D T2, T6)
+    'graph_neighbours', 'graph_path', 'graph_trace', 'similar',
+    // graph end
+  ],
+  concept: [
+    // concept begin (KG-D T4, T5)
+    'list_concepts', 'get_concept', 'manage_concept', 'tag_items', 'link_concepts',
+    'review_suggestions', 'resolve_suggestion',
+    // concept end
+  ],
 } satisfies Record<string, string[]>;
 
 export const TOOL_NAMES: string[] = Object.values(TOOL_NAMES_BY_MODULE).flat();

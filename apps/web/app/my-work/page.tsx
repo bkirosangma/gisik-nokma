@@ -21,6 +21,7 @@ import {
   type WorkspaceRef,
 } from '@gisik-nokma/app-core';
 import { TicketEditorSlot, uploadAttachmentHttp } from '../../src/editor-slot.js';
+import { TicketGraphTab } from '../../src/knowledge-graph/ticket-graph-tab.js';
 import { AppNav } from '../../src/app-nav.js';
 import { MyWorkPageShell } from '../../src/skeletons/page-shells.js';
 import { ShellRefusal } from '../../src/shell-refusal.js';
@@ -31,6 +32,7 @@ import { useMyWorkspaces } from '../../src/use-my-workspaces.js';
 import { useProjectName } from '../../src/use-project-name.js';
 import { useCanModerateComments } from '../../src/use-can-moderate-comments.js';
 import { useWorkspaceName } from '../../src/use-workspace-name.js';
+import { mayChangeConcepts } from '../../src/workspace-viewer.js';
 import { AttentionBandSkeleton, MyWorkSkeleton } from '../../src/skeletons/screen-skeletons.js';
 import { buildProjectPageQueryTickets, ticketRefHrefIn } from '../../src/ticket-ref-callbacks.js';
 import { ExpiredSessionNotice, useSignInOnExpiredSession } from '../../src/expired-session.js';
@@ -463,6 +465,8 @@ function MyWorkSheet({
   const canModerateComments = useCanModerateComments(workspaceId);
   const projectName = useProjectName(workspaceId, projectId);
   const workspaceName = useWorkspaceName(workspaceId);
+  // The shared workspaces read (no request of its own): the viewer's role here gates the Concepts row (spec D §3.3).
+  const myWorkspaces = useMyWorkspaces();
   // Keyed by the ticket, so a second ticket opened in place (the parent chip) never shows the first one's files.
   const attachments = useLiveQuery(dataSource, workspaceId, `${ticketId}:attachments`, async () =>
     dataSource.query.getTicketAttachments(workspaceId, ticketId),
@@ -476,10 +480,13 @@ function MyWorkSheet({
       ticketId={ticketId}
       currentUserId={currentUserId}
       canModerateComments={canModerateComments}
+      canChangeConcepts={mayChangeConcepts(myWorkspaces.rows?.find((row) => row.id === workspaceId)?.role)}
       attachments={attachments.data ?? undefined}
       attachmentsUnavailable={attachments.error ?? undefined}
       onClose={onClose}
       editorSlot={TicketEditorSlot}
+      // spec C §1: the fourth tab
+      knowledgeGraphSlot={TicketGraphTab}
       queryTickets={buildProjectPageQueryTickets(dataSource, workspaceId, projectId)}
       resolveTicketHref={ticketRefHrefIn(workspaceId)}
       workspaceName={workspaceName}

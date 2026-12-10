@@ -13,6 +13,7 @@ const T = 'T1';
 const TICKET = `/v1/workspaces/${WS}/tickets/${T}`;
 const LINKS = `${TICKET}/links`;
 const NOTES = `${TICKET}/notes`;
+const REFS = `/v1/workspaces/${WS}/references?target=ticket%3A${T}`; // KG-B T4: get_ticket reads it last
 const DETAIL = { key: 'CCSO-4', title: 'Chiller', ticketState: { kind: 'ticket', id: T, fields: {} }, rollup: null };
 /** What the notes route answers per note (`NoteSummary`, `packages/domain/src/read-models.ts:906-917`): more than `get_ticket` shows. */
 const note = (n: number) => ({
@@ -21,7 +22,7 @@ const note = (n: number) => ({
   createdAt: '2026-10-01T00:00:00.000Z', updatedAt: `2026-10-02T00:00:${String(59 - (n % 60)).padStart(2, '0')}.000Z`,
 });
 /** A visible ticket with no links whose notes route answers `notes`. */
-const world = (notes: Route) => recordingSession({ routes: { [`GET ${TICKET}`]: DETAIL, [`GET ${LINKS}`]: { links: [] }, [`GET ${NOTES}`]: notes } });
+const world = (notes: Route) => recordingSession({ routes: { [`GET ${TICKET}`]: DETAIL, [`GET ${LINKS}`]: { links: [] }, [`GET ${NOTES}`]: notes, [`GET ${REFS}`]: { total: 0, items: [], nextCursor: null } } });
 const tool = (session: ReturnType<typeof recordingSession>['session']) => {
   const found = readTools(session).find((t) => t.name === 'get_ticket');
   if (found === undefined) throw new Error('no get_ticket');
@@ -40,7 +41,7 @@ describe('get_ticket and the notes attached to the ticket', () => {
     // CONTROL, same `it`: a visible ticket makes every read, the ticket FIRST and the notes after the links.
     const visible = world({ notes: [note(1)] });
     await tool(visible.session).handler({ workspaceId: WS, ticketId: T });
-    expect(paths(visible.requests)).toEqual([`GET ${TICKET}`, `GET ${LINKS}`, `GET ${NOTES}`]);
+    expect(paths(visible.requests)).toEqual([`GET ${TICKET}`, `GET ${LINKS}`, `GET ${NOTES}`, `GET ${REFS}`]);
   });
 
   it('14.606 answers the route\'s notes trimmed to noteId, title, authorId and updatedAt, cut at 50 with notesTotal counting them all; the description says what notes is and where the rest is read', async () => {
@@ -76,6 +77,8 @@ describe('get_ticket and the notes attached to the ticket', () => {
       '(`links`: kind, direction "out"/"in" and the other ticket, visible ends only). ' +
       '`notes` lists the notes attached to it that you can read (noteId, title, authorId, updatedAt; newest first, at most 50) and ' +
       '`notesTotal` counts them all; read one in full with get_note. ' +
+      'linkedFrom lists the first 20 tickets, notes and comments you can see that reference this ticket, with the sentence each sits in ' +
+      '(the reference marked [[…]]); total counts only those. ' +
       'A ticket you cannot see is indistinguishable from one that does not exist — both answer not_found. ' +
       // the flow facts sentence (Graph Part 5 T2, 29.381)
       'Also: for a Decision its `passes`; for a ticket in its second round or later, `round` and `periods`; for a ticket closed as Not taken, ' +

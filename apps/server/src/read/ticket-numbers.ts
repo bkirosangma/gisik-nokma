@@ -4,7 +4,7 @@ import type { Queryable } from '../db/queryable.js';
  * The ledger rows that GIVE a number (drafts spec §6.1, R25): a `ticket.created` that does not say
  * `draft: true`, and every `ticket.published`. A draft's creation is not a numbering row, so a draft
  * consumes no number and a discarded one leaves no gap; its publish takes the next one. The purge keeps
- * both kinds of row, redacted (`purge_ledger`, migration `1791600000000_drafts.sql`): a purged unpublished
+ * both kinds of row, redacted (`purge_ledger`, migration `1792600000000_drafts.sql`): a purged unpublished
  * draft keeps `draft: true`, a purged published one keeps its `ticket.published`.
  * `IS DISTINCT FROM 'true'`, not `<> 'true'`: a creation with no `draft` member is NULL there, and
  * `NULL <> 'true'` is NULL, which would silently drop every ticket the ledger holds.

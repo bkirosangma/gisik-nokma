@@ -198,7 +198,7 @@ describe('29.381 get_ticket flow facts', () => {
     // a resolution with no Decision id asks nothing more
     const noId = fakeFlow(routes(T2, { resolution: { kind: 'not-taken', decisionTicketId: null, outcome: 'Approved', pass: 1 } }));
     expect((await read(noId, T2))['resolution']).toEqual({ kind: 'not-taken', outcome: 'Approved', pass: 1, decision: null });
-    expect(noId.gets).toEqual([`${tw}/${T2}`, `${tw}/${T2}/links`, `${tw}/${T2}/notes`]);
+    expect(noId.gets).toEqual([`${tw}/${T2}`, `${tw}/${T2}/links`, `${tw}/${T2}/notes`, `/v1/workspaces/${WS}/references?target=ticket%3A${T2}`]); // the references read (KG-B T4) comes last
     // control: a cause or a served resolution of another kind names nothing, and the cause still leaves
     const other = { ...closed, cause: { ...closed.cause, kind: 'reopened-by-flow' } };
     const notNotTaken = await read(fakeFlow(routes(T2, { closed: other }, { [`${tw}/${D}`]: detail({ key: 'GN-145' }) })), T2);
