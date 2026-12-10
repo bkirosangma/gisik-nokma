@@ -147,12 +147,20 @@ describe('29.276 the dry run: what a choice would move, for this viewer', () => 
 
 describe('29.277 the write: the outcome and the finishing transition as one batch, by the caller', () => {
   it('29.277 a stranger, a deleted or unknown ticket and no session answer the shared 404 or 401; a body with an unknown member is a 400; nothing is written', async () => {
-    const before = await ledger();
     const stranger = await post('stranger', two.d, { outcome: 'Yes' });
     const unknown = await post('owner', newUlid(), { outcome: 'Yes' });
     expect(stranger.statusCode).toBe(404);
     expect(unknown.statusCode).toBe(404);
     expect(stranger.body).toBe(unknown.body);
+    // a DRAFT Decision is the same 404 for its own author, dry run and write alike (`ticketIsLive` refuses every draft)
+    const draftId = newUlid();
+    await applyCommitted(db.pool, [makeCommitted({ workspaceId: read.world.workspaceId, actorId: read.world.owner, entity: { kind: 'ticket', id: draftId }, type: 'ticket.created', payload: { typeId: DECISION_TYPE_ID, projectId: read.world.projectId, parentId: null, title: 'A private choice', start: 'backlog', draft: true } })]);
+    const before = await ledger(); // after the draft's own creation
+    for (const dryRun of [true, false]) {
+      const draft = await post('owner', draftId, { outcome: 'Yes', dryRun });
+      expect(draft.statusCode, `dryRun ${dryRun}`).toBe(404);
+      expect(draft.body, `dryRun ${dryRun}`).toBe(unknown.body);
+    }
     const anonymous = await post(null, two.d, { outcome: 'Yes' });
     expect(anonymous.statusCode).toBe(401);
     expect(anonymous.json()).toEqual(UNAUTHENTICATED_BODY);

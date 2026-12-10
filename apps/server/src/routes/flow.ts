@@ -147,6 +147,9 @@ export function registerFlowRoutes(app: FastifyInstance, deps: { pool: Queryable
         events.push(claim('ticket.transitioned', { to: finishTo }));
       }
 
+      // `ingestClientAtomic` (the GATED door) is deliberate defence in depth. Today every role that can see a ticket may file
+      // `ticket.decided` (check-permission.ts ~1893), so swapping in the ungated door would change no answer; the gate is what
+      // will refuse a future read-only role, and it covers a race between this route's guards and the commit.
       const outcome = await deps.ingest.ingestClientAtomic(events, request.currentUserId);
       if (outcome.status === 'committed') {
         // PS-10 (D-W3-54): read back from the folded state, compared with the passes the node carried before the write.
