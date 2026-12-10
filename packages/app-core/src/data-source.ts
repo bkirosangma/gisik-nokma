@@ -30,7 +30,8 @@ import type { TicketComment } from './views/comments-thread.js';
 // second definition of a body only the server can produce. `TicketComment` is
 // the opposite case and lives in `views/comments-thread.js` because the union
 // IS the component's — a note's read models have no such component in Plan 1.
-import type { FlowRead } from '@gisik-nokma/domain';
+import type { FlowRead, HomeSummaryResponse, TimelineChunkResponse, TimelineIndexResponse, TimelineTrayResponse } from '@gisik-nokma/domain';
+import type { ScopeArg, TimelineWindow } from './timeline-graph/scope.js';
 import type {
   NoteComment,
   NoteDetail,
@@ -483,6 +484,16 @@ export type DataSourceQuery = {
    * the replica refuses (`HOME_ABSENCES`) — a local count would disagree with the server's visibility and IST day.
    */
   getHome(workspaceId: string): Promise<HomeResponse>;
+  /**
+   * The Timeline graph and Home's one scope (Workflow and Timeline graphs, Part 4). `null` is "no workspace of this scope is readable by you":
+   * the route's 404 and the transport's GET affordance. A scope with SOME readable workspaces answers for those and says nothing of the rest (D-W4-3).
+   * Every answer is read for the signed-in viewer: another user's draft is never in it (the server excludes it), so a cache of these is never a leak.
+   * The offline copy cannot answer any of these (attachments, roster and a multi-workspace scope are not local): `ReplicaGapError`.
+   */
+  getTimelineIndex(scope: ScopeArg): Promise<TimelineIndexResponse | null>;
+  getTimelineChunk(scope: ScopeArg, window: TimelineWindow, cursor?: string): Promise<TimelineChunkResponse | null>;
+  getTimelineTray(scope: ScopeArg, cursor?: string): Promise<TimelineTrayResponse | null>;
+  getHomeSummary(scope: ScopeArg): Promise<HomeSummaryResponse | null>;
   /**
    * The workspace's thresholds and auto-close window, as `/settings`'s Workspace
    * tab shows them (second wave, Task 6).
