@@ -3973,6 +3973,7 @@ The owner's ten rulings on the neo style (2026-10-02; spec `docs/superpowers/spe
 <!-- wtg-part3-workflow-graph bullets -->
 ### Workflow graph (Part 3)
 <!-- wtg-part3-workflow-graph T1 bullet -->
+- ⚙️ **Flow-graph package** — `packages/flow-graph` holds the Workflow graph's layout and renderer. Only `src/layout/elk.ts` imports `elkjs` (pinned 0.12.0, run in a Web Worker the host supplies), the package imports no app code, and `test/layout/findings.test.ts` pins what was measured about ELK (no wrapping; raw ELK is not leaf-stable). The Worker bars page is `packages/flow-graph-browser/harness/elk-bars.ts`. `packages/flow-graph/`, `packages/flow-graph-browser/harness/elk-bars.ts`.
 <!-- wtg-part3-workflow-graph T2 bullet -->
 <!-- wtg-part3-workflow-graph T3 bullet -->
 - ⚙️ **Flow read** — `GET /v1/workspaces/:ws/tickets/:id/flow` returns one `FlowRead` for the viewer: nodes in flow order with title, key, state, alternates, passes, IST-day periods, planned intervals, tray reason, visible notes and pin counts; edges with taken passes and the chosen branch; the flow actor's latest automatic moves. A ticket the viewer cannot see is a hole (no node, edge or count); a Not-taken ticket names its Decision and its outcome only when the read holds it, and an automatic move names the ticket that caused it, and any outcome, only when the read holds that ticket. `apps/server/src/flow/`, `packages/domain/src/flow-read.ts`; online only (`getFlow`, whose 404 is `HttpError` 404), the replica refuses with a named gap.

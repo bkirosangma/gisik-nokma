@@ -1,6 +1,6 @@
 # flow-graph-browser
 
-Real-browser harness for the time and flow surfaces of the Workflow and Timeline graphs (spec `docs/superpowers/specs/2026-10-03-workflow-timeline-graphs-design.md`, Part 1). Private; never published. Same shape as `packages/knowledge-graph-browser`: a Vite page per scene, Playwright driving Chromium against the BUILT `@gisik-nokma/app-core`, `@gisik-nokma/viewport` and `@gisik-nokma/ui`.
+Real-browser harness for the time and flow surfaces of the Workflow and Timeline graphs (spec `docs/superpowers/specs/2026-10-03-workflow-timeline-graphs-design.md`, Part 1). Private; never published. Same shape as `packages/knowledge-graph-browser`: a Vite page per scene, Playwright driving Chromium against the BUILT `@gisik-nokma/app-core`, `@gisik-nokma/viewport`, `@gisik-nokma/flow-graph` and `@gisik-nokma/ui`.
 
 Port `FG_PW_PORT`, else **3192**; the gate uses 3292 and `ctl run-tests` a free port (`scripts/ctl/README.md`, "Playwright ports"). Never 3190 (G-9's harness), 3191 (the Knowledge Graph's) or 3001 (the dev stack).
 
@@ -32,5 +32,6 @@ A page run posts its record to `/__results`, which appends a line to `test-resul
 | `stress.html?scene=view&n=` | the product's own `TimelineView` at n dated tickets |
 | `timeline-stress.html?scene=desktop\|phone` | the Home-shaped Timeline graph scene (10,000 bars on desktop, 11,000 on the phone) in the product's scroller, `attachDriver` and `TimelinePainter`; `window.__tlg.run(mode)` pans 10 viewports and answers fps, worst frame, mounted bars and short frames (`tests/timeline-stress.spec.ts`, cases 29.300–29.302); added by Part 4 T2 |
 | `timeline.html?n=&span=&h=&theme=&style=&above=` | the product's `TimelineView` over `n` synthetic tickets spread over `span` days, in a flex-column host `h` tall (default `70vh`) under an `above` px block (where the project page has its filters; none by default), today fixed at 2026-10-02; `window.__opened` holds the last opened ticket id. For the behaviour specs (`tests/timeline*.spec.ts`); added by Part 1 T10 |
+| `elk-bars.html` | ELK in a Web Worker laying out the mockup flow and 60, 150 / 200 and 300 / 400 node flows, 30 runs each, with a live long-task observer; `?phone=1` runs the 13 and 60 node rows and prints a plain `<pre>` JSON to read off the device. `tests/elk-bars.spec.ts` checks the record's shape only (a headless floor); the Workflow graph's section 13 layout bars are recorded from the owner's GPU run and the real phone (case 29.233; added by Part 3 T1) |
 | `timeline-geometry.html` | the product's `TimelineView` over a fixed seed (a keyless one-day draft row, keyed one-day bars), for the layout case 29.089 (`tests/timeline.spec.ts`); added by the ERRATA E11 follow-up, moved off `timeline.html` by Part 1 T10 |
 | `camera.html` | a `CameraAdapter` over a transformed layer (`tests/camera.spec.ts`); added by Part 1 T7 |

@@ -154,7 +154,7 @@ export function extractCheckedIds(text) {
 // fixture comment, not only inside the `it(...)` that uses it), any
 // `*.test.ts`/`*.test.tsx` file wherever it lives (five apps/mobile and
 // apps/desktop tests are co-located under `src/`, not under `test/`), and
-// the e2e specs under `apps/web/e2e*/`, the canvas browser suite's `packages/workflow-canvas-browser/tests/` (G-9 T1), the Knowledge Graph's (KG-C T1) and the flow/time suite's `packages/flow-graph-browser/tests/` (WTG Part 1 T1).
+// the e2e specs under `apps/web/e2e*/`, the canvas browser suite's `packages/workflow-canvas-browser/tests/` (G-9 T1), the Knowledge Graph's (KG-C T1) the flow/time suite's `packages/flow-graph-browser/tests/` (WTG Part 1 T1) and the flow-graph package's own `packages/flow-graph/test/` (WTG Part 3 T1).
 export function isTestPath(relPath) {
   if (relPath.includes('/node_modules/')) return false;
   if (/(^|\/)test\//.test(relPath)) return true;
@@ -172,6 +172,8 @@ export function isTestPath(relPath) {
   if (/^packages\/knowledge-graph-browser\/tests\//.test(relPath)) return true;
   // WTG Part 1 T1: the flow/time browser suite is a package of its own (Playwright against a Vite harness, on the gate), its specs live in `tests/`.
   if (/^packages\/flow-graph-browser\/tests\//.test(relPath)) return true;
+  // WTG Part 3 T1: the Workflow graph's layout package; its `test/` directory is already counted by the `test/` rule above, and this line names it so the walker's root list is complete.
+  if (/^packages\/flow-graph\/test\//.test(relPath)) return true;
   return false;
 }
 

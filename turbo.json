@@ -123,6 +123,7 @@
         "$TURBO_ROOT$/apps/desktop/src/**",
         "$TURBO_ROOT$/apps/mobile/src/**",
         "$TURBO_ROOT$/packages/knowledge-graph/src/**",
+        "$TURBO_ROOT$/packages/flow-graph/src/**",
         "$TURBO_ROOT$/packages/viewport/src/**",
         "$TURBO_ROOT$/apps/*/test/**",
         "$TURBO_ROOT$/packages/*/test/**",
@@ -138,7 +139,7 @@
       "passThroughEnv": ["KG_PW_PORT"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/knowledge-graph/src/**", "$TURBO_ROOT$/packages/ui/src/ui.css"]
     },
-    // WTG Part 1 T1: the browser suite drives Chromium against the BUILT app-core, viewport and ui packages and reads the stylesheet the view ships.
+    // WTG Part 1 T1: the browser suite drives Chromium against the BUILT app-core, viewport, flow-graph (the elk-bars spec, WTG Part 3 T1; `^build` covers its source) and ui packages and reads the stylesheet the view ships.
     "@gisik-nokma/flow-graph-browser#test": {
       "dependsOn": ["^build"],
       // The Playwright port (13.2293): `ctl gate` exports FG_PW_PORT=3292 and turbo's strict env mode would drop it. A pass-through variable is not hashed.
