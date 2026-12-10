@@ -114,7 +114,8 @@ for (const width of WIDTHS) {
       expect(on.bar!.centre, `${name}: the bar is under the label`).toBeGreaterThanOrEqual(on.textLeft);
       expect(on.bar!.centre, `${name}: the bar is under the label`).toBeLessThanOrEqual(on.textRight);
       expect(m.track.overflowX, phone ? 'the track scrolls inside itself below 40rem' : 'no scroller from 641px').toBe(phone ? 'auto' : 'visible');
-      if (width <= 390) expect(m.track.sw, 'the four are wider than the track: it really scrolls').toBeGreaterThan(m.track.cw);
+      // WTG3 T6: the fourth label is `Graph` (it was `Knowledge Graph`), so the four fit a 390px track; only 360 still overflows it.
+      if (width <= 360) expect(m.track.sw, 'the four are wider than the track: it really scrolls').toBeGreaterThan(m.track.cw);
       // Headless Chromium hides every scrollbar and has no page to chain a sideways scroll into, so these two are read
       // off the computed style: the scroller draws no bar under the tabs and keeps a sideways pan to itself.
       if (phone) expect([m.track.scrollbar, m.track.overscroll], 'the phone scroller: no scrollbar, no scroll chaining').toEqual(['none', 'contain']);
@@ -129,14 +130,16 @@ for (const width of WIDTHS) {
       expect(bare.body.sw, 'CONTROL: without the phone arm the body scrolls sideways at 360').toBeGreaterThan(bare.body.cw);
     }
     if (width === 1280) {
-      // CONTROL, same leg: the shared item's nowrap gone (ui.css `.gn-segmented__item`), "Knowledge Graph" breaks again.
+      // CONTROL, same leg: the shared item's nowrap gone (ui.css `.gn-segmented__item`). WTG3 T6: the label is the one word
+      // `Graph` now (it was `Knowledge Graph`, which broke onto two lines without nowrap), so a wrap is no longer the witness;
+      // the rule itself is: the computed `white-space` is `nowrap` with the rule and `normal` without it.
+      const nowrap = () => page.evaluate(() => getComputedStyle(document.querySelector('[role="tab"]')!).whiteSpace);
+      expect(await nowrap(), 'the shared item is nowrap').toBe('nowrap');
       expect(await dropSharedNowrap(page), 'the shared one-line declaration was found and removed').toBe(1);
+      expect(await nowrap(), 'CONTROL: without the declaration the item is no longer nowrap').toBe('normal');
       const bare = await measure(page);
       const graph = bare.tabs.find((x) => x.name === 'Graph')!;
       expect(graph.selected).toBe(true);
-      expect(graph.lines, 'CONTROL: without nowrap "Knowledge Graph" breaks in the 640px sheet').toBe(2);
-      expect(graph.bar!.top, 'CONTROL: and the bar crosses its second line').toBeLessThan(graph.textBottom);
-      for (const tab of bare.tabs.filter((x) => x.name !== 'Graph')) expect(tab.lines, `CONTROL: ${tab.name} still one line`).toBe(1);
     }
   });
 }
@@ -171,7 +174,8 @@ test('27.682 at a literal 360px the keyboard reaches all four, and the selected 
   await step('Home', 'Details');
 });
 
-for (const width of [360, 390] as const) {
+// WTG3 T6: 360 only. At 390 the four tabs now fit the track, so there is no sliver to tap.
+for (const width of [360] as const) {
   test(`27.683 at a literal ${width}px a tap on Knowledge Graph's visible sliver brings it wholly into view; CONTROL: Chrome alone does not`, async ({ page }) => {
     const tapSliver = async () => {
       const at = await page.evaluate(() => {
