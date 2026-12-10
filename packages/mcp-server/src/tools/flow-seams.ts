@@ -60,3 +60,50 @@ export function parseWire<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, wire: 
   const issue = parsed.error.issues[0];
   throw new Error(`the ${what} answer is not the shape this tool reads (${issue?.path.join('.') ?? 'unknown'}: ${issue?.message ?? 'invalid'}). This is a server mismatch, not something a retry fixes.`);
 }
+
+/** Graph Part 4: the three range reads of the timeline (spec §4). Probe S7. */
+export const TIMELINE_INDEX_PATH = '/v1/timeline/index';
+export const TIMELINE_CHUNK_PATH = '/v1/timeline/chunk';
+export const TIMELINE_TRAY_PATH = '/v1/timeline/tray';
+
+export type TimelineScope = { workspaceIds: string[]; projectIds: string[]; mine: boolean };
+/** `ws` / `proj` are sorted so the same scope is always the same query (the app's cache key is the sorted scope). */
+export function timelineQuery(scope: TimelineScope, extra: Record<string, string> = {}): string {
+  const query = new URLSearchParams();
+  query.set('ws', [...scope.workspaceIds].sort().join(','));
+  if (scope.projectIds.length > 0) query.set('proj', [...scope.projectIds].sort().join(','));
+  query.set('mine', scope.mine ? '1' : '0');
+  for (const [k, v] of Object.entries(extra)) query.set(k, v);
+  return query.toString();
+}
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const timelineSegment = z.object({ start: day, end: day, pass: z.number().int().nullable(), type: z.enum(['actual', 'planned', 'ghost', 'stub']) }); // 'stub': a never-started Not-taken ticket's close day (owner ruling O3, TG-10)
+export const timelineIndexSchema = z.object({
+  today: day,
+  /** Part 4's PR-0 cut: `null`, or how many older items were dropped and before which day. */
+  truncated: z.object({ dropped: z.number().int().min(0), before: day }).nullable(),
+  items: z.array(z.object({
+    id: z.string(), key: z.string().nullable(), draft: z.boolean(), kind: z.enum(['ticket', 'decision']), lane: z.string(),
+    segments: z.array(timelineSegment),
+    pin: z.object({ notes: z.number().int().min(0), attachments: z.number().int().min(0) }),
+    // a hidden Decision's outcome is withheld with its id (the index serves it the way a flow hole is served, 29.449): `outcome` is then absent
+      resolution: z.object({ kind: z.literal('not-taken'), decisionTicketId: z.string().nullable(), outcome: z.string().optional(), pass: z.number().int() }).nullable(),
+    category: z.enum(['open', 'active', 'terminal']), flowId: z.string().nullable(),
+  })),
+  flows: z.array(z.object({ id: z.string(), nodes: z.array(z.object({ id: z.string() })), edges: z.array(z.object({ kind: z.string(), from: z.string(), to: z.string() })) })),
+  tray: z.object({ count: z.number().int().min(0) }),
+});
+export const timelineChunkSchema = z.object({
+  items: z.array(z.object({
+    /** Part 4's `TimelineDetail`: the state's id and name; its category rides the index entry. */
+    id: z.string(), title: z.string(), stateId: z.string(), stateName: z.string(),
+    basis: z.enum(['explicit', 'chained']).nullable(),
+  })),
+  nextCursor: z.string().nullable(),
+});
+export const timelineTraySchema = z.object({
+  items: z.array(z.object({ id: z.string(), key: z.string().nullable(), title: z.string(), reason: z.string() })),
+  nextCursor: z.string().nullable(),
+});
+export type TimelineIndex = z.infer<typeof timelineIndexSchema>;

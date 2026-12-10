@@ -154,3 +154,35 @@ describe('29.380 29.381 get_flow and get_ticket through the hosted door', () => 
     expect(JSON.stringify(memberFlow)).not.toContain(decision);
   });
 });
+
+describe('29.382 29.383 get_timeline through the hosted door', () => {
+  it('29.382 a dated ticket is an item with a planned segment, an undated one is in the tray, the window is explicit', async () => {
+    const w = await buildDoorWorld(db, '3772');
+    await ok(w, w.owner, 'update_ticket', { workspaceId: w.workspaceId, ticketId: w.ticketId, startDate: '2026-10-05', dueDate: '2026-10-09' });
+    const out = (await ok(w, w.owner, 'get_timeline', { workspaceId: w.workspaceId, from: '2026-10-01', to: '2026-10-31', includeTray: true })) as {
+      items: Array<{ id: string; segments: Array<{ start: string; end: string }>; pin: { notes: number } }>; tray: Array<{ id: string; reason: string }>; trayCount: number;
+    };
+    const item = out.items.find((i) => i.id === w.ticketId);
+    expect(item?.segments.some((s) => s.start <= '2026-10-09' && s.end >= '2026-10-05')).toBe(true);
+    expect(item?.pin).toEqual({ notes: 0, attachments: 0 });
+    expect(out.tray.map((t) => t.id)).toContain(w.secondTicketId);
+    expect(out.trayCount).toBeGreaterThanOrEqual(1);
+    const wide = await callTool(w.app, w.owner.token, 'get_timeline', { workspaceId: w.workspaceId, from: '2026-01-01', to: '2026-12-31' }); // control: refused, same call narrowed above
+    expect(wide.isError).toBe(true);
+    expect(wide.text).toContain('the window is 365 days'); // refused for the window, not for anything else
+  });
+
+  it('29.383 a stranger is answered uniformly; another author\'s draft is absent, the author sees theirs with key null', async () => {
+    const w = await buildDoorWorld(db, '3773');
+    const draft = await mk(w, w.owner, 'My draft', { draft: true });
+    await ok(w, w.owner, 'update_ticket', { workspaceId: w.workspaceId, ticketId: draft, startDate: '2026-10-12', dueDate: '2026-10-14' });
+    const args = { workspaceId: w.workspaceId, from: '2026-10-01', to: '2026-10-31' };
+    const mine = (await ok(w, w.owner, 'get_timeline', args)) as { items: Array<{ id: string; key: string | null }> };
+    expect(mine.items.find((i) => i.id === draft)).toMatchObject({ key: null });
+    const theirs = (await ok(w, w.member, 'get_timeline', args)) as { items: Array<{ id: string }> };
+    expect(JSON.stringify(theirs)).not.toContain(draft);
+    const stranger = await callTool(w.app, w.stranger.token, 'get_timeline', args);
+    expect(stranger.isError).toBe(true);
+    expect(stranger.text).toBe('workspace not found or not visible to you');
+  });
+});
