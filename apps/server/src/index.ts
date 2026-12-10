@@ -27,8 +27,8 @@ async function main(): Promise<void> {
   // and the pool is byte-for-byte what it was.
   const pool = createPool(config.databaseUrl, { caCert: config.databaseCaCert });
   const projections = buildProjectionRegistry();
-  // `gates` switches on the server-owned refusals: an embedded attachment must
-  // be this ticket's own image, and named evidence must exist on this ticket.
+  // `gates` switches on the server-owned refusals: an embedded attachment must be this ticket's own image, named evidence
+  // must exist on this ticket, and a Decision's choice is refused when its cascade is blocked or its close list leaves the flow.
   // This is the only NON-TEST site that passes them, and
   // `test/gates/gate-seam.test.ts` pins what `buildServerGates()` covers.
   //
@@ -159,6 +159,8 @@ async function main(): Promise<void> {
       // the same object, narrowed to `ClientIngest` on the way in, so no route
       // but the one that was given this can reach the ungated path.
       serverAppend: (events) => ingest.ingestBatch(events),
+      // Its atomic sibling, for the Decision settle cascade alone (wtg2 T16): one all-or-nothing batch under the Flow actor.
+      serverAtomic: (events) => ingest.ingestAtomic(events),
       webOrigin: config.webOrigin,
       mcpPublicUrl: config.mcpPublicUrl,
       inviteMailer: selectInviteMailer(config, smtpLog),
