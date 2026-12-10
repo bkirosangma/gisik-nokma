@@ -189,7 +189,7 @@ describe('29.382 29.383 get_timeline through the hosted door', () => {
 
 describe('29.384 29.385 29.386 resolve_decision through the hosted door', () => {
   const world = async (tail: string) => {
-    const w = await buildDoorWorld(db, tail);
+    const w = await buildDoorWorld(db, tail, { settler: true }); // the settle cascade closes the branch not taken (Part 3 T16)
     const decision = await mk(w, w.owner, 'Client decides', { typeId: 'decision' });
     const yes = await mk(w, w.owner, 'Pitch');
     const no = await mk(w, w.owner, 'Rework');
