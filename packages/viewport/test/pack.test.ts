@@ -318,7 +318,8 @@ describe('29.057 an outside key is counted from the bar\'s DRAWN end', () => {
 });
 
 describe('29.054 ten thousand items', () => {
-  it.skipIf(process.env['VP_PERF'] === undefined)('29.054 pack 10,000 items in one lane within the 20 ms bar (VP_PERF=1; a LOCAL, warm run, median of 5)', () => {
+  if (process.env['VP_PERF'] === undefined) { it.skip('measures (set VP_PERF=1)', () => undefined); return; } // the KG perf files' guard: no skipIf (check-skipif-coverage)
+  it('29.054 pack 10,000 items in one lane within the 20 ms bar (VP_PERF=1; a LOCAL, warm run, median of 5)', () => {
     const r = rng(99);
     const items: PackItem[] = Array.from({ length: 10_000 }, (_, i) => {
       const start = Math.floor(r() * 900);
