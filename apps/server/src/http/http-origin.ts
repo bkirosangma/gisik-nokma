@@ -168,6 +168,9 @@ export const HTTP_ORIGIN_PROTECTED_ROUTES: ReadonlySet<string> = new Set([
   '/v1/workspaces', // creates a workspace and appends its founding events
   '/v1/workspaces/:workspaceId/ticket-types/:typeId/migrate', // admin bulk migration, envelope-origin 'web'
   '/v1/workspaces/:workspaceId/drafts/publish', // a cookie POST that appends ticket.published events (drafts T5b)
+  // A cookie-authenticatable POST that appends events (Workflow graph: Decide). The dry run is in the set too: one route string, and
+  // `has(routeUrl)` is an exact match.
+  '/v1/workspaces/:workspaceId/tickets/:ticketId/decide',
   '/v1/me/notifications/:id/read', // per-user write
   // The BULK form of the line above, and it is registered separately because
   // that is the whole hazard this set has: `has(input.routeUrl)` is an EXACT

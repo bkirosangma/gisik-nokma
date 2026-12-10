@@ -2,7 +2,11 @@ export type {
   ClientStreamFrame,
   DataSource,
   DataSourceQuery,
+  DecideRefusalRead,
+  DecideRequest,
+  DecideResult,
   NoteListFilter,
+  PreviewDecideResult,
   ServerStreamFrame,
   Unsubscribe,
 } from './data-source.js';

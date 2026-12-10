@@ -96,10 +96,25 @@ async function cascadeRefusal(event: SubmittedEvent, db: Queryable, claim: { out
   const nodes = flow.nodes.map((n) => (n.id === event.entity.id ? { ...n, category: 'terminal' as const, outcome: claim.outcome } : n));
   const plan = (opts.plan ?? planSettle)({ nodes, edges: flow.edges, decisionId: event.entity.id, closeStarted: claim.closeStarted });
   if (plan.blocked === null) return null;
-  const visible = await (opts.canSeeTicket ?? ((d, u, t) => canSee(d, u, t)))(db, event.actorId, plan.blocked.ticketId);
-  const named = visible ? await describeTicket(db, event.workspaceId, plan.blocked.ticketId) : null;
-  const why = named === null ? 'a step you cannot see is blocking it' : cascadeBlockedReason(plan.blocked.reason, named);
-  return { rule: RULE_DECISION_CASCADE_BLOCKED, reason: `This choice cannot be applied: ${why}.` };
+  return { rule: RULE_DECISION_CASCADE_BLOCKED, reason: await cascadeSentence(db, event.workspaceId, event.actorId, plan.blocked, opts) };
+}
+
+/**
+ * The reason a blocked cascade is refused with, for ONE person: names the blocking ticket only when that person can see it
+ * (PS-6). The write's `422 decision.cascade-blocked` and the Decide door's dry run both speak through this function, so the preview
+ * says exactly what the refusal will say (wtg3 T11, D-W3-55).
+ */
+export async function cascadeSentence(
+  db: Queryable,
+  workspaceId: string,
+  viewerId: string,
+  blocked: { ticketId: string; reason: SettleBlockReason },
+  opts: Pick<DecisionGateOptions, 'canSeeTicket'> = {},
+): Promise<string> {
+  const visible = await (opts.canSeeTicket ?? ((d, u, t) => canSee(d, u, t)))(db, viewerId, blocked.ticketId);
+  const named = visible ? await describeTicket(db, workspaceId, blocked.ticketId) : null;
+  const why = named === null ? 'a step you cannot see is blocking it' : cascadeBlockedReason(blocked.reason, named);
+  return `This choice cannot be applied: ${why}.`;
 }
 
 function cascadeOnDecidedGate(opts: DecisionGateOptions): ServerGate {
