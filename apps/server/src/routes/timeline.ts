@@ -1,5 +1,5 @@
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
-import { TIMELINE_PAGE_SIZE, ULID_REGEX } from '@gisik-nokma/domain';
+import { IST_DAY_REGEX, TIMELINE_PAGE_SIZE, ULID_REGEX } from '@gisik-nokma/domain';
 import type { Queryable } from '../db/queryable.js';
 import { READ_NOT_FOUND_BODY } from '../read/membership.js';
 import { dayNumber } from '../timeline/days.js';
@@ -9,7 +9,7 @@ import { readHomeSummary } from '../timeline/read-summary.js';
 import { readTimelineTray } from '../timeline/read-tray.js';
 import { parseTimelineScope, readableWorkspaces, type TimelineScope } from '../timeline/scope.js';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = IST_DAY_REGEX; // the one day shape (11.183)
 /** A real calendar day: `2026-02-30` matches the shape and V8 rolls it to 03-02, so the round trip is what rejects it. */
 const realDay = (s: unknown): s is string => typeof s === 'string' && DAY.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 /** The longest chunk window, in days after `from` (28 days inclusive). */
