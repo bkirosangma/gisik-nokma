@@ -48,7 +48,7 @@ async function terminalInitial(db: Queryable, workspaceId: string, ids: string[]
 }
 
 /**
- * Evaluate `targetIds` and file what is due. The ONE promotion path: the listener (AP-5), the settler (T16) and the sweep (T14) call it.
+ * Evaluate `targetIds` and file what is due. The ONE promotion path: the listener (AP-5) and the sweep (T14) call it.
  * Each flow component is read once, and filed as one batch. A flow cut short by the cap is skipped, counted and logged (it is
  * not half-evaluated); a target the read does not return (trashed, a draft) has nothing to promote and is not counted.
  */
@@ -128,7 +128,7 @@ export async function retargetsOf(db: Queryable, event: EventEnvelope): Promise<
 export function createFlowPromoter(deps: FlowPromoteDeps): { onCommitted(event: EventEnvelope): Promise<void> } {
   const log = logOf(deps);
   return {
-    /** Never rejects: it runs fire-and-forget after a commit (AP-5), like `notifications/fanout.ts:376`. */
+    /** Never rejects: it runs fire-and-forget after a commit (AP-5), like `notifications/fanout.ts:452`. */
     async onCommitted(event) {
       try {
         const targets = await retargetsOf(deps.pool, event);

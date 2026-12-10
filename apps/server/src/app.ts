@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import Fastify from 'fastify';
 import type { FastifyError, FastifyInstance, FastifyRequest, onRouteHookHandler } from 'fastify';
 import type { Pool } from 'pg';
+import type { SubmittedEvent } from '@gisik-nokma/domain';
 import { hstsHeaderFor } from './http/hsts.js';
 import { SECURITY_HEADERS } from './http/security-headers.js';
 import { FORBIDDEN_ORIGIN_BODY, httpOriginRefused, normalizeOrigin } from './http/http-origin.js';
@@ -12,7 +13,7 @@ import { NoopErrorAlerter, alertWithoutWaiting, type ErrorAlerter } from './aler
 import { registerAuthRoutes } from './auth/routes.js';
 import { registerAuthMethodRoutes } from './routes/auth-methods.js';
 import { makeRequireSession } from './auth/require-session.js';
-import type { ClientIngest } from './ingest/ingest-service.js';
+import type { AtomicOutcome, ClientIngest } from './ingest/ingest-service.js';
 import { createNotificationFanout } from './notifications/fanout.js';
 import { nudgesEmbedding, nudgesItemEmbedding } from './search/nudge.js';
 import { createInAppTransport } from './notifications/transport.js';
@@ -20,6 +21,7 @@ import type { ObjectStore } from './attachments/object-store.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAttentionRoutes } from './routes/attention.js';
 import { registerHomeRoutes } from './routes/home.js';
+import { registerTimelineRoutes } from './routes/timeline.js';
 import { registerBoardRoutes } from './routes/board.js';
 import { registerBuilderReadRoutes } from './routes/builder-reads.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -52,6 +54,7 @@ import { registerMyInvitationRoutes } from './routes/my-invitations.js';
 import { registerTicketHistoryRoute } from './routes/ticket-history.js';
 import { registerFlowRoutes } from './routes/flow.js';
 import { createFlowPromoter } from './flow/promote.js';
+import { createFlowSettler } from './flow/settle.js';
 import { registerTicketLinkRoutes } from './routes/ticket-links.js';
 import { registerTicketRoutes } from './routes/tickets.js';
 import { registerDraftRoutes } from './routes/drafts.js';
@@ -176,8 +179,8 @@ export type AppDeps = {
    *
    * There is deliberately no default here. `registerAttentionRoutes` owns it, so
    * "the real clock" is defined once; a second default in this file would be a
-   * second thing to keep in step. Every other route on this branch reads no
-   * clock at all, which is why this is one optional field rather than a `Clock`
+   * second thing to keep in step. The stream, Home and Timeline routes read it too (each defaults it
+   * itself); no other route reads a clock, which is why this is one optional field rather than a `Clock`
    * threaded through `AppDeps`.
    */
   now?: () => Date;
@@ -236,6 +239,13 @@ export type AppDeps = {
    * purge sweep (`purge/sweep.ts`) erases the draft on its next run instead.
    */
   onDraftDiscarded?: (ticketId: string) => Promise<void>;
+  /**
+   * The INTERNAL atomic door (`IngestService.ingestAtomic`), for the Decision settle listener alone (wtg2 T16, PS-9): a
+   * Decision's cascade is filed as one all-or-nothing batch under the Flow actor. A named capability for the reason
+   * `serverAppend` is one. Optional, like `onNoteBodyCommitted`, so the many suites that build the app without it are
+   * untouched; when absent no settle listener is registered, and the flow sweep's settle half applies the cascade instead.
+   */
+  serverAtomic?: (events: SubmittedEvent[]) => Promise<AtomicOutcome>;
 };
 
 /**
@@ -1091,13 +1101,15 @@ export function buildApp(
   // constants. `deps.now` is threaded through UNDEFAULTED on purpose — the
   // default lives in `registerAttentionRoutes` — but NOT only there: Task 15's
   // `registerStreamRoute` defaults it too, for the heartbeat deadline, and so does
-  // spec E's `registerHomeRoutes`. All three get this same optional field, so
-  // pinning it pins all three. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
+  // spec E's `registerHomeRoutes`. All four (the Timeline routes too) get this same optional field, so
+  // pinning it pins all four. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
   // above it: the handler reads `request.currentUserId` and resolves its whole
   // tenancy gate from it.
   registerAttentionRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // Home (Knowledge Graph spec E): six numbers over the viewer's visible items, IST due days from `deps.now`.
   registerHomeRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
+  // The Timeline graph's index / chunk / tray reads and Home's multi-workspace summary (WTG Part 4 T3).
+  registerTimelineRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // View preferences (Plan 5 Task 13) — the FIRST WRITE surface among these
   // routes, and the one thing this server stores that is NOT an attributed
   // claim: preferences arrange the record rather than say anything about it
@@ -1258,6 +1270,17 @@ export function buildApp(
   app.addHook('onClose', () => {
     unsubscribeFlowPromoter();
   });
+  // The settle listener (wtg2 T16, PS-9), beside the promoter and fire-and-forget like it: a committed choice, or a Decision's
+  // finishing transition, files the Decision's cascade as ONE atomic batch through `serverAtomic`. Registered only when supplied.
+  if (deps.serverAtomic !== undefined) {
+    const flowSettler = createFlowSettler({ pool: deps.pool, ingest: { ingestAtomic: deps.serverAtomic } });
+    const unsubscribeFlowSettler = deps.ingest.onEventCommitted((event) => {
+      void flowSettler.onCommitted(event);
+    });
+    app.addHook('onClose', () => {
+      unsubscribeFlowSettler();
+    });
+  }
   // The attachment doors (Plan 7 Tasks 9 and 10) — upload and download. This
   // line is the whole of what was missing: the module was complete and tested
   // and reachable from nothing, so on the server this repo booted the
