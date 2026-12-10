@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newUlid } from '@gisik-nokma/domain';
-import { evaluateEvent } from '@gisik-nokma/rule-engine';
-import { buildServerGates } from '../../src/gates/index.js';
-import { createIngestService } from '../../src/ingest/ingest-service.js';
 import { resolveEffectiveRole } from '../../src/permissions/effective-role.js';
-import { buildProjectionRegistry } from '../../src/projections/index.js';
 import { listNotesForTicket } from '../../src/read/notes.js';
 import { NO_PIN, pinCountsFor, pinOf } from '../../src/read/pin-counts.js';
 import { readList } from '../../src/routes/list.js';
@@ -160,7 +156,7 @@ describe('29.113 the paper pin counts what the viewer may read, plus the ticket-
     expect(noteOnly?.pin).toEqual({ notes: 1, attachments: 0 });
   });
 
-  it('29.113 a note homed in ANOTHER workspace counts for nobody here, though linked to TP through the client door, and nor does a file row filed under that workspace on TP', async () => {
+  it('29.113 a note homed in ANOTHER workspace counts for nobody here, though linked to TP by a planted row, and nor does a file row filed under that workspace on TP', async () => {
     // W2 is a second workspace owned by `author`, who is also a member on P here, so TP is a ticket the author may open. Its
     // note is live, workspace-scope and homed in a live project: every clause of the count but the workspace bind admits it
     // for this workspace's owner (`visibleNotesWhere` is TRUE) and members (the unbound `scope_mode = 'workspace'` arm).
@@ -188,28 +184,14 @@ describe('29.113 the paper pin counts what the viewer may read, plus the ticket-
       (await db.pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE ticket_id = $1`, [world.TP])).rows[0]?.n;
     const linksBefore = await onTP('proj_note_attachments');
     const filesBefore = await onTP('attachments');
-    // The link goes through the CLIENT door as `src/index.ts` builds it (permission gate, rule engine, projections, the
-    // production gates), not through a seeder: whether that door refuses a link from a W2 note to a WS ticket is the planner's
-    // write-door question (09:54), and this line records the answer. Nothing is seeded into W2 after it: the door numbers W2's
-    // events from the ledger, `applyCommitted` from a process-local map.
-    const ingest = createIngestService({ pool: db.pool, evaluate: evaluateEvent, projections: buildProjectionRegistry(), gates: buildServerGates() });
-    const [attached] = await ingest.ingestClientBatch(
-      [
-        {
-          id: newUlid(),
-          workspaceId: W2,
-          entity: { kind: 'note', id: away },
-          type: 'note.attached',
-          version: 1,
-          payload: { ticketId: world.TP },
-          actorId: world.ids.author,
-          origin: 'web',
-          clientTime: '2026-10-06T10:00:00.000Z',
-        },
-      ],
-      world.ids.author,
+    // The note.attached row is planted directly: the client door refuses a cross-workspace attach since 18.500, but no
+    // constraint forbids the row (a link written before that rule is one), and this case is about such a row counting for
+    // nobody here. Its workspace is the NOTE's (W2), as the projection writes it.
+    await db.pool.query(
+      `INSERT INTO proj_note_attachments (note_id, ticket_id, workspace_id, attached_at, workspace_seq)
+       VALUES ($1, $2, $3, now(), 1)`,
+      [away, world.TP, W2],
     );
-    expect(attached).toMatchObject({ status: 'committed' });
     // No door files a ticket's attachment under another workspace (the upload route takes the TICKET's own workspace,
     // `routes/attachments.ts`), but no constraint forbids the row either, so it is written directly, as this file's others are.
     await db.pool.query(
@@ -222,7 +204,9 @@ describe('29.113 the paper pin counts what the viewer may read, plus the ticket-
     expect(await onTP('proj_note_attachments')).toBe((linksBefore ?? 0) + 1);
     expect(await onTP('attachments')).toBe((filesBefore ?? 0) + 1);
     const effW2 = await resolveEffectiveRole(db.pool, world.ids.author, W2);
-    expect((await listNotesForTicket(db.pool, effW2, world.ids.author, W2, world.TP)).map((note) => note.noteId)).toEqual([away]);
+    // Since 18.522 even W2's own Notes read lists nothing for TP (TP is not in the note's workspace), so the row is dead weight
+    // everywhere: the counts below must not see it either.
+    expect((await listNotesForTicket(db.pool, effW2, world.ids.author, W2, world.TP)).map((note) => note.noteId)).toEqual([]);
     // Here nobody counts either row: not the owner (who may read every note), not a member (the workspace-scope arm), not the
     // owner's list page, whose route binds its own workspace.
     expect((await pinsFor('owner')).get(world.TP)).toEqual({ notes: 4, attachments: 2 });
