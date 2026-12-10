@@ -53,10 +53,13 @@ orph=$(ps -eo pid=,ppid=,comm=,args= | awk '$3 ~ /node$/ && $2 == 1 && index($0,
 summary="$E · mode=${ran:-none} · $T · $C · $N · engine=$eng timeouts=$to orphans=$orph"
 [ "$E" = "EXIT=0" ] || ctl_fail gate "$summary (log $log)"
 [ "$ran" = "$mode" ] || ctl_fail gate "$summary — asked for $mode, gate.sh ran ${ran:-nothing} (log $log)"
-# The gate graph: 36 (through G-9's workflow-canvas-browser) + 5 for Knowledge Graph C T1 (packages/knowledge-graph: build, test, typecheck;
-# packages/knowledge-graph-browser: test, typecheck) = 41, + 5 for Workflow and Timeline graphs Part 1 T1 (packages/viewport: build, test, typecheck;
-# packages/flow-graph-browser: test, typecheck) = 46. The match is anchored, so 146, 460 and mixed pairs fail (13.1840-13.1849, 13.2020-13.2025).
-echo "$T" | grep -Eq '^Tasks: +46 successful, 46 total *$' || ctl_fail gate "$summary (log $log)"
+# The gate graph: TWO counts, both anchored and each with the SAME number on both sides, so 146/149, 460/490 and mixed pairs fail.
+# - 46, Workflow and Timeline graphs' before Part 3 T1: 36 (through G-9's workflow-canvas-browser) + 5 for Knowledge Graph C T1 + 5 for Part 1 T1
+#   (packages/viewport: build, test, typecheck; packages/flow-graph-browser: test, typecheck) (13.1840-13.1849, 13.2020-13.2025).
+#   TEMPORARY "46 or 49": this arm goes when Part 3 T1's LAST commit pins 49-only.
+# - 49, Workflow and Timeline graphs' from Part 3 T1: Part 3 T1 adds packages/flow-graph (build, test, typecheck) = 46 + 3, measured 2026-10-06
+#   (13.2364-13.2368; 13.2369 is the 49-only pin).
+echo "$T" | grep -Eq '^Tasks: +(46 successful, 46|49 successful, 49) total *$' || ctl_fail gate "$summary (log $log)"
 echo "$N" | grep -q 'NODE=v22\.' || ctl_fail gate "$summary (log $log)"
 [ "$eng" -eq 0 ] || ctl_fail gate "Unsupported engine ×$eng (log $log)"
 [ "$to" -eq 0 ] || ctl_fail gate "Hook timed out ×$to — re-gate on a quiet box (log $log)"

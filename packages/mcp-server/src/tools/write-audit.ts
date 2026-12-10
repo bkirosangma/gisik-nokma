@@ -234,7 +234,7 @@ export const MCP_READ_ONLY_TOOLS: readonly string[] = [
   'get_ticket_history',
   'list_ticket_types', 'list_workflows', 'my_work', 'get_attention', 'list_notifications', 'list_my_invitations',
   'list_deleted',
-  'list_my_drafts', 'get_flow', 'get_notification_preferences', 'list_saved_filters',
+  'list_my_drafts', 'get_flow', 'get_timeline', 'get_notification_preferences', 'list_saved_filters',
   'graph_neighbours', 'graph_path', 'graph_trace', 'similar',
   'list_concepts', 'get_concept', 'review_suggestions',
 ];

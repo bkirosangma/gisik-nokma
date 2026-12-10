@@ -67,6 +67,7 @@ export const TOOL_NAMES_BY_MODULE = {
     // flow begin (wtg-part5 T1 to T5)
     'set_wait_for_all',
     'get_flow',
+    'get_timeline',
     // flow end
   ],
   graph: [
