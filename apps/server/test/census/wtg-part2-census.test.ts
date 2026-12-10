@@ -115,8 +115,8 @@ const ROWS: Row[] = [
     mentions('packages/rule-engine/test/flow-cause.test.ts', 'cause.forged');
   } },
   { id: '8.4-05', place: 'precheck.ts', check: () => mentions('packages/app-core/src/precheck.ts', 'ticket.decided') },
-  // The permission door judges by entity kind (`ticket`), so `ticket.decided` has no token in check-permission.ts: it inherits
-  // `ticket.field_set`'s answer, and the pinned behaviour is the T5 case 29.135 in check-visibility-permission.test.ts.
+  // A text check on purpose: the permission door is kind-based (check-permission.ts `env.entity.kind !== 'ticket'`), so there is no `ticket.decided` token there to grep; it inherits
+  // `ticket.field_set`'s answer, and the T5 case 29.135 in check-visibility-permission.test.ts pins the behaviour.
   { id: '8.4-06', place: 'check-permission.ts (kind-level; pinned by 29.135)', check: () => mentions('apps/server/test/permissions/check-visibility-permission.test.ts', "29.135 ticket.decided has ticket.field_set's right", "'ticket.decided'", "'ticket.field_set'") },
   { id: '8.4-07', place: 'history-copy.ts', check: () => mentions('packages/app-core/src/views/history-copy.ts', 'ticket.decided', 'Decision revised', 'reopened-by-flow', 'branch-not-taken', 'led-to') },
   { id: '8.4-08', place: 'redactedPayload (ticket-tools.ts)', check: () => mentions('packages/mcp-server/src/tools/ticket-tools.ts', 'sourceTicketId', 'decisionTicketId', 'closeStarted', 'triggeredBy') },
@@ -187,6 +187,9 @@ const ROWS: Row[] = [
     expect((GRAPH_EDGE_KINDS as readonly string[]).includes('leads_to')).toBe(false);
     mentions('apps/server/src/read/graph-neighbours.ts', "(['blocks', 'relates', 'duplicates'] as const)");
     mentions('apps/server/src/flow/read-flow.ts', "l.kind = 'leads_to'");
+    for (const f of ['apps/server/src/read/graph-neighbours.ts', 'apps/server/src/read/graph-path.ts', 'apps/server/src/read/graph-trace.ts']) {
+      expect(text(f).includes('leads_to'), `${f} must not carry leads_to`).toBe(false);
+    }
   } },
   { id: 'KG-02', place: 'references index and History census know ticket.decided', check: () => {
     mentions('apps/server/src/projections/references.ts', "'ticket.decided':");
@@ -195,7 +198,11 @@ const ROWS: Row[] = [
   { id: 'NT3-grep', place: "every source file listing 'stale-ticket'", check: () => {
     // `sweep.ts` PRODUCES stale-ticket only, so it lists no other kind; every other source file lists the whole set.
     const ALLOWED = ['apps/server/src/notifications/sweep.ts'];
-    const lacking = filesWith("'stale-ticket'", 'apps/*/src', 'packages/*/src').filter((f) => !ALLOWED.includes(f))
+    // Plain directory pathspecs: a wildcard pathspec (`apps/*/src`) matches no file under git grep.
+    const files = filesWith("'stale-ticket'", 'apps', 'packages', ':!**/migrations/**', ':!**/test/**', ':!**/*.generated.ts');
+    expect(files.length, 'the sweep found too few files: the pathspec matches nothing').toBeGreaterThan(5);
+    expect(files).toEqual(expect.arrayContaining(['apps/server/src/notifications/sweep.ts', 'packages/app-core/src/inbox/format.ts', 'packages/domain/src/notifications.ts']));
+    const lacking = files.filter((f) => !ALLOWED.includes(f))
       .filter((f) => { const t = text(f); return !t.includes('flow-ready') || !t.includes('flow-reopened'); });
     expect(lacking).toEqual([]);
   } },
