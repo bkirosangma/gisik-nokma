@@ -95,6 +95,8 @@ describe('adding one leaf (spec §13: at least 90% of nodes within 1 px)', () =>
       expect(placed, `leaf after ${node.id}`).not.toBeNull();
       expect(diffLayouts(before, placed!).stable, `leaf after ${node.id}`).toBe(1);
       expect(overlapping(placed!), `leaf after ${node.id}`).toEqual([]);
+      // the leaf sits on no existing route and its own route passes through no box (review FIX 1)
+      expect(crossings(placed!), `leaf after ${node.id}`).toEqual([]);
       expect(placed!.edges.find((e) => e.id === `${node.id}>leaf`)!.points.length).toBeGreaterThanOrEqual(2);
     }
     // This is why `placeLeaves` exists: measured, raw ELK re-lays out a large part of the flow for at least one leaf.
