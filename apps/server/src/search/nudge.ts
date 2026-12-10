@@ -56,6 +56,9 @@ export function nudgesEmbedding(event: LedgerEvent): boolean {
 const ITEM_NUDGE_TICKET_TYPES = new Set([
   'ticket.created', 'ticket.field_set', 'ticket.deleted', 'ticket.restored',
   'comment.added', 'comment.edited', 'comment.deleted',
+  // A draft is not embedded (itemsPass): a publish makes the text embeddable now, and a discard is a nudge
+  // so a pass reconciles without waiting for the interval.
+  'ticket.published', 'ticket.discarded',
 ]);
 
 export function nudgesItemEmbedding(event: LedgerEvent): boolean {
