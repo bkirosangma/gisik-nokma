@@ -16,6 +16,7 @@ const READERS: Record<string, string> = {
   'purge/erasure.ts': 'deletes the rows naming an erased ticket, either end (28.102)',
   'purge/table-rules.ts': 'declares the table erase-by-id for the purge registry',
   'read/graph-neighbours.ts': "the KG ring: an edge is shown only when both ends pass createGraphVisibility.resolve (LIVE_TICKET_WHERE and visibleTicketsWhere), so a draft end never shows, the author's included (28.117)",
+  'read/graph-trace.ts': "the KG trace's blocks / duplicates step reads the links unfiltered, but traceChain keeps a step's far end only when createGraphVisibility.resolve returns it (LIVE_TICKET_WHERE and visibleTicketsWhere) and the start must resolve too, so a draft end is never returned or walked past, the author's included; leads_to is not a trace kind",
   'read/ticket-links.ts': 'the links read: visible ends only, own drafts only on a draft sheet (28.117)',
 };
 

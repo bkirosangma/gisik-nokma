@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Popover } from '../src/components/popover.js';
+import { readUiCss } from './helpers/css-rules.js';
 
 function Host() {
   const ref = useRef<HTMLButtonElement>(null);
@@ -51,6 +52,97 @@ describe('Popover', () => {
 });
 
 /*
+ * 27.705 (release walk row 5): react-aria's close-on-scroll closes on ANY scroll event from an ancestor of the trigger, and a
+ * browser dispatches one at the frame after the scroll, so a scroll made just before Enter closed the picker it opened.
+ * jsdom has no layout: the trigger's rect is stubbed, and a scroll event is dispatched on the scroller around it.
+ */
+describe('Popover: close-on-scroll needs the trigger to have moved', () => {
+  function Scrolled() {
+    return (
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <Host />
+      </div>
+    );
+  }
+  it('27.705 opened by Enter, 20 scroll events that moved nothing leave it open; control: a scroll that moved the trigger closes it', async () => {
+    const user = userEvent.setup();
+    render(<Scrolled />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    let top = 300;
+    trigger.getBoundingClientRect = () => ({ top, left: 40, right: 160, bottom: top + 44, width: 120, height: 44, x: 40, y: top, toJSON: () => ({}) }) as DOMRect;
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument();
+    const scroller = screen.getByTestId('scroller');
+    for (let i = 0; i < 20; i += 1) {
+      act(() => {
+        fireEvent.scroll(scroller);
+      });
+      expect(screen.queryByRole('dialog', { name: 'Choices' }), `scroll event ${i + 1}`).not.toBeNull();
+    }
+    // CONTROL: the same event after the trigger moved 120px up (a real scroll) closes it, as react-aria intends
+    top = 180;
+    act(() => {
+      fireEvent.scroll(scroller);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Choices' })).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  // The page was already scrolled to (40, 200) when it opened, so a check against 0 instead of the offset read at open fails
+  // the stay-open leg; each axis alone then closes it.
+  it.each([
+    ['down', 'scrollY', 260],
+    ['across', 'scrollX', 90],
+  ] as const)('27.705 control: a page scroll %s with the trigger unmoved in the viewport (a trigger in a fixed sheet; the popover, absolute in body, moves) closes it', async (_, axis, to) => {
+    const page = (x: number, y: number) => {
+      Object.defineProperty(window, 'scrollX', { configurable: true, value: x });
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+    };
+    page(40, 200);
+    try {
+      const user = userEvent.setup();
+      render(<Scrolled />);
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+      trigger.getBoundingClientRect = () => ({ top: 300, left: 40, right: 160, bottom: 344, width: 120, height: 44, x: 40, y: 300, toJSON: () => ({}) }) as DOMRect;
+      trigger.focus();
+      await user.keyboard('{Enter}');
+      act(() => {
+        fireEvent.scroll(document);
+      });
+      expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument(); // the haystack: the page did not move, it stays
+      if (axis === 'scrollY') page(40, to);
+      else page(to, 200);
+      act(() => {
+        fireEvent.scroll(document);
+      });
+      expect(screen.queryByRole('dialog', { name: 'Choices' })).toBeNull();
+    } finally {
+      page(0, 0);
+    }
+  });
+
+  it('27.705 control: a sideways scroll that moved the trigger only across (left 40 → 160) closes it too', async () => {
+    const user = userEvent.setup();
+    render(<Scrolled />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    let left = 40;
+    trigger.getBoundingClientRect = () => ({ top: 300, left, right: left + 120, bottom: 344, width: 120, height: 44, x: left, y: 300, toJSON: () => ({}) }) as DOMRect;
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    act(() => {
+      fireEvent.scroll(screen.getByTestId('scroller'));
+    });
+    expect(screen.getByRole('dialog', { name: 'Choices' })).toBeInTheDocument(); // the haystack: unmoved, it stays
+    left = 160;
+    act(() => {
+      fireEvent.scroll(screen.getByTestId('scroller'));
+    });
+    expect(screen.queryByRole('dialog', { name: 'Choices' })).toBeNull();
+  });
+});
+
+/*
  * 18.256a — the browser case 18.256's failure, without a browser. jsdom has no layout, so this
  * models the three inputs react-aria's `useOverlayPosition` reads — the viewport, the trigger's
  * rect, and the overlay's offset size — plus the ResizeObserver delivery a browser makes after
@@ -74,8 +166,9 @@ function contentHeight(popover: HTMLElement): number {
   return height;
 }
 
-// Its box: the content, capped by a pixel `max-height` (react-aria's own cap). `.gn-popover` sets
-// no `overflow`, so content past the cap spills out of the box, as it does in the browser.
+// Its box: the content, capped by a pixel `max-height` (react-aria's own cap). Content past the cap
+// is modelled as spilling out of the box, as it did before `.gn-popover` scrolled (18.256b); in this
+// case's geometry no box is ever capped below its content (232 under 260, then 293 under 380).
 function boxHeight(popover: HTMLElement): number {
   const cap = /^(\d+(?:\.\d+)?)px$/.exec(popover.style.maxHeight);
   return Math.min(contentHeight(popover), cap ? Number(cap[1]) : Number.POSITIVE_INFINITY);
@@ -253,7 +346,7 @@ function placementOf(popover: HTMLElement) {
 }
 
 // The bottom edge of the popover's last row (Apply) in the viewport: the box's top, wherever
-// react-aria anchored it, plus the content (which spills past a capped box) less the padding.
+// react-aria anchored it, plus the content (modelled as spilling past a capped box) less the padding.
 function actionsBottom(popover: HTMLElement): number {
   const top =
     popover.style.top !== ''
@@ -319,5 +412,72 @@ describe('Popover — content that grows after it opens', () => {
     } finally {
       layout.restore();
     }
+  });
+});
+
+/*
+ * 18.256b / 18.256c — content taller than react-aria's cap. With the visibility menu's lock-out
+ * warning showing, the flipped popover's content is 408 px under a `max-height: 380px` cap (lane 3,
+ * 2026-10-06): `.gn-popover` had no overflow rule, so the content spilled 28 px out of the box and
+ * Apply hung over the trigger chip. The box now scrolls; a scroll inside it must not be the scroll
+ * that closes it.
+ */
+describe('Popover — content taller than its cap', () => {
+  it('18.256b scrolls inside its own box: its computed overflow-y is auto, from the stylesheet and not an inline style; the control, a list that must not scroll, is not auto', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = readUiCss();
+    document.head.append(sheet);
+    try {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Host />
+          <ul className="gn-select__list" data-testid="control" />
+        </>,
+      );
+      // CONTROL first: the stylesheet is live in this document — the list picks up its own
+      // `list-style: none` from it — and yet it does not scroll.
+      const control = screen.getByTestId('control');
+      expect(getComputedStyle(control).listStyle).toBe('none');
+      expect(getComputedStyle(control).overflowY).not.toBe('auto');
+
+      await user.click(screen.getByRole('button', { name: 'Trigger' }));
+      const dialog = screen.getByRole('dialog', { name: 'Choices' });
+      // From the cascade, not from react-aria's inline style (which writes only position and size).
+      expect(dialog.style.overflowY).toBe('');
+      expect(dialog.style.overflow).toBe('');
+      expect(getComputedStyle(dialog).overflowY).toBe('auto');
+      expect(getComputedStyle(dialog).getPropertyValue('overscroll-behavior')).toBe('contain');
+    } finally {
+      sheet.remove();
+    }
+  });
+
+  it('18.256c a scroll INSIDE the open popover does not close it; the control, a scroll of the region that holds the trigger (react-aria\'s close-on-scroll), still closes it', async () => {
+    const user = userEvent.setup();
+    render(
+      // The ticket sheet's scrolling body, standing in: the trigger lives inside it.
+      <div data-testid="sheet-body" style={{ overflowY: 'auto', height: 200 }}>
+        <Host />
+      </div>,
+    );
+    // jsdom has no layout: the trigger's rect is stubbed, and it has MOVED before any scroll below (27.705: only a scroll
+    // that moved the trigger closes), so the legs that stay open stay open because the trigger is in no scrolled region.
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    let top = 300;
+    trigger.getBoundingClientRect = () => ({ top, left: 40, right: 160, bottom: top + 44, width: 120, height: 44, x: 40, y: top, toJSON: () => ({}) }) as DOMRect;
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Choices' });
+    top = 180;
+
+    // The popover's own scroll, and a scroll of a row inside it: the trigger is in neither.
+    fireEvent.scroll(dialog);
+    fireEvent.scroll(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('dialog', { name: 'Choices' })).toBe(dialog);
+
+    // CONTROL: the region holding the trigger scrolls (and moved it) — the popover would drift off its anchor, so
+    // react-aria closes it.
+    fireEvent.scroll(screen.getByTestId('sheet-body'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

@@ -65,6 +65,7 @@ function fakeDataSource(overrides: Partial<DataSource['query']> = {}) {
       getMyWork: unstubbed('getMyWork'),
       getAttention: unstubbed('getAttention'),
       getFlow: unstubbed('getFlow'),
+      getHome: unstubbed('getHome'),
       getPreferences: unstubbed('getPreferences'),
       putPreferences: unstubbed('putPreferences'),
       ...overrides,

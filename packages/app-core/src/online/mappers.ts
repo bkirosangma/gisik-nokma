@@ -1,4 +1,11 @@
-import type { FlowRead, GroupRow, LinkedFromPage, LinkedFromRow } from '@gisik-nokma/domain';
+import type {
+  FlowRead,
+  GroupRow,
+  HomeNumberKey,
+  HomeResponse,
+  LinkedFromPage,
+  LinkedFromRow,
+} from '@gisik-nokma/domain';
 import { ATTENTION_SHOW_VALUES, isRankKey, NOTE_SCOPE_MODES, PRIORITIES, TICKET_LINK_KINDS, VISIBILITY_MODES } from '@gisik-nokma/domain';
 import { MappingError, asArray, asDeletedItemKind, asNumber, asRecord, asString, asStringOrNull, mapDeletedItems } from '../wire-readers.js';
 import type {
@@ -52,6 +59,7 @@ import type {
   TicketHistoryEvent,
   TicketLinkView,
   TicketListView,
+  TicketPin,
   TicketRead,
   TicketVisibility,
   TransitionCause,
@@ -1896,6 +1904,17 @@ function mapOptionalInstant(raw: unknown, path: string): string | null {
   return asString(raw, path);
 }
 
+/**
+ * The list row's optional paper-pin counts (TG-11) as a spread: `{}` when the wire has none (a server that predates the field:
+ * unknown, never zero), `{ pin }` when it has both counts. A half-built object, a string or a non-number count is a refusal
+ * that names the path (case 29.114).
+ */
+function mapPin(raw: unknown, path: string): { pin?: TicketPin } {
+  if (raw === undefined) return {};
+  const record = asRecord(raw, path);
+  return { pin: { notes: asNumber(record['notes'], `${path}.notes`), attachments: asNumber(record['attachments'], `${path}.attachments`) } };
+}
+
 function mapListRow(raw: unknown, path: string, roster: ReadonlyMap<string, string>): ListRow {
   const record = asRecord(raw, path);
   return {
@@ -1960,6 +1979,8 @@ function mapListRow(raw: unknown, path: string, roster: ReadonlyMap<string, stri
     rank: mapRank(record['rank'], `${path}.rank`),
     // wtg2 T17 (Q1): the card's mark, absent when the server did not set it.
     ...(record['notTaken'] === true ? { notTaken: true as const } : {}),
+    // The paper pin (TG-11): absent from a server that predates it, whole when present. A half-built object is refused.
+    ...mapPin(record['pin'], `${path}.pin`),
   };
 }
 
@@ -2717,6 +2738,32 @@ function mapContestedClaim(raw: unknown, path: string): ContestedClaim {
       actorId: asString(claim['actorId'], `${path}.claim.actorId`),
       clientTime: asString(claim['clientTime'], `${path}.claim.clientTime`),
       contestedAt: asString(claim['contestedAt'], `${path}.claim.contestedAt`),
+    },
+  };
+}
+
+/** `GET /v1/workspaces/:ws/home` → `HomeResponse`, every field checked (a missing number must not render as 0). */
+export function mapHome(raw: unknown): HomeResponse {
+  const record = asRecord(raw, 'home');
+  const counts = asRecord(record['counts'], 'home.counts');
+  const ids = asRecord(record['ids'], 'home.ids');
+  const idList = (key: HomeNumberKey): string[] =>
+    asArray(ids[key], `home.ids.${key}`).map((id, index) => asString(id, `home.ids.${key}[${index}]`));
+  return {
+    workspaceId: asString(record['workspaceId'], 'home.workspaceId'),
+    generatedAt: asString(record['generatedAt'], 'home.generatedAt'),
+    dueSoonDays: asNumber(record['dueSoonDays'], 'home.dueSoonDays'),
+    counts: {
+      tickets: asNumber(counts['tickets'], 'home.counts.tickets'),
+      open: asNumber(counts['open'], 'home.counts.open'),
+      pastDue: asNumber(counts['pastDue'], 'home.counts.pastDue'),
+      dueSoon: asNumber(counts['dueSoon'], 'home.counts.dueSoon'),
+      members: counts['members'] === null ? null : asNumber(counts['members'], 'home.counts.members'),
+      notes: asNumber(counts['notes'], 'home.counts.notes'),
+    },
+    ids: {
+      tickets: idList('tickets'), open: idList('open'), pastDue: idList('pastDue'),
+      dueSoon: idList('dueSoon'), members: idList('members'), notes: idList('notes'),
     },
   };
 }

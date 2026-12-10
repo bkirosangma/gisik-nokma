@@ -9,7 +9,7 @@ export type {
 export * from './workflow-builder/index.js';
 export * from './view-types.js';
 export { makeSubmittedFactory, type EnvelopeSeed, type MakeSubmitted } from './submit.js';
-export { actorLabel, formatDate, formatDateTime, formatDay, formatStateProvenance } from './provenance.js';
+export { actorLabel, attributionLabel, formatDate, formatDateTime, formatDay, formatStateProvenance } from './provenance.js';
 export { actorLabelFrom, memberLabel, UNKNOWN_PERSON } from './member-label.js';
 export { mentionCandidatesOf, type MentionPerson } from './mention-candidates.js';
 export { createClientStateCache, type ClientStateCache } from './cache.js';
@@ -129,11 +129,12 @@ export {
   type EditorSlotProps,
   type EditorSlotSubmission,
   type EditorSlotUpload,
+  type KnowledgeGraphSlotComponent,
 } from './views/editor-slot.js';
 export { HistoryList } from './views/history-list.js';
 // The History sentence `HistoryList` draws, for a reader outside this package that holds a `TicketHistoryEvent`
 // (the server's History and replica legs, 28.196): the same copy, never a second one.
-export { describeEvent } from './views/history-copy.js';
+export { describeEvent, HISTORY_RENDERED_TYPES, type HistoryCopyContext } from './views/history-copy.js';
 export {
   AttachmentList,
   type AttachmentListEntry,
@@ -148,7 +149,10 @@ export {
 } from './views/transition-dialog.js';
 export { TicketSheet, HISTORY_PAGE_LIMIT, type TicketSheetProps } from './views/ticket-sheet.js';
 export { TicketNotesSection, type TicketNotesSectionProps } from './views/ticket-notes-section.js';
+export { ConceptInspector, type ConceptInspectorProps } from './views/concept-inspector.js';
+export { ConceptsRow, type ConceptsRowProps } from './views/concepts-row.js';
 export { LinkedFromSection, linkedFromHref, type LinkedFromSectionProps } from './views/linked-from-section.js';
+export { TicketLinksSection, type TicketLinksSectionProps } from './views/ticket-links-section.js';
 export {
   UnansweredClaimError,
   reopenAndProceed,
@@ -305,6 +309,8 @@ export {
   NO_DATES_NOTE,
   NO_DAY_CLAIMS_NOTE,
   buildTimelineModel,
+  // The paper pin's words (Workflow and Timeline graphs T12, TG-11): the Timeline view's tooltip and description part, exported for any other surface that titles a pin.
+  timelinePinLabel,
   type TimelineCustomClaim,
   type TimelineGroup,
   type TimelineModel,
