@@ -187,7 +187,7 @@ describe('27.491 the nightly tick and the commit feed', () => {
     const changed: string[] = [];
     const recordingIngest: IngestService = {
       ingestBatch: async () => [],
-      ingestClientBatch: async () => [],
+      ingestClientBatch: async () => [], ingestAtomic: async () => ({ status: 'committed', results: [] }), ingestClientAtomic: async () => ({ status: 'committed', results: [] }),
       onEventCommitted: (listener) => {
         listeners.push(listener);
         return () => {
