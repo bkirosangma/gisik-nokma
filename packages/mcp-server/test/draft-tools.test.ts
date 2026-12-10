@@ -81,7 +81,7 @@ const detail = (opts: { draft: boolean; key?: string }) => ({
  * answered the detail on every path would die on `links.map`, a TypeError and not a verdict (drafts T7 drift).
  */
 const ticketRead = (body: unknown) => (path: string) =>
-  path.endsWith('/links') ? { links: [] } : path.endsWith('/notes') ? { notes: [] } : body;
+  path.endsWith('/links') ? { links: [] } : path.endsWith('/notes') ? { notes: [] } : path.includes('/references?') ? { total: 0, items: [], nextCursor: null } : body;
 
 describe('28.130 create_ticket {draft: true}', () => {
   it('28.130 sends a backlog draft with no stateId and answers draft: true, key: null; without draft the event and the reply are unchanged', async () => {

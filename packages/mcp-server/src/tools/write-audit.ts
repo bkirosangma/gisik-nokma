@@ -212,6 +212,15 @@ export const MCP_WRITE_AUDIT: Readonly<Record<string, WriteAudit>> = {
     surface: { file: KG, marker: 'gn-kg-concept-inspector' },
     remove: 'concept.deleted',
   },
+  // Merged from the Workflow-graph release (drafts, flow, MCP-everything sweep 2).
+  restore_note_version: { events: ['note.body_set'], surface: { file: NOTE_DOC, marker: 'gn-notes__editor' }, remove: 'note.body_set' }, // undone by restoring the version it replaced
+  close_tickets: { events: ['ticket.closed'], surface: { file: SHEET, marker: 'gn-sheet__closed-note' }, remove: 'ticket.reopened' },
+  // Route-only (PUT /v1/me/notification-preferences): the server stores a document, no event.
+  set_notification_preferences: { events: [], surface: { file: 'packages/app-core/src/account/notifications-section.tsx', marker: 'gn-account__notification-row' }, remove: null },
+  // Route-only (POST …/drafts/publish): the server writes ticket.published; the ticket then shows in the list.
+  publish_draft: { events: [], surface: { file: LIST, marker: 'gn-list__key' }, remove: 'ticket.deleted' },
+  discard_draft: { events: ['ticket.discarded'], surface: { file: 'packages/app-core/src/views/drafts-list.tsx', marker: 'gn-drafts__row' }, remove: null },
+  set_wait_for_all: { events: ['ticket.field_set'], surface: { file: 'packages/app-core/src/views/history-copy.ts', marker: 'waitForAll' }, remove: 'ticket.field_set' },
 };
 
 /** Every other tool, in `allTools` order: the reads, `similar`, the concept reads, `review_suggestions` and the three graph tools. */
@@ -225,6 +234,7 @@ export const MCP_READ_ONLY_TOOLS: readonly string[] = [
   'get_ticket_history',
   'list_ticket_types', 'list_workflows', 'my_work', 'get_attention', 'list_notifications', 'list_my_invitations',
   'list_deleted',
+  'list_my_drafts', 'get_flow', 'get_notification_preferences', 'list_saved_filters',
   'graph_neighbours', 'graph_path', 'graph_trace', 'similar',
   'list_concepts', 'get_concept', 'review_suggestions',
 ];
@@ -253,6 +263,9 @@ export const KNOWN_D2_GAPS: Readonly<Record<string, { missing: readonly D2Leg[];
   link_note: { missing: ['history'], why: 'Note events have no History renderer: the note history panel lists body versions only (apps/web/src/notes/history-panel.tsx).' },
   delete_note: { missing: ['history'], why: 'Note events have no History renderer: the note history panel lists body versions only (apps/web/src/notes/history-panel.tsx).' },
   restore_note: { missing: ['history'], why: 'Note events have no History renderer: the note history panel lists body versions only (apps/web/src/notes/history-panel.tsx).' },
+  restore_note_version: { missing: ['history'], why: 'Note events have no History renderer: the note history panel lists body versions only (apps/web/src/notes/history-panel.tsx).' },
+  set_notification_preferences: { missing: ['remove'], why: 'Route-only: unmuting is the same route with the other list, which writes no event.' },
+  discard_draft: { missing: ['remove'], why: 'A discarded draft is erased for good (ticket.discarded has no inverse).' },
   add_attachment: { missing: ['history', 'remove'], why: 'A note image is a note.body_set, which History does not render; a ticket upload has no removal event (only attachment.added is registered).' },
   mark_notifications_read: { missing: ['remove'], why: 'Route-only: marking unread again is the same route with read:false, which writes no event.' },
   respond_to_invitation: { missing: ['remove'], why: 'Route-only: a member cannot leave a workspace; only an admin removes them, through a route.' },

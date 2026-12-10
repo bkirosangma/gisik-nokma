@@ -161,6 +161,7 @@ describe('the read tools', () => {
       ticketState: { kind: 'ticket', id: 't1', assigneeId: null, collaboratorIds: [] },
       title: 'A ticket', stateProvenance: null, parent: null, rollup: null,
     };
+    const { session, paths } = sessionRecording(body, NOTHING_BESIDE);
     // T9 adds ONE key (`description`, as Markdown), typed links T4 one more (`links`), MCP sweep 2 T3 two (`notes`, `notesTotal`) and
     // KG-B T4 one more (`linkedFrom`); Graph Part 5 T2 lifts the flow facts out of `ticketState` (this one has none, 29.381); everything else is the server's.
     expect(await tool('get_ticket', session).handler({ workspaceId: 'w1', ticketId: 't1' })).toEqual({
