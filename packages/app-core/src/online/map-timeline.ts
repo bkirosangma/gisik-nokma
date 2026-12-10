@@ -1,5 +1,5 @@
 import {
-  IST_DAY_REGEX,
+  IST_DAY_REGEX, stateCategorySchema,
   type HomeSummaryResponse,
   type TimelineChunkResponse,
   type TimelineEntry,
@@ -14,7 +14,7 @@ import {
 import { MappingError, asArray, asNumber, asRecord, asString, asStringOrNull } from '../wire-readers.js';
 
 const SEGMENT_TYPES = ['actual', 'planned', 'ghost', 'stub'] as const;
-const CATEGORIES = ['open', 'active', 'terminal'] as const; // `StateCategory` (domain/workflow.ts): the only three
+const CATEGORIES = stateCategorySchema.options; // the domain's category enum, relayed and never read for meaning (29.150)
 const SUMMARY_KEYS = ['tickets', 'open', 'pastDue', 'dueSoon', 'members', 'notes'] as const;
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], path: string): T {
