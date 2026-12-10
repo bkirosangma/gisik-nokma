@@ -6,6 +6,7 @@ import { OfflineAcceptError } from '../../src/replica/replica-data-source.js';
 import type { DraftRow, TicketRead } from '../../src/view-types.js';
 import { DRAFT_VISIBILITY_DISCLOSURE } from '../../src/views/drafts-copy.js';
 import type { EditorSlotComponent } from '../../src/views/editor-slot.js';
+import type { GraphSlotComponent } from '../../src/views/graph-slots.js';
 import { TicketSheet } from '../../src/views/ticket-sheet.js';
 import { OWNER_ALWAYS_SEES_COPY, READ_ONLY_COPY } from '../../src/views/visibility-editor.js';
 import { createFakeDataSource, type FakeDataSource } from '../helpers/fake-data-source.js';
@@ -107,6 +108,33 @@ describe('28.171 the banner', () => {
     await screen.findByTestId('sheet-crumb-ticket');
     expect(screen.queryByText('Only you can see this draft.')).toBeNull();
     expect(document.querySelector('.gn-draft-banner')).toBeNull();
+  });
+});
+
+describe('29.256 the Graph tab on a draft', () => {
+  it('29.256 a draft with both views mounted offers Graph with the Workflow view alone: no Knowledge view, no switch; control: the published ticket has both', async () => {
+    const Workflow: GraphSlotComponent = () => <p>workflow view</p>;
+    const Knowledge: GraphSlotComponent = () => <p>knowledge view</p>;
+    const both = { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge };
+    window.localStorage.setItem('gn.graph.view', 'knowledge');
+    renderSheet(source({ getTicket: async () => draftRead() }), both);
+    const tabs = await screen.findByRole('tablist', { name: 'Ticket sections' });
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Details', 'Attachments', 'Graph']);
+    await userEvent.click(within(tabs).getByRole('tab', { name: 'Graph' }));
+    // a draft is no part of the Knowledge Graph (drafts spec: "Knowledge Graph: no"), even when Knowledge was remembered
+    expect(screen.getByText('workflow view')).toBeInTheDocument();
+    expect(screen.queryByText('knowledge view')).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Graph views' })).toBeNull();
+    cleanup();
+    renderSheet(source({ getTicket: async () => ticketRead() }), both);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Graph' }));
+    expect(within(screen.getByRole('tablist', { name: 'Graph views' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Knowledge', 'Workflow']);
+    window.localStorage.removeItem('gn.graph.view');
+  });
+  it('29.256 a draft with only the Knowledge view mounted has no Graph tab; a sheet on Graph that turns out to be a draft without a view falls to Details', async () => {
+    renderSheet(source({ getTicket: async () => draftRead() }), { knowledgeGraphSlot: () => <p>knowledge view</p> });
+    const tabs = await screen.findByRole('tablist', { name: 'Ticket sections' });
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Details', 'Attachments']);
   });
 });
 

@@ -3538,7 +3538,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "bold",
-                    "text": "Knowledge Graph"
+                    "text": "Graph"
                   },
                   {
                     "kind": "text",
@@ -12821,7 +12821,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "bold",
-                      "text": "Knowledge Graph"
+                      "text": "Graph"
                     },
                     {
                       "kind": "text",
@@ -12849,7 +12849,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": ". The ticket is in the middle."
+                      "text": ". The panel widens for it. The ticket is in the middle."
                     }
                   ],
                   [

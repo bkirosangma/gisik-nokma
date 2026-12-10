@@ -52,6 +52,7 @@ import {
 } from '@gisik-nokma/app-core';
 import { TicketEditorSlot, prefetchEditor, uploadAttachmentHttp } from '../../../../../src/editor-slot.js';
 import { TicketGraphTab } from '../../../../../src/knowledge-graph/ticket-graph-tab.js';
+import { TicketWorkflowTab } from '../../../../../src/workflow-graph/ticket-workflow-tab.js';
 import {
   Avatar,
   Button,
@@ -3766,6 +3767,8 @@ function ProjectBoard() {
           editorSlot={TicketEditorSlot}
           // spec C §1: the fourth tab
           knowledgeGraphSlot={TicketGraphTab}
+          // Workflow graph, Part 3: the Graph tab's Workflow view
+          workflowGraphSlot={TicketWorkflowTab}
           queryTickets={queryTickets}
           resolveTicketHref={resolveTicketHref}
           /*
