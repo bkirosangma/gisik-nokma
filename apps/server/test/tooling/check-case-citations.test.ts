@@ -105,6 +105,9 @@ describe('check-case-citations corpus', () => {
     expect(isTestPath('packages/flow-graph-browser/harness/stress.tsx')).toBe(false);
     expect(isTestPath('packages/flow-graph-browser/README.md')).toBe(false);
     expect(isTestPath('packages/viewport/src/pack.ts')).toBe(false);
+    // WTG Part 3 T1: the flow-graph package's tests are corpus (29.230 to 29.233 are carried by them), its source is not
+    expect(isTestPath('packages/flow-graph/test/seam.test.ts')).toBe(true);
+    expect(isTestPath('packages/flow-graph/src/layout/elk.ts')).toBe(false);
     expect(isTestPath('packages/flow-graph-browser/node_modules/pkg/tests/a.spec.ts')).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 # §28 — Drafts
 
 **Opened 2026-10-03 by the drafts plan Task 1** (`docs/superpowers/plans/2026-10-03-drafts.md`; spec `docs/superpowers/specs/2026-10-03-drafts-design.md`, Workflow and Timeline series spec 1). Mirrors `Features.md` §25. Ships on `release/workflow-graph`.
-3-DIGIT PADDED `28.001`–`28.199`, one block per task (the plan's Global Constraints is the authority):
+3-DIGIT PADDED `28.001`–`28.200`, one block per task (the plan's Global Constraints is the authority):
 
 | Block | Task |
 |---|---|
@@ -14,7 +14,7 @@
 | 28.130–28.149 | T7 MCP |
 | 28.150–28.179 | T8 app: dialog, Drafts page, sheet, phone, offline |
 | 28.180–28.194 | T9 attachments on drafts, notes, rank on publish |
-| 28.195–28.199 | follow-ups: 28.195 T8 (the R17 disclosure), 28.196 T6 FIX 1 (planner rulings 2026-10-04), 28.197 T8 (a draft's pending children, AMEND-drafts-t8-pending-children), 28.198 T8 FIX 1 (Drafts in the bottom bar's More, planner ruling B 2026-10-05 09:11); 28.199 free |
+| 28.195–28.200 | follow-ups: 28.195 T8 (the R17 disclosure), 28.196 T6 FIX 1 (planner rulings 2026-10-04), 28.197 T8 (a draft's pending children, AMEND-drafts-t8-pending-children), 28.198 T8 FIX 1 (Drafts in the bottom bar's More, planner ruling B 2026-10-05 09:11); 28.199 free; 28.200 the item embedding pass skips drafts (#1177, claimed after the block closed) |
 
 Legend: ✅ covered by a test · ❌ not yet · 🟡 partial · 🧪 manual · 🚫 out of scope, with a reason.
 

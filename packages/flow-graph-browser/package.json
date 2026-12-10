@@ -9,8 +9,10 @@
   },
   "dependencies": {
     "@gisik-nokma/app-core": "workspace:*",
+    "@gisik-nokma/flow-graph": "workspace:*",
     "@gisik-nokma/ui": "workspace:*",
     "@gisik-nokma/viewport": "workspace:*",
+    "elkjs": "0.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

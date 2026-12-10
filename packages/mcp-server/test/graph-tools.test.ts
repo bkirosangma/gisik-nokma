@@ -88,13 +88,13 @@ describe('27.431–27.432 the MCP graph reads (KG-D T2)', () => {
     );
   });
 
-  it('27.432 — the graph block is registered after list_deleted and the draft and flow blocks (get_flow is the last of them), and search says meaning covers tickets', () => {
+  it('27.432 — the graph block is registered after list_deleted and the draft and flow blocks (get_timeline is the last of them), and search says meaning covers tickets', () => {
     const tools = allTools(sessionWith(async () => ({})));
     const names = tools.map((tool) => tool.name);
     expect(names.indexOf('list_deleted')).toBeGreaterThan(-1);
     // `similar` itself until KG-D T6 put graph_neighbours, graph_path and graph_trace before it (27.514).
     // The Workflow-graph release put the draft block and the flow block between list_deleted and the graph block.
-    const flowEnd = names.indexOf('get_flow');
+    const flowEnd = names.indexOf('get_timeline');
     expect(flowEnd).toBeGreaterThan(names.indexOf('list_deleted'));
     expect(names.indexOf('graph_neighbours')).toBe(flowEnd + 1);
     expect(names.indexOf('similar')).toBe(flowEnd + 4);
@@ -267,7 +267,7 @@ describe('27.511–27.514 the MCP graph tools (KG-D T6)', () => {
 
   it('27.514 — the graph block is graph_neighbours, graph_path, graph_trace, similar, in that order, after the draft and flow blocks, and the fixture agrees', () => {
     const names = allTools(sessionWith(async () => ({}))).map((tool) => tool.name);
-    const at = names.indexOf('get_flow'); // the last tool before the graph block (list_deleted, drafts, flow)
+    const at = names.indexOf('get_timeline'); // the last tool before the graph block (list_deleted, drafts, flow)
     expect(names.slice(at + 1, at + 5)).toEqual(['graph_neighbours', 'graph_path', 'graph_trace', 'similar']);
     expect(TOOL_NAMES_BY_MODULE.graph).toEqual(['graph_neighbours', 'graph_path', 'graph_trace', 'similar']);
     expect(graphTools(sessionWith(async () => ({}))).map((tool) => tool.name)).toEqual(['graph_neighbours', 'graph_path', 'graph_trace', 'similar']);

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as domain from '@gisik-nokma/domain';
 import { createTestDatabase, type TestDatabase } from '../helpers/db.js';
-import { buildDoorWorld, mk, rawEvents } from './helpers/flow-world.js';
+import { buildDoorWorld, mk, ok, rawEvents } from './helpers/flow-world.js';
 
 /**
  * Seam probes for the Part 5 MCP tools. A failure here names the OWNER of the missing piece:
@@ -86,5 +86,32 @@ describe('SEAM probes (Part 5 T2)', () => {
     const lone = await w.app.inject({ method: 'GET', url: `/v1/workspaces/${w.workspaceId}/tickets/${alone}/flow`, headers: { authorization: `Bearer ${w.owner.sessionToken}` } });
     expect(lone.statusCode, 'S4: an unconnected ticket has a flow of one').toBe(200);
     expect(lone.json<{ nodes: Array<{ id: string }> }>().nodes.map((n) => n.id)).toEqual([alone]);
+  });
+});
+
+describe('SEAM probes (Part 5 T3)', () => {
+  it('SEAM S7 (Graph Part 4): the timeline routes answer the members get_timeline reads, pin as counts', async () => {
+    const w = await buildDoorWorld(db, '3771');
+    const get = async (url: string) => (await w.app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${w.owner.sessionToken}` } })).json<Record<string, any>>();
+    const scope = `ws=${w.workspaceId}&mine=0`;
+    const index = await get(`/v1/timeline/index?${scope}`);
+    for (const k of ['today', 'items', 'flows', 'tray', 'truncated']) expect(index, `S7 index.${k}`).toHaveProperty(k);
+    expect(index['tray'], 'S7 index.tray.count').toHaveProperty('count');
+    await ok(w, w.owner, 'update_ticket', { workspaceId: w.workspaceId, ticketId: w.ticketId, startDate: '2026-10-05', dueDate: '2026-10-09' });
+    const dated = await get(`/v1/timeline/index?${scope}`);
+    const entry = (dated['items'] as Array<Record<string, any>>).find((e) => e['id'] === w.ticketId);
+    expect(entry, 'S7: a dated ticket is an index entry').toBeDefined();
+    for (const k of ['id', 'key', 'draft', 'kind', 'lane', 'segments', 'pin', 'resolution', 'category', 'flowId']) expect(entry, `S7 entry.${k}`).toHaveProperty(k);
+    expect(typeof entry?.['pin'], 'S7: pin rides the index entry as counts {notes, attachments} (TG-11; PR-0 says "true when", the two disagree)').toBe('object');
+    expect(entry?.['pin']).toHaveProperty('notes');
+    const chunk = await get(`/v1/timeline/chunk?${scope}&from=2026-09-28&to=2026-10-25`);
+    const detail = (chunk['items'] as Array<Record<string, any>>).find((e) => e['id'] === w.ticketId);
+    for (const k of ['title', 'stateId', 'stateName', 'basis']) expect(detail, `S7 chunk item.${k}`).toHaveProperty(k);
+    expect(chunk, 'S7 chunk.nextCursor').toHaveProperty('nextCursor');
+    const tray = await get(`/v1/timeline/tray?${scope}`);
+    expect(tray, 'S7 tray.items').toHaveProperty('items');
+    expect(tray, 'S7 tray.nextCursor').toHaveProperty('nextCursor');
+    const first = (tray['items'] as Array<Record<string, any>>)[0];
+    for (const k of ['id', 'key', 'title', 'reason']) expect(first, `S7 tray item.${k}`).toHaveProperty(k);
   });
 });
