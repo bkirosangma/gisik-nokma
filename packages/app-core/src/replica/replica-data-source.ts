@@ -514,6 +514,25 @@ const FLOW_ABSENCES: readonly ReplicaAbsence[] = [
   },
 ];
 
+/** Workflow and Timeline graphs, Part 4 T4 (case 29.308). The four reads of one scope: see `DataSourceQuery.getTimelineIndex`. */
+const TIMELINE_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'TimelineEntry.pin',
+    because: 'attachment counts are not replicated (see ATTACHMENTS_ABSENCES), and a pin that omitted them would say a ticket has no attachment when it has',
+    owner: 'Workflow and Timeline graphs Part 4: an attachments table',
+  },
+  {
+    field: 'HomeSummaryResponse.counts.members',
+    because: 'no roster is replicated (see MEMBERS_ABSENCES), and a scope can span workspaces the device has not synced',
+    owner: 'Workflow and Timeline graphs Part 4: a roster accessor',
+  },
+  {
+    field: 'scope',
+    because: 'a scope can name several workspaces and Me | Everyone across them; the replica serves one workspace at a time',
+    owner: 'Workflow and Timeline graphs Part 4: a multi-workspace local query',
+  },
+];
+
 const HOME_ABSENCES: readonly ReplicaAbsence[] = [
   {
     field: 'HomeResponse (every number)',
@@ -762,6 +781,10 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   getAttention: ATTENTION_ABSENCES,
   getFlow: FLOW_ABSENCES,
   getHome: HOME_ABSENCES,
+  getTimelineIndex: TIMELINE_ABSENCES,
+  getTimelineChunk: TIMELINE_ABSENCES,
+  getTimelineTray: TIMELINE_ABSENCES,
+  getHomeSummary: TIMELINE_ABSENCES,
   getWorkspaceSettings: WORKSPACE_SETTINGS_ABSENCES,
   getPreferences: PREFERENCES_ABSENCES,
   putPreferences: PREFERENCES_ABSENCES,
@@ -1516,6 +1539,10 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
     getFlow: () => Promise.reject(new ReplicaGapError('getFlow', FLOW_ABSENCES)),
     getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
+    getTimelineIndex: () => Promise.reject(new ReplicaGapError('getTimelineIndex', TIMELINE_ABSENCES)),
+    getTimelineChunk: () => Promise.reject(new ReplicaGapError('getTimelineChunk', TIMELINE_ABSENCES)),
+    getTimelineTray: () => Promise.reject(new ReplicaGapError('getTimelineTray', TIMELINE_ABSENCES)),
+    getHomeSummary: () => Promise.reject(new ReplicaGapError('getHomeSummary', TIMELINE_ABSENCES)),
     getWorkspaceSettings: () =>
       Promise.reject(new ReplicaGapError('getWorkspaceSettings', WORKSPACE_SETTINGS_ABSENCES)),
     getPreferences: () => Promise.reject(new ReplicaGapError('getPreferences', PREFERENCES_ABSENCES)),

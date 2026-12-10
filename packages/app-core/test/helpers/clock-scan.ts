@@ -43,6 +43,8 @@ export const CLOCK_FREE_ROOTS: readonly string[] = [
   // "how long has this been sitting" is the surface where reaching for the
   // clock is most tempting.
   'inbox',
+  // Workflow and Timeline graphs Part 4 (T2 painter, T4 data layer): `today` is INJECTED (the index carries it; `useIstToday` in apps/web reads the clock once).
+  'timeline-graph',
 ];
 
 /**

@@ -1,4 +1,4 @@
-import type { FlowLayout, LayoutInput, Point, Rect, RoutedEdge } from '../types.js';
+import { boxSize, type FlowLayout, type LayoutInput, type Point, type Rect, type RoutedEdge } from '../types.js';
 import type { ElkGraph } from './graph-input.js';
 
 /** ELK computes in floating point (267.33333333333314 against 267.33333333333303 for one horizontal run); a hundredth of a pixel is below anything drawn. */
@@ -63,7 +63,7 @@ export function fromElkGraph(result: ElkGraph, input: LayoutInput): FlowLayout {
   const placed = new Map(result.children.map((c) => [c.id, c]));
   const nodes = input.nodes.map((n) => {
     const c = placed.get(n.id);
-    return { id: n.id, x: tidy(c?.x ?? 0), y: tidy(c?.y ?? 0), width: n.width, height: n.height };
+    return { id: n.id, x: tidy(c?.x ?? 0), y: tidy(c?.y ?? 0), ...boxSize(n, input.orientation) };
   });
   const edges: RoutedEdge[] = result.edges.map((e) => {
     const section = e.sections?.[0];
