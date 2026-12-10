@@ -163,6 +163,7 @@ export const SWEEP: Record<string, SweepEntry> = {
   // flow begin (wtg-part5 T1 to T5)
   set_wait_for_all: { args: { workspaceId: 'w', ticketId: 't', value: true } },
   get_flow: { args: { workspaceId: 'w', ticketId: 't' }, session: { get: async () => ({ flowId: 'f', truncated: false, start: [], end: [], nodes: [], edges: [], autoMoves: [], draftCount: 0 }) } },
+  get_timeline: { args: { workspaceId: 'w' }, session: { get: async (path: string) => (path.startsWith('/v1/timeline/index') ? { today: '2026-10-07', asOf: {}, truncated: null, items: [], flows: [], tray: { count: 0 } } : { items: [], nextCursor: null }) } },
   // flow end
   // graph begin (KG-D T2, T6)
   graph_neighbours: {
