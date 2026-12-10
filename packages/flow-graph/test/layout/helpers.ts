@@ -1,6 +1,7 @@
 import type { FlowLayout, Point, Rect } from '../../src/types.js';
 
-const inside = (p: Point, r: Rect): boolean => p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
+/** CLOSED box: a route that only touches a neighbour's wall is a defect too (a route may end ON its own ends, which the walk skips). */
+const inside = (p: Point, r: Rect): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 
 /** Every integer-step point along a segment, because routes are axis-aligned and boxes are pixel-aligned. */
 export function crossings(layout: FlowLayout): string[] {
