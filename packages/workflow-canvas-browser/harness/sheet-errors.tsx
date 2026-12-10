@@ -57,7 +57,7 @@ const sheet = (
       dataSource={{} as DataSource}
       workspaceId={WS}
       ticketId={TICKET}
-      canEdit
+      canEdit isDraft={false} isDecision={false}
       make={makeSubmittedFactory({ actorId: 'user_harness', origin: 'web' })}
       links={links}
       queryTickets={async (q) => TICKETS.filter((t) => `${t.key} ${t.title}`.toLowerCase().includes(q.toLowerCase()))}
