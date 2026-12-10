@@ -10667,7 +10667,8 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-flow-edge { fill: none; stroke: var(--gn-flow-edge); stroke-width: 2; stroke-linejoin: round; }
 .gn-flow-edge--blocks { stroke: var(--gn-flow-edge-muted); stroke-width: 1.6; stroke-dasharray: 6 5; }
 .gn-flow-edge--muted { stroke: var(--gn-flow-edge-muted); }
-.gn-flow-edge--unchosen { opacity: 0.4; }
+/* "Not chosen": the declared muted line plus a dash (two cues, no opacity: 40% of flowEdge fell under 3:1). */
+.gn-flow-edge--unchosen { stroke: var(--gn-flow-edge-muted); stroke-dasharray: 3 4; }
 .gn-flow__arrow { fill: var(--gn-flow-edge); }
 .gn-flow-edge-label {
   display: inline-flex;
@@ -10695,6 +10696,8 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 
 .gn-flow__add { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gn-accent); color: var(--gn-accent-text); font-weight: 700; line-height: 1; cursor: crosshair; }
 .gn-flow__add[hidden] { display: none; }
+/* The drawn disc is 22px; the pad makes the tap area 44px at 1:1 (23.090's pattern). FlowStage's picks add the zoom-aware slop. */
+.gn-flow__add::before { content: ''; position: absolute; inset: -11px; }
 .gn-flow-rubber { fill: none; stroke: var(--gn-flow-edge); stroke-width: 2; stroke-dasharray: 4 4; stroke-linecap: round; }
 @media (prefers-reduced-motion: reduce) {
   .gn-flow__layer--glide .gn-flow-node,

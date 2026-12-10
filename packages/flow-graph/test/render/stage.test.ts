@@ -218,6 +218,10 @@ describe('taps are geometry (the camera holds the pointer, so no click reaches a
     // the handle's own geometry, by hand: 6 px after the shape on the flow's axis, 22 px square, centred on the other axis
     expect(handleRect({ x: 100, y: 100, width: 140, height: 64 }, 'landscape')).toEqual({ x: 246, y: 121, width: 22, height: 22 });
     expect(handleRect({ x: 100, y: 100, width: 140, height: 64 }, 'portrait')).toEqual({ x: 159, y: 170, width: 22, height: 22 });
+    // zoom 0.2 draws the handle 4 screen px wide: it is still found from 20 screen px away (100 world px), and not from 40 (200)
+    expect(pickAt(scene, { x: mid.x + 100, y: mid.y }, '141', 0.2)).toEqual({ kind: 'add', id: '141' });
+    expect(pickAt(scene, { x: mid.x + 100, y: mid.y }, '141', 1)).toBeNull(); // control: at 1:1 the same world distance is a miss
+    expect(pickAt(scene, { x: mid.x + 200, y: mid.y }, '141', 0.2)).toBeNull();
     // a note is picked before the node under it, and carries its ticket and whether it is the "+N notes" block.
     // n1 OVERLAPS 141 (141 spans y..y+64; n1 spans y+10..y+50, "more" spans y+58..y+98), so the order of the loops is what decides.
     const note = { id: 'n1', ticketId: '141', rect: { x: node.x + 10, y: node.y + 10, width: 100, height: 40 }, lines: ['Brief'], more: null };
@@ -305,6 +309,26 @@ describe('taps are geometry (the camera holds the pointer, so no click reaches a
     vp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     vp.dispatchEvent(stamp('pointerup', to.x + 10, to.y + 10, 5200));
     expect(linked).toHaveLength(1);
+    // control 4b: Escape gives the pointer back and forgets the press, so the release is not a tap
+    const released: number[] = [];
+    (vp as HTMLElement).releasePointerCapture = (id: number) => void released.push(id);
+    const tapsBefore = added.length;
+    vp.dispatchEvent(Object.assign(stamp('pointerdown', handle.x, handle.y, 5500), { pointerId: 7 }));
+    vp.dispatchEvent(stamp('pointermove', to.x + 10, to.y + 10, 5600));
+    vp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(released).toEqual([7]);
+    vp.dispatchEvent(stamp('pointerup', handle.x, handle.y, 5640)); // a still, short release ON the handle: would be an add if `down` survived
+    expect(added).toHaveLength(tapsBefore);
+    // control 4c: pointercancel abandons a drag the same way (rubber hidden, no link target, no tap afterwards)
+    vp.dispatchEvent(stamp('pointerdown', handle.x, handle.y, 5700));
+    vp.dispatchEvent(stamp('pointermove', to.x + 10, to.y + 10, 5800));
+    expect(host.querySelector('[data-node-id="150"]')!.getAttribute('data-link-target')).toBe('true');
+    vp.dispatchEvent(stamp('pointercancel', to.x + 10, to.y + 10, 5850));
+    expect(host.querySelector<SVGPathElement>('.gn-flow-rubber')!.style.display).toBe('none');
+    expect(host.querySelector('[data-link-target]')).toBeNull();
+    vp.dispatchEvent(stamp('pointerup', handle.x, handle.y, 5880));
+    expect(added).toHaveLength(tapsBefore);
+    expect(linked).toHaveLength(1);
     // control 5: with no onLink the same press reaches the camera
     stage.on({ onAdd: (id) => added.push(id) });
     const before = cameraSaw;
@@ -324,6 +348,15 @@ describe('fit and centre', () => {
     expect(big.x).toBeCloseTo(-50.420168, 5); // (2000 - 1000 / 0.476) / 2
     expect(big.y).toBeCloseTo(-280.252101, 5); // (700 - 600 / 0.476) / 2
     expect(fitCamera({ width: 90000, height: 90000 }, vp).zoom).toBe(0.2);
+    // an empty flow and a one-node flow never produce a NaN or an infinite camera
+    for (const bounds of [{ width: 0, height: 0 }, { width: 1, height: 1 }, { width: 0, height: 500 }]) {
+      const c = fitCamera(bounds, vp);
+      expect([c.x, c.y, c.zoom].every(Number.isFinite)).toBe(true);
+      expect(c.zoom).toBeGreaterThanOrEqual(0.2);
+      expect(c.zoom).toBeLessThanOrEqual(1);
+    }
+    expect(fitCamera({ width: 100, height: 100 }, { width: 10, height: 10 }).zoom).toBe(0.2); // a viewport smaller than its padding
+    expect(fitCamera({ width: 1, height: 1 }, { width: 10, height: 10 }).zoom).toBe(1); // ...and a one-node flow in it still gets the 1px floor of the padded viewport, not a negative one
     expect(ZOOM).toEqual({ min: 0.2, max: 2.5 });
     const c = centreCamera({ x: 100, y: 100, width: 140, height: 64 }, vp, 1);
     expect(c.x + 500).toBe(170);

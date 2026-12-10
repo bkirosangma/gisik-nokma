@@ -70,7 +70,7 @@ export class FlowStage {
   private events: StageEvents = {};
   private down: { x: number; y: number; t: number } | null = null;
   private lastTap: { id: string; t: number } | null = null;
-  private linking: { from: string; moved: boolean } | null = null;
+  private linking: { from: string; moved: boolean; pointerId: number } | null = null;
   private readonly rubber: SVGPathElement;
   private readonly nodes = new Map<string, HTMLElement>();
   private readonly notes = new Map<string, HTMLElement>();
@@ -114,7 +114,7 @@ export class FlowStage {
     this.listen('pointerdown', (e) => this.onDown(e as PointerEvent));
     this.listen('pointerup', (e) => this.onUp(e as PointerEvent));
     this.listen('pointermove', (e) => this.onMove(e as PointerEvent));
-    this.listen('pointercancel', () => this.endLink());
+    this.listen('pointercancel', () => this.abandonLink());
     this.listen('keydown', (e) => this.onKey(e as KeyboardEvent));
   }
 
@@ -399,7 +399,7 @@ export class FlowStage {
 
   private pickAtEvent(e: { clientX: number; clientY: number }): Pick | null {
     if (this.scene === null || this.camera === null) return null;
-    return pickAt(this.scene, this.camera.toWorld(this.local(e)), this.events.onAdd === undefined ? null : (this.hovered ?? this.selected));
+    return pickAt(this.scene, this.camera.toWorld(this.local(e)), this.events.onAdd === undefined ? null : (this.hovered ?? this.selected), this.camera.getCamera().zoom);
   }
 
   private onDown(e: PointerEvent): void {
@@ -409,7 +409,7 @@ export class FlowStage {
     // The "+" handle starts a link. The camera listens on this same element and was attached after the stage, so stopping the
     // event here is what keeps it from starting a pan (stopImmediatePropagation skips the listeners added later).
     e.stopImmediatePropagation();
-    this.linking = { from: pick.id, moved: false };
+    this.linking = { from: pick.id, moved: false, pointerId: e.pointerId };
     this.viewport.setPointerCapture?.(e.pointerId);
   }
 
@@ -436,7 +436,14 @@ export class FlowStage {
     }
   }
 
+  /** Esc and pointercancel: end the drag, give the pointer back and forget the press, so the release that follows is not a tap. */
+  private abandonLink(): void {
+    this.endLink();
+    this.down = null;
+  }
+
   private endLink(): void {
+    if (this.linking !== null) this.viewport.releasePointerCapture?.(this.linking.pointerId);
     this.linking = null;
     this.rubber.style.display = 'none';
     this.markLinkTarget(null);
@@ -489,7 +496,7 @@ export class FlowStage {
 
   private onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape' && this.linking !== null) {
-      this.endLink();
+      this.abandonLink();
       return;
     }
     if (this.selected === null || e.altKey || e.ctrlKey || e.metaKey) return;
