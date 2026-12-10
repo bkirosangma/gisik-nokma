@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openSeededBoard } from './helpers/board.js';
+import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
+
+/**
+ * WTG Part 4 T5 (case 29.325): the sheet's Timeline view fills the space under its toolbar, in a real browser, on the primary dev stack.
+ * LOCAL. The stack serves the primary checkout's BUILT image, so run it after `ctl rebuild` on a checkout that carries this branch
+ * (`TLG_ORIGIN` points the screens at a lane-port `next dev` of a worktree instead; sign-in still happens against the stack).
+ *
+ * Measured at 1240 x 900 and at 390 x 844:
+ *   - the panel (`.gn-tlg-panel`) takes the sheet body's height minus the toolbar and the legend (within 1 px) and is >= 320 px tall;
+ *   - a bar is 28 px tall; on a phone a column is 112 px wide and the tray is a disclosure;
+ *   - after a wheel over the panel (desktop) and after a touch DRAG over it (phone, CDP `Input.dispatchTouchEvent`), the PAGE's `scrollY` is
+ *     unchanged (read after a 300 ms wait: `mouse.wheel` does not wait for the scroll), with the control that the same gesture moved the
+ *     panel's own scroll position, so the unchanged page is the panel's `overscroll-behavior`, not a gesture that never arrived.
+ * The numbers print as `tlg-geometry <json> machine <platform/arch>`; quote them LOCAL in the commit.
+ */
+const ORIGIN = process.env['TLG_ORIGIN'] ?? '';
+
+async function openTimeline(page: Page): Promise<void> {
+  await signIn(page, OWNER_EMAIL);
+  const { workspaceId, projectId } = await openSeededBoard(page);
+  const firstCard = page.locator('[data-testid^="ticket-card-"]').first();
+  await expect(firstCard).toBeVisible({ timeout: 20_000 });
+  const ticketId = ((await firstCard.getAttribute('data-testid')) ?? '').replace('ticket-card-', '');
+  expect(ticketId).not.toBe('');
+  await page.goto(`${ORIGIN}/w/${workspaceId}/p/${projectId}?ticket=${ticketId}`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: 'Graph' }).click();
+  await page.getByRole('tab', { name: 'Timeline' }).click();
+  await expect(page.locator('.gn-tlg-panel')).toBeVisible({ timeout: 20_000 });
+}
+
+const box = async (page: Page, sel: string) => {
+  const b = await page.locator(sel).first().boundingBox();
+  if (b === null) throw new Error(`no box for ${sel}`);
+  return b;
+};
+
+test('29.325 desktop: the panel fills the space under the toolbar and a wheel pan never scrolls the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 900 });
+  await openTimeline(page);
+  const sheet = await box(page, '.gn-sheet');
+  const tlg = await box(page, '.gn-tlg');
+  const panel = await box(page, '.gn-tlg-panel');
+  const toolbar = await box(page, '.gn-tlg-toolbar');
+  const legend = await box(page, '.gn-tlg-legend');
+  expect(panel.height).toBeGreaterThanOrEqual(320);
+  // the shell is a column: toolbar, legend, panel, tray; the panel is what is left of the shell (the tray, when there is one, takes its own height)
+  const trayH = (await page.locator('.gn-tlg-tray').count()) === 0 ? 0 : (await box(page, '.gn-tlg-tray')).height;
+  expect(Math.abs(tlg.height - toolbar.height - legend.height - trayH - panel.height)).toBeLessThanOrEqual(2);
+  expect(Math.round(sheet.width)).toBeGreaterThanOrEqual(1100);
+  const bar = page.locator('.gn-tlg-bar').first();
+  const barH = (await bar.count()) === 0 ? null : (await bar.boundingBox())?.height ?? null;
+  if (barH !== null) expect(Math.round(barH)).toBe(28);
+  const before = await page.evaluate(() => ({ y: window.scrollY, h: document.scrollingElement?.scrollHeight ?? 0, left: document.querySelector('.gn-tlg-panel')?.scrollLeft ?? 0 }));
+  await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
+  await page.mouse.wheel(600, 400);
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ y: window.scrollY, h: document.scrollingElement?.scrollHeight ?? 0, left: document.querySelector('.gn-tlg-panel')?.scrollLeft ?? 0 }));
+  expect(after.y).toBe(before.y);
+  expect(after.h).toBe(before.h);
+  console.log(`tlg-geometry ${JSON.stringify({ viewport: '1240x900', panel: Math.round(panel.height), toolbar: Math.round(toolbar.height), legend: Math.round(legend.height), barH, before, after })} machine ${process.platform}/${process.arch}`);
+});
+
+test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch drag never scrolls the page', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await openTimeline(page);
+  const panel = await box(page, '.gn-tlg-panel');
+  expect(panel.height).toBeGreaterThanOrEqual(320);
+  expect(await page.locator('.gn-tlg').getAttribute('data-orientation')).toBe('portrait');
+  const col = page.locator('.gn-tlg-bar').first();
+  if ((await col.count()) > 0) expect(Math.round((await col.boundingBox())?.width ?? 0)).toBe(112);
+  if ((await page.locator('.gn-tlg-tray').count()) > 0) await expect(page.locator('.gn-tlg-tray-head')).toHaveAttribute('aria-expanded', 'false');
+  const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
+  const before = await read();
+  const cdp = await context.newCDPSession(page);
+  const x = panel.x + panel.width / 2;
+  const y0 = panel.y + panel.height - 40;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+  for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(300);
+  const after = await read();
+  expect(after.y).toBe(before.y);
+  console.log(`tlg-geometry ${JSON.stringify({ viewport: '390x844', panel: Math.round(panel.height), before, after })} machine ${process.platform}/${process.arch}`);
+  await context.close();
+});

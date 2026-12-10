@@ -2567,3 +2567,31 @@ describe('the Workflow graph colours', () => {
     for (const theme of THEME_NAMES) expect(colorOf(theme, 'flowNotTakenFill')).not.toBe(colorOf(theme, 'flowCanvas'));
   });
 });
+
+describe('29.319 the Timeline graph bar bindings (WTG Part 4 T5)', () => {
+  // `ui.css` binds a bar's fill to the state-chip colours and its mark and text to `textInverted`: done is the terminal category,
+  // in progress the active one, not started the open one (T2's block, which the legend swatches copy). Status is never colour alone
+  // (the marks carry it, 29.319 in the scene), and these are the two numbers that make the colour itself legible on the canvas.
+  const FILLS = ['categoryTerminal', 'categoryActive', 'categoryOpen'] as const;
+  it('29.319 each fill is >= 3:1 against the canvas (surface) and textInverted is >= 4.5:1 on it, in light and dark for hig, minimal and neo', () => {
+    let checked = 0;
+    for (const style of STYLE_NAMES) {
+      for (const theme of THEME_NAMES) {
+        for (const fill of FILLS) {
+          checked += 2;
+          expect(contrastRatio(colorOf(theme, fill, style), colorOf(theme, 'surface', style)), `${style}/${theme}: ${fill} on surface`).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(colorOf(theme, 'textInverted', style), colorOf(theme, fill, style)), `${style}/${theme}: textInverted on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    expect(checked).toBe(36);
+    // control: the bar CSS names exactly these roles (a bar rebound to a role this test does not read would pass above and look wrong)
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    for (const [style, role] of [['done', 'terminal'], ['active', 'active'], ['planned', 'open']] as const) {
+      expect(css).toContain(`.gn-tlg-bar[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+      expect(css).toContain(`.gn-tlg-swatch[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+    }
+    // control: the measurement can fail (a pale fill under white text is below the bar)
+    expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
+  });
+});

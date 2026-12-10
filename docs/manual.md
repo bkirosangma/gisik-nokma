@@ -2274,6 +2274,29 @@ and notes themselves, so it changes when they do, and it shows only what you cou
 
 - **On a ticket:** open the ticket and choose **Graph**, the fourth tab beside **Details**,
   **History** and **Attachments**. The panel widens for it. The ticket is in the middle.
+
+  A switch under the tabs, **Graph views**, chooses what the panel shows: **Knowledge**, **Workflow** or
+  **Timeline**. The ticket you pick in one is still picked when you change to another. A draft has no
+  Knowledge view, because a draft is not in the Knowledge Graph.
+
+  **Timeline** lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its
+  last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after
+  another touches it. A thin line marks today. A bar that is done carries a tick and the word *Done*, one
+  in progress a triangle and *In progress*, and one not started has no mark and reads *Not started*, so
+  colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start
+  of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round
+  (*Needs rework*, with the number of passes when there were several). The chip at the right of the bar above
+  the chart counts the arrows (*3 links*).
+
+  Above the chart, **Today** brings today into view, **Day**, **Week** and **Month** zoom (the chart keeps
+  the day you were looking at under the same spot), and the switch **Planned vs actual** adds, behind the
+  real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is
+  remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys.
+  Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as
+  *"Not on the timeline yet"*; **Add dates** or **Add an estimate** takes you to that field, and a ticket
+  that a Decision's outcome leads to says so (*"Reached when GN-151 chooses Needs rework"*). On a phone time
+  runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it,
+  and the *Not on the timeline yet* list is a drawer at the bottom.
 - **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the
   **⋯** menu there). The graph opens in a panel with the note in the middle; close the panel to go back to
   the note. Opening a ticket from it closes the panel and opens the ticket over the note.
