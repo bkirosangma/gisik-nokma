@@ -71,11 +71,14 @@ export async function seedWorkspace(pool: Pool, owner: string, members: readonly
   return w;
 }
 
-export async function seedTimelineWorld(pool: Pool): Promise<TimelineWorld> {
-  const ama = newUlid();
-  const bo = newUlid();
-  const cy = newUlid();
-  for (const [id, name] of [[ama, 'Ama'], [bo, 'Bo'], [cy, 'Cy']] as const) await insertUser(pool, id, name);
+/** `people`: ids of users that already exist (signed in through the app: the route tests need their tokens); the others are inserted here. */
+export async function seedTimelineWorld(pool: Pool, people: Partial<Record<'ama' | 'bo' | 'cy', string>> = {}): Promise<TimelineWorld> {
+  const ama = people.ama ?? newUlid();
+  const bo = people.bo ?? newUlid();
+  const cy = people.cy ?? newUlid();
+  for (const [id, name, given] of [[ama, 'Ama', people.ama], [bo, 'Bo', people.bo], [cy, 'Cy', people.cy]] as const) {
+    if (given === undefined) await insertUser(pool, id, name);
+  }
   const A = await seedWorkspace(pool, ama, [bo]);
   const B = await seedWorkspace(pool, bo, [ama]);
   const C = await seedWorkspace(pool, cy, []);
