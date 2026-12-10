@@ -1,5 +1,5 @@
 import { IST_CLOCK_NOTE } from '@gisik-nokma/domain';
-import { actorLabel, formatDateTime } from '../provenance.js';
+import { actorLabel, attributionLabel, formatDateTime } from '../provenance.js';
 import type { TicketHistoryEvent } from '../view-types.js';
 import { describeEvent, historyRounds, type HistoryCopyContext } from './history-copy.js';
 
@@ -26,9 +26,10 @@ import { describeEvent, historyRounds, type HistoryCopyContext } from './history
  * naming two moments that never happened.
  *
  * `nameOf` is a display convenience and the floor does not depend on it: the
- * label goes through `actorLabel`, so a resolver that answers with nothing —
- * a roster that 404'd, a member since removed — still renders the raw actor
- * id. A history entry never becomes anonymous, and it never becomes "system".
+ * label goes through `actorLabel`, then `attributionLabel` (an `mcp` event reads
+ * "Assistant, for <name>", spec D §5.2), so a resolver that answers with nothing —
+ * a roster that 404'd, a member since removed — still names the actor
+ * (`Unknown person`). A history entry never becomes anonymous, and it never becomes "system".
  *
  * ## The headline is a sentence, and the wire name sits beside it (E4-19 / E5-8)
  *
@@ -45,20 +46,30 @@ import { describeEvent, historyRounds, type HistoryCopyContext } from './history
  * twice would say nothing extra. `ctx` is optional in full: with no resolvers
  * the sentences fall back to the raw ids, which is the same floor `nameOf`
  * gives the actor line — never blank, never invented.
+ *
+ * It renders a ticket's history (the sheet's History tab) and, since Knowledge
+ * Graph D Task 9, a concept's (the concept inspector's History disclosure, with
+ * the `conceptName` / `itemLabel` resolvers below). An item `itemLabel` does not
+ * know reads "a ticket" / "a note", never its id (`history-copy.ts`).
  */
 export function HistoryList({
   events,
   nameOf,
   stateName,
   typeName,
+  conceptName,
+  itemLabel,
 }: {
   events: TicketHistoryEvent[];
   nameOf: (userId: string) => string;
   /** Optional resolvers for the sentences — see `HistoryCopyContext`. */
   stateName?: (stateId: string) => string;
   typeName?: (typeId: string) => string;
+  /** Knowledge Graph spec D (KG-D Task 9): a concept's History names the concepts it links to and the items it holds. */
+  conceptName?: (conceptId: string) => string;
+  itemLabel?: (kind: 'ticket' | 'note', id: string) => string | undefined;
 }) {
-  const ctx: HistoryCopyContext = { nameOf, stateName, typeName };
+  const ctx: HistoryCopyContext = { nameOf, stateName, typeName, conceptName, itemLabel };
   const rounds = historyRounds(events);
   return (
     <>
@@ -73,7 +84,7 @@ export function HistoryList({
                 <span className="gn-history__slug">{event.type}</span>
               )}
               <span className="gn-history__actor">
-                {actorLabel(event.actorId, nameOf(event.actorId))}
+                {attributionLabel(actorLabel(event.actorId, nameOf(event.actorId)), event.origin)}
               </span>
               <span className="gn-history__origin">from {event.origin}</span>
             </div>

@@ -147,7 +147,7 @@ export function GroupToggle({ value, onChange }: GroupToggleProps) {
               onClick={() => onChange(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
             >
-              {option.label}
+              <span className="gn-segmented__label">{option.label}</span>
             </button>
           );
         })}

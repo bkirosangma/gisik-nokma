@@ -3,7 +3,7 @@ import { filterSpecSchema } from '@gisik-nokma/domain';
 import { HttpError } from '../http-client.js';
 import type { Session } from '../session.js';
 import { bodyAsMarkdown } from './markdown-io.js';
-import { readOrNotFound } from './reads.js';
+import { readLinkedFrom, readOrNotFound } from './reads.js';
 import { withFlowFacts } from './ticket-flow-facts.js';
 
 export type ToolDefinition = {
@@ -91,8 +91,8 @@ export function readTools(session: Session): ToolDefinition[] {
       description:
         'Full-text search across the tickets and notes you can see in one workspace. Returns at most 50 hits ' +
         'and has no pages — narrow the query, `kinds` or the filter rather than expecting a next page. ' +
-        '`kinds` limits it to tickets, notes, or both (the default is both); `mode: "meaning"` ranks notes by ' +
-        'what they say rather than the words they use and answers notes only. ' +
+        '`kinds` limits it to tickets, notes, or both (the default is both); `mode: "meaning"` ranks by ' +
+        'what they say rather than the words they use, for tickets (their title, description and comments) and notes alike. ' +
         'A ticket key such as "CCSO-12" (any case) returns that ticket first, also by a key it held before a ' +
         'prefix change. Use list_tickets when you need to enumerate.',
       inputSchema: { ...searchShape, kinds: z.array(z.enum(['ticket', 'note'])).min(1).optional(), mode: z.enum(['lexical', 'meaning']).optional() },
@@ -180,6 +180,8 @@ export function readTools(session: Session): ToolDefinition[] {
         '(`links`: kind, direction "out"/"in" and the other ticket, visible ends only). ' +
         '`notes` lists the notes attached to it that you can read (noteId, title, authorId, updatedAt; newest first, at most 50) and ' +
         '`notesTotal` counts them all; read one in full with get_note. ' +
+        'linkedFrom lists the first 20 tickets, notes and comments you can see that reference this ticket, with the sentence each sits in ' +
+        '(the reference marked [[…]]); total counts only those. ' +
         'A ticket you cannot see is indistinguishable from one that does not exist — both answer not_found. ' +
         'Also: for a Decision its `passes`; for a ticket in its second round or later, `round` and `periods`; for a ticket closed as Not taken, ' +
         'its `resolution` (the Decision is named only if you can read it); `leads_to` links carry their `label`.',
@@ -226,6 +228,8 @@ export function readTools(session: Session): ToolDefinition[] {
           })),
           notes: notes.slice(0, MAX_TICKET_NOTES),
           notesTotal: notes.length,
+          // "Linked from" (Knowledge Graph spec B §4): read last, so a ticket the caller cannot see has already answered not_found.
+          linkedFrom: await readLinkedFrom(session, parsed.workspaceId, { kind: 'ticket', id: parsed.ticketId }),
         };
       },
     },

@@ -61,7 +61,7 @@ export type SnapshotInput = Omit<Snapshot, 'foldVersion' | 'createdAt'>;
 
 /**
  * Both writes set a fresh `write_token` (wtg2 fold-version writer token, planner ruling F,
- * `migrations/1792100300000_snapshots-write-token.sql`). A rolling deploy runs the OLD instance's `overwriteSnapshot`
+ * `migrations/1792800300000_snapshots-write-token.sql`). A rolling deploy runs the OLD instance's `overwriteSnapshot`
  * beside this code, and its DO UPDATE sets no `fold_version`: on a row this code restated it would write old-shape state
  * under the current fold. The trigger `snapshots_demote_tokenless_update` tells the two apart by the token: an UPDATE of
  * a ticket row that leaves it as it was is demoted (`fold_version` 1 and `created_at` that write's clock), so the

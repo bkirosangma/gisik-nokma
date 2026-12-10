@@ -79,7 +79,7 @@ export async function isClosedOrErasedDraft(db: Queryable, userId: string, ticke
 /**
  * An erased draft's remains (planner ruling 2026-10-04, follow-up). `discardDraft` erases through `purgeItem` and so
  * through `purge_ledger`, which keeps a ticket's `ticket.created` redacted to `{projectId, purged, draft: true}` when
- * it was born a draft and keeps any `ticket.published` redacted (`migrations/1791600000000_drafts.sql:54-60`). A
+ * it was born a draft and keeps any `ticket.published` redacted (`migrations/1792600000000_drafts.sql:54-60`). A
  * draft-born creation with no publish is a draft that never left its author. A trash-purged ticket fails one of the
  * two tests: born published (no `draft` on the creation), or born a draft and published (a publish row).
  */

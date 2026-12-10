@@ -7,7 +7,7 @@ import type { Session } from '../session.js';
 import { bodyAsMarkdown, markdownBody, MARKDOWN_SYNTAX_HELP } from './markdown-io.js';
 import { confirmOrPreview } from './preview.js';
 import type { ToolDefinition } from './read-tools.js';
-import { page, pageArgs } from './reads.js';
+import { page, pageArgs, readLinkedFrom } from './reads.js';
 import { envelopeFor, submitBatch, submitOne } from './submit.js';
 
 /** The `{ note }` of `GET /v1/notes/:id` (`routes/notes.ts`). */
@@ -117,12 +117,16 @@ export function noteTools(session: Session): ToolDefinition[] {
       name: 'get_note',
       description:
         'Read one note: title, scope, where it is filed, attached tickets, the image attachments its body shows, and its body as Markdown ' +
-        '(`lossy` names anything Markdown cannot show; replacing the whole body would drop it).',
+        '(`lossy` names anything Markdown cannot show; replacing the whole body would drop it). ' +
+        'linkedFrom lists the first 20 tickets, notes and comments you can see that reference this note, with the sentence each sits in ' +
+        '(the reference marked [[…]]); total counts only those.',
       inputSchema: { noteId: id },
       handler: async (args) => {
         const note = await readNote(session, z.object({ noteId: id }).parse(args).noteId);
         const { body, ...meta } = note;
-        return { ...meta, ...bodyAsMarkdown(body), images: collectImageAttachmentIds(body) };
+        // The note's OWN workspace: get_note takes no workspaceId, and the references route is per workspace.
+        const linkedFrom = await readLinkedFrom(session, note.workspaceId, { kind: 'note', id: note.noteId });
+        return { ...meta, ...bodyAsMarkdown(body), images: collectImageAttachmentIds(body), linkedFrom };
       },
     },
     {
@@ -151,7 +155,8 @@ export function noteTools(session: Session): ToolDefinition[] {
       name: 'update_note',
       description:
         'Change a note: title; body (markdown, with mode "replace" (default) the whole body, "append" to the end, or "replace_section" ' +
-        'the content under the heading named in `section`, keeping everything else exactly); scope (+explicitUserIds); or projectId to move it. ' +
+        'the content under the heading named in `section`, keeping everything else exactly); scope (+explicitUserIds); or projectId to move it ' +
+        '(a project of the note\'s own workspace, or "" for the workspace itself). ' +
         `Only the author, an admin who can read it, or the owner can. ${MARKDOWN_SYNTAX_HELP}`,
       inputSchema: updateShape,
       handler: async (args) => {
@@ -180,7 +185,7 @@ export function noteTools(session: Session): ToolDefinition[] {
     },
     {
       name: 'link_note',
-      description: 'Attach a note to a ticket (action "attach") or detach it ("detach"). You must be able to see both.',
+      description: 'Attach a note to a ticket (action "attach") or detach it ("detach"). You must be able to see both, and the ticket must be in the note\'s workspace.',
       inputSchema: linkShape,
       handler: async (args) => {
         const a = z.object(linkShape).parse(args);
