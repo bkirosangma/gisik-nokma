@@ -135,6 +135,20 @@ export {
   type EditorSlotUpload,
   type KnowledgeGraphSlotComponent,
 } from './views/editor-slot.js';
+export { GraphTab } from './views/graph-tab.js';
+export {
+  availableGraphViews,
+  chooseGraphView,
+  GRAPH_VIEW_LABEL,
+  GRAPH_VIEW_ORDER,
+  GRAPH_VIEW_STORAGE_KEY,
+  readGraphView,
+  writeGraphView,
+  type GraphSlotComponent,
+  type GraphSlotProps,
+  type GraphSlots,
+  type GraphViewId,
+} from './views/graph-slots.js';
 export { HistoryList } from './views/history-list.js';
 // The History sentence `HistoryList` draws, for a reader outside this package that holds a `TicketHistoryEvent`
 // (the server's History and replica legs, 28.196): the same copy, never a second one.

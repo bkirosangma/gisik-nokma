@@ -164,6 +164,24 @@ export const primitives = {
   grayAccessibleDark: '#98989d',
 
   /**
+   * Workflow graph colours (case 29.250; spec Part 3 section 10, plan WTG3 T4). Fourteen primitives for seven roles
+   * (`flowEdgeMuted` reuses `grayAccessible` / `grayAccessibleDark`, so twelve are new). Measured ratios are printed in
+   * Step 4's run; `flowNotTakenLineLight` started at `#8a7f74`, which failed its 3:1 pairs, and was darkened to `#7c7167`.
+   */
+  flowEdgeLight: '#4a5371',
+  flowEdgeDark: '#b4bcd8',
+  flowNoteLineLight: '#7a7468',
+  flowNoteLineDark: '#9a96a8',
+  flowNoteFillLight: '#fffdfa',
+  flowNoteFillDark: '#2b3764',
+  flowNotTakenFillLight: '#ebe3da',
+  flowNotTakenFillDark: '#2a2f45',
+  flowNotTakenLineLight: '#7c7167',
+  flowNotTakenLineDark: '#8c93ad',
+  flowCanvasLight: '#f3ece5',
+  flowCanvasDark: '#181f38',
+
+  /**
    * ## The neo-round palette (owner ruling #386, 2026-09-09)
    *
    * Every value below was extracted programmatically by Task 13's probe
@@ -1006,6 +1024,19 @@ export const TOKEN_ROLES = [
   'conceptSoft',
   'fogDot',
   'graphCardLine',
+  /**
+   * Workflow graph (29.250). Lines (`flowEdge`, `flowEdgeMuted`, `flowNoteLine`, `flowNotTakenLine`) are drawn on
+   * `flowCanvas` in the Graph tab and on `surfaceRaised` in a sheet; the two fills sit behind note blocks and
+   * Not-taken tickets. **A Not-taken ticket is faded by a pale fill and a dashed border, never by reduced opacity**
+   * (WG-10): opacity would lower its text below the pair that guards it.
+   */
+  'flowEdge',
+  'flowEdgeMuted',
+  'flowNoteLine',
+  'flowNoteFill',
+  'flowNotTakenFill',
+  'flowNotTakenLine',
+  'flowCanvas',
 ] as const;
 
 export type TokenRole = (typeof TOKEN_ROLES)[number];
@@ -1074,6 +1105,13 @@ export const themes: Record<ThemeName, Record<TokenRole, PrimitiveName>> = {
     conceptSoft: 'conceptSoftLight',
     fogDot: 'fogDotLight',
     graphCardLine: 'line',
+    flowEdge: 'flowEdgeLight',
+    flowEdgeMuted: 'grayAccessible',
+    flowNoteLine: 'flowNoteLineLight',
+    flowNoteFill: 'flowNoteFillLight',
+    flowNotTakenFill: 'flowNotTakenFillLight',
+    flowNotTakenLine: 'flowNotTakenLineLight',
+    flowCanvas: 'flowCanvasLight',
   },
   dark: {
     surface: 'navyBase',
@@ -1132,6 +1170,13 @@ export const themes: Record<ThemeName, Record<TokenRole, PrimitiveName>> = {
     conceptSoft: 'conceptSoftDark',
     fogDot: 'fogDotDark',
     graphCardLine: 'seam',
+    flowEdge: 'flowEdgeDark',
+    flowEdgeMuted: 'grayAccessibleDark',
+    flowNoteLine: 'flowNoteLineDark',
+    flowNoteFill: 'flowNoteFillDark',
+    flowNotTakenFill: 'flowNotTakenFillDark',
+    flowNotTakenLine: 'flowNotTakenLineDark',
+    flowCanvas: 'flowCanvasDark',
   },
 };
 
@@ -1928,6 +1973,17 @@ export const CONTRAST_PAIRS: ReadonlyArray<{ fg: TokenRole; bg: TokenRole; minim
   ]),
   { fg: 'text', bg: 'conceptFill', minimum: 4.5 },
   { fg: 'text', bg: 'conceptSoft', minimum: 4.5 },
+  /** Workflow graph (case 29.250): lines on the canvas and on the sheet's raised surface, line on its own fill, text on the two fills. */
+  ...(['flowEdge', 'flowEdgeMuted', 'flowNoteLine', 'flowNotTakenLine'] as const).flatMap((fg) => [
+    { fg, bg: 'flowCanvas' as const, minimum: 3 },
+    { fg, bg: 'surfaceRaised' as const, minimum: 3 },
+  ]),
+  { fg: 'flowNoteLine', bg: 'flowNoteFill', minimum: 3 },
+  { fg: 'flowNotTakenLine', bg: 'flowNotTakenFill', minimum: 3 },
+  ...(['text', 'textMuted'] as const).flatMap((fg) => [
+    { fg, bg: 'flowNoteFill' as const, minimum: 4.5 },
+    { fg, bg: 'flowNotTakenFill' as const, minimum: 4.5 },
+  ]),
   /**
    * Added with the border sweep, and ONLY with it — `docs/hig-adoption-brief.md`
    * §7: *"Whichever wins, a `border`-on-`surface` pair should be ADDED to
@@ -1978,7 +2034,7 @@ export const CONTRAST_PAIRS: ReadonlyArray<{ fg: TokenRole; bg: TokenRole; minim
   { fg: 'border', bg: 'surfaceWell', minimum: 3 },
   /**
    * UX fixes T1 (owner rulings U5 and U8, 2026-10-02; cases 23.001, 23.006, 23.007, 23.009). Eight rows, so the
-   * roster was 52 (now 74: the weekend tint's one, 29.104, WTG4 T2's three, 29.303, and the Knowledge Graph's 18, 27.257).
+   * roster was 52 (now 89: the weekend tint's one, 29.104, WTG4 T2's three, 29.303, the Knowledge Graph's 18, 27.257, Home's `warning` row, 27.635, and the Workflow graph's 14, 29.250).
    *
    * - The neo field RING (`fieldRim`, a non-text boundary, 3:1) on the four grounds a field sits on. **RETIRED by HK-4
    *   (2026-10-02, 24.121): the four rows are gone with the role, so the roster is 52 until the Knowledge Graph rows (27.257).** Neo's field boundary is the shadow's

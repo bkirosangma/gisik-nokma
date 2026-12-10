@@ -1532,12 +1532,12 @@ describe('Step 2c-1 (2026-09-18) — the refreshed export token layer', () => {
       }
     }
     expect(checked).toBe(CONTRAST_PAIRS.length * 6);
-    // The roster only GROWS, except HK-4 (2026-10-02, 24.121), which retired the four fieldRim rows (56 -> 52): 33 until the styling refresh (Plan A Task 1, 2026-09-29) added 11 rows, then 44 until UX fixes T1 (owner U5/U8, 2026-10-02) added 8 (the field ring on four grounds, and textAccent and the accent fill on the stepped track/well; 23.001/23.007; two candidate rows, textAccent and textSubtle on surfaceRaised, were already present). then 52 until prefixes and groups T7 (ruling R5, 2026-10-02) added 4 (level1–level4 on surfaceRaised, 22.143), then 52 until Workflow and Timeline graphs Part 1 T9 (29.104) added 1 (textMuted on timelineWeekend), then 53 until WTG Part 4 T2 (29.303) added 3 (textInverted on the three category fills the Timeline graph's bars use), then 56 until the Knowledge Graph (KV4, 27.257) added 18 (the eight edge roles on surface and surfaceRaised, text on the two concept fills; met at the KG->WG sync 5, 2026-10-05). A floor removed is a guarantee removed, and it would show here first.
+    // The roster only GROWS, except HK-4 (2026-10-02, 24.121), which retired the four fieldRim rows (56 -> 52): 33 until the styling refresh (Plan A Task 1, 2026-09-29) added 11 rows, then 44 until UX fixes T1 (owner U5/U8, 2026-10-02) added 8 (the field ring on four grounds, and textAccent and the accent fill on the stepped track/well; 23.001/23.007; two candidate rows, textAccent and textSubtle on surfaceRaised, were already present). then 52 until prefixes and groups T7 (ruling R5, 2026-10-02) added 4 (level1–level4 on surfaceRaised, 22.143), then 52 until Workflow and Timeline graphs Part 1 T9 (29.104) added 1 (textMuted on timelineWeekend), then 53 until WTG Part 4 T2 (29.303) added 3 (textInverted on the three category fills the Timeline graph's bars use), then 56 until the Knowledge Graph (KV4, 27.257) added 18 (the eight edge roles on surface and surfaceRaised, text on the two concept fills; met at the KG->WG sync 5, 2026-10-05), then 75 until WTG Part 3 T4 (29.250) added 14. A floor removed is a guarantee removed, and it would show here first.
     // No two rows share a pair: a duplicate is a row that guards nothing new but inflates the count below (UX fixes T1
     // fix 1). Asserted BEFORE the count so a re-added copy fails here, by name, and not only as a number that moved.
     expect(new Set(CONTRAST_PAIRS.map((pair) => `${pair.fg}|${pair.bg}`)).size, 'duplicate fg|bg rows').toBe(CONTRAST_PAIRS.length);
-    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52, plus one: textMuted on timelineWeekend (Workflow and Timeline graphs Part 1 T9, 29.104), plus WTG Part 4 T2's three (29.303), plus the Knowledge Graph's 18 (27.257: eight edge roles on two surfaces, text on two concept fills), plus `warning` on `surfaceRaised` (Home's Past due edge, 27.635).
-    expect(CONTRAST_PAIRS.length).toBe(75);
+    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52, plus one: textMuted on timelineWeekend (Workflow and Timeline graphs Part 1 T9, 29.104), plus WTG Part 4 T2's three (29.303), plus the Knowledge Graph's 18 (27.257: eight edge roles on two surfaces, text on two concept fills), plus `warning` on `surfaceRaised` (Home's Past due edge, 27.635), plus the Workflow graph's 14 (29.250: four lines on the canvas and on surfaceRaised, two lines on their fills, text and textMuted on the two fills).
+    expect(CONTRAST_PAIRS.length).toBe(89);
     // And no minimum sits below the floor these rows exist to state, so
     // "re-cleared" cannot have been reached by relaxing a bar to meet a result.
     expect(CONTRAST_PAIRS.every((pair) => pair.minimum >= 3)).toBe(true);
@@ -2516,5 +2516,54 @@ describe('the Knowledge Graph colours', () => {
     expect(contrastRatio(colorOf('light', 'graphCardLine'), colorOf('light', 'surface'))).toBeLessThan(3);
     expect(contrastRatio(colorOf('dark', 'graphCardLine'), colorOf('dark', 'surface'))).toBeLessThan(3);
     expect(CONTRAST_PAIRS.some((p) => p.fg === 'fogDot' || p.bg === 'fogDot' || p.fg === 'graphCardLine' || p.bg === 'graphCardLine')).toBe(false);
+  });
+});
+
+/** 29.250: the Workflow graph's colours (spec Part 3 section 10, WG-10). Values: plan T4's table; a pair that fails is stepped by 0x080808, never waived. */
+describe('the Workflow graph colours', () => {
+  const FLOW_ROLES = ['flowEdge', 'flowEdgeMuted', 'flowNoteLine', 'flowNoteFill', 'flowNotTakenFill', 'flowNotTakenLine', 'flowCanvas'] as const;
+  const LINES = ['flowEdge', 'flowEdgeMuted', 'flowNoteLine', 'flowNotTakenLine'] as const;
+
+  it('29.250 seven roles exist and emit --gn-flow-* variables; control: no other role claims the prefix', () => {
+    for (const role of FLOW_ROLES) expect(TOKEN_ROLES).toContain(role);
+    expect(cssVariableName('flowNotTakenFill')).toBe('--gn-flow-not-taken-fill');
+    expect(cssVariableName('flowCanvas')).toBe('--gn-flow-canvas');
+    expect(themeStylesheet()).toContain('--gn-flow-edge: #4a5371;');
+    expect(themeStylesheet()).toContain('--gn-flow-canvas: #181f38;');
+    // the values are plan T4's table, literal, in all three styles (neo has no override); a stepped primitive updates its literal here
+    const want: Record<(typeof FLOW_ROLES)[number], [string, string]> = {
+      flowEdge: ['#4a5371', '#b4bcd8'], flowEdgeMuted: ['#6c6c70', '#98989d'], flowNoteLine: ['#7a7468', '#9a96a8'], flowNoteFill: ['#fffdfa', '#2b3764'],
+      flowNotTakenFill: ['#ebe3da', '#2a2f45'], flowNotTakenLine: ['#7c7167', '#8c93ad'], flowCanvas: ['#f3ece5', '#181f38'],
+    };
+    for (const style of STYLE_NAMES) for (const role of FLOW_ROLES) {
+      expect(colorOf('light', role, style), `${style}/light ${role}`).toBe(want[role][0]);
+      expect(colorOf('dark', role, style), `${style}/dark ${role}`).toBe(want[role][1]);
+    }
+    expect(TOKEN_ROLES.filter((r) => r.startsWith('flow'))).toEqual([...FLOW_ROLES]);
+  });
+
+  it('29.250 every line clears 3:1 on the canvas and on surfaceRaised, text clears 4.5:1 on the two fills, in every style and theme', () => {
+    for (const style of STYLE_NAMES) for (const theme of THEME_NAMES) {
+      for (const role of LINES) for (const bg of ['flowCanvas', 'surfaceRaised'] as const) {
+        expect(contrastRatio(colorOf(theme, role, style), colorOf(theme, bg, style)), `${style}/${theme} ${role} on ${bg}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrastRatio(colorOf(theme, 'flowNoteLine', style), colorOf(theme, 'flowNoteFill', style)), `${style}/${theme} note line on its fill`).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(colorOf(theme, 'flowNotTakenLine', style), colorOf(theme, 'flowNotTakenFill', style)), `${style}/${theme} not-taken line on its fill`).toBeGreaterThanOrEqual(3);
+      for (const fg of ['text', 'textMuted'] as const) for (const bg of ['flowNoteFill', 'flowNotTakenFill'] as const) {
+        expect(contrastRatio(colorOf(theme, fg, style), colorOf(theme, bg, style)), `${style}/${theme} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // control: a value the mockup used and that fails is below the bar, so the loop above can fail
+    expect(contrastRatio('#a8a49a', colorOf('light', 'flowCanvas'))).toBeLessThan(3);
+  });
+
+  it('29.250 the declared pairs are in CONTRAST_PAIRS (the loop that measures them is the existing one); a Not-taken fill differs from the canvas, so the ticket is not told by opacity alone', () => {
+    const has = (fg: string, bg: string, min: number) => CONTRAST_PAIRS.some((p) => p.fg === fg && p.bg === bg && p.minimum === min);
+    for (const role of LINES) for (const bg of ['flowCanvas', 'surfaceRaised']) expect(has(role, bg, 3), `${role} on ${bg}`).toBe(true);
+    expect(has('flowNoteLine', 'flowNoteFill', 3), 'note line on its fill').toBe(true);
+    expect(has('flowNotTakenLine', 'flowNotTakenFill', 3), 'not-taken line on its fill').toBe(true);
+    for (const fg of ['text', 'textMuted']) for (const bg of ['flowNoteFill', 'flowNotTakenFill']) expect(has(fg, bg, 4.5), `${fg} on ${bg}`).toBe(true);
+    expect(has('flowCanvas', 'surface', 3)).toBe(false);
+    for (const theme of THEME_NAMES) expect(colorOf(theme, 'flowNotTakenFill')).not.toBe(colorOf(theme, 'flowCanvas'));
   });
 });

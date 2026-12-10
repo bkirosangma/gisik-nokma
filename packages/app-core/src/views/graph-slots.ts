@@ -1,0 +1,52 @@
+import type { ReactElement } from 'react';
+
+/** The Graph tab's views, in the order the switch draws them (spec SH-4). */
+export type GraphViewId = 'knowledge' | 'workflow' | 'timeline';
+export const GRAPH_VIEW_ORDER: readonly GraphViewId[] = ['knowledge', 'workflow', 'timeline'];
+export const GRAPH_VIEW_LABEL: Readonly<Record<GraphViewId, string>> = { knowledge: 'Knowledge', workflow: 'Workflow', timeline: 'Timeline' };
+export const GRAPH_VIEW_STORAGE_KEY = 'gn.graph.view';
+
+/**
+ * What the sheet hands a graph view. `selected` / `onSelect` are the SHEET's, so the Workflow and Timeline views select the
+ * same node (Part 4 29.313) and the choice survives a switch of view.
+ */
+export type GraphSlotProps = {
+  workspaceId: string;
+  ticketId: string;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onOpenTicket?: (id: string) => void;
+  /** Return the sheet to Details, where the Links section is (the phone's way to add a next step). */
+  onShowLinks: () => void;
+};
+export type GraphSlotComponent = (props: GraphSlotProps) => ReactElement | null;
+export type GraphSlots = Partial<Record<GraphViewId, GraphSlotComponent>>;
+
+export function availableGraphViews(slots: GraphSlots): GraphViewId[] {
+  return GRAPH_VIEW_ORDER.filter((id) => slots[id] !== undefined);
+}
+
+/** The remembered view if it is still available, else the first drawn, else none. */
+export function chooseGraphView(available: readonly GraphViewId[], remembered: string | null): GraphViewId | null {
+  if (available.length === 0) return null;
+  return available.find((id) => id === remembered) ?? available[0] ?? null;
+}
+
+type ReadStorage = Pick<Storage, 'getItem'>;
+type WriteStorage = Pick<Storage, 'setItem'>;
+
+/** Every access in try/catch: storage can be absent (a private window), blocked, or throw. */
+export function readGraphView(storage?: ReadStorage): string | null {
+  try {
+    return (storage ?? window.localStorage).getItem(GRAPH_VIEW_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+export function writeGraphView(view: GraphViewId, storage?: WriteStorage): void {
+  try {
+    (storage ?? window.localStorage).setItem(GRAPH_VIEW_STORAGE_KEY, view);
+  } catch {
+    // a blocked store only costs the memory of the choice
+  }
+}
