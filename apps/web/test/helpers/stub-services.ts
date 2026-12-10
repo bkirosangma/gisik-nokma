@@ -225,6 +225,11 @@ export function stubServices(
     // empty — a claim about the world. Home renders a rejection as its own refusal, so a case that never asked for the
     // numbers is unaffected by it.
     getHome: unstubbed('getHome'),
+    // UNSTUBBED, the same rule (WTG Part 4 T4): a page that draws the Timeline or Home's scope summary stubs the read it needs.
+    getTimelineIndex: unstubbed('getTimelineIndex'),
+    getTimelineChunk: unstubbed('getTimelineChunk'),
+    getTimelineTray: unstubbed('getTimelineTray'),
+    getHomeSummary: unstubbed('getHomeSummary'),
     // UNSTUBBED, same rule again (second wave Task 6). The settings screen's
     // whole job is to show what this workspace CHOSE, so a default here would
     // be this helper inventing a choice — `staleDays: 7` with
