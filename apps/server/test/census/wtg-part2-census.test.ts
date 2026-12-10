@@ -51,7 +51,7 @@ const TYPES: Record<string, TicketTypeDef> = {
 const deps: TicketStateDeps = { getTicketType: (id) => TYPES[id], getWorkflow: (id) => (id === 'wf-basic' ? WF : undefined) };
 const USER = newUlid();
 const [DEC, TASK, TGT] = [newUlid(), newUlid(), newUlid()];
-const ev = (type: string, entity: string, payload: object, actorId = USER): EventEnvelope =>
+const ev = (type: string, entity: string, payload: object, actorId: string = USER): EventEnvelope =>
   makeEnvelope({ type, workspaceId: WS, actorId, entity: { kind: 'ticket', id: entity }, payload });
 const born = (id: string, typeId: string) => ev('ticket.created', id, { typeId, projectId: PROJECT, parentId: null, title: `t ${typeId}` });
 const cause = (kind: 'reopened-by-flow' | 'branch-not-taken') => ({ kind, decisionTicketId: DEC, outcome: 'Yes', pass: 1, decidedBy: USER, decisionEventId: newUlid() });
