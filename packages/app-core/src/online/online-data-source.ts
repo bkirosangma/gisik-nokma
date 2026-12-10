@@ -12,6 +12,8 @@ import type { DataSource, DataSourceQuery } from '../data-source.js';
 import type { Actor, FilterSpec, Grouping, ListRow, UserPreferences } from '../view-types.js';
 import { SessionExpiredError } from '../session-expired.js';
 import { readEpoch } from '../read-epoch.js';
+import { scopeQuery } from '../timeline-graph/scope.js';
+import { mapHomeSummary, mapTimelineChunk, mapTimelineIndex, mapTimelineTray } from './map-timeline.js';
 import { HttpError, createHttpClient, type FetchLike, type HttpClient } from './http.js';
 import {
   boardWorkspaceId,
@@ -113,6 +115,8 @@ export function listQueryString(filter: FilterSpec, grouping: Grouping): string 
  * The online implementation of amendment 10's `DataSource`: HTTP + WS.
  *
  * ## ZERO of the THIRTEEN query methods REFUSE — the register is the record
+ *
+ * **⚠ AMENDED 2026-12-10 (WTG Part 4 T4):** THIRTEEN is the count of 2026-09-20; `DataSourceQuery` has 44 members now (the four timeline reads included, all served), and ZERO still refuse.
  *
  * **⚠ CORRECTED 2026-09-20.** This heading read *"FOUR of the THIRTEEN query
  * methods REFUSE, and that is the design"*, and the paragraph under it named the
@@ -647,6 +651,19 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
 
     /** One read, no roster: Home's numbers name no actor. */
     getHome: async (workspaceId) => mapHome(await http.get(`/v1/workspaces/${workspaceId}/home`)),
+
+    /**
+     * The Timeline graph's reads (WTG Part 4 T4). One canonical query per scope (`scopeQuery`: sorted, de-duplicated ids), so two spellings
+     * of a scope are one URL. A 404 is the GET affordance's `null` ("no workspace of this scope is readable"), passed through by each mapper.
+     */
+    getTimelineIndex: async (scope) => mapTimelineIndex(await http.get(`/v1/timeline/index?${scopeQuery(scope)}`)),
+    getTimelineChunk: async (scope, window, cursor) =>
+      mapTimelineChunk(
+        await http.get(`/v1/timeline/chunk?${scopeQuery(scope)}&from=${window.from}&to=${window.to}${cursor === undefined ? '' : `&cursor=${cursor}`}`),
+      ),
+    getTimelineTray: async (scope, cursor) =>
+      mapTimelineTray(await http.get(`/v1/timeline/tray?${scopeQuery(scope)}${cursor === undefined ? '' : `&cursor=${cursor}`}`)),
+    getHomeSummary: async (scope) => mapHomeSummary(await http.get(`/v1/home/summary?${scopeQuery(scope)}`)),
 
     /**
      * The Workflow graph's read (Part 3 T3): the route's `FlowRead`, guarded by `mapFlow` and not reshaped. `Promise<FlowRead>`

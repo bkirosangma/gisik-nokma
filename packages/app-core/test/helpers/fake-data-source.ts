@@ -117,6 +117,11 @@ export function createFakeDataSource(
       counts: { tickets: 0, open: 0, pastDue: 0, dueSoon: 0, members: 0, notes: 0 },
       ids: { tickets: [], open: [], pastDue: [], dueSoon: [], members: [], notes: [] },
     }),
+    // The Timeline graph's reads (WTG Part 4 T4): `null` is the real "nothing readable" answer, a default and not a claim about the world.
+    getTimelineIndex: async () => null,
+    getTimelineChunk: async () => null,
+    getTimelineTray: async () => null,
+    getHomeSummary: async () => null,
     // The server's REAL answer for a workspace nobody has configured, not an
     // invented blank (second wave, Task 6): `getWorkspaceSettings` applies the
     // domain's defaults and answers `provenance: null` when no row exists, so
