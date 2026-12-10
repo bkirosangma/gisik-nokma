@@ -82,6 +82,7 @@ function withField(n: TimelineFlowNode, fieldId: string, value: unknown): Timeli
 function replan(core: PatchableCore, flow: TimelineFlow, today: string): PatchableCore | null {
   const plan = planFlow({ nodes: flow.nodes, edges: flow.edges.filter((e) => e.kind === 'leads_to').map(({ from, to, label }) => ({ sourceId: from, targetId: to, label })) });
   const items = core.items.map((e) => ({ ...e }));
+  const details = new Map(core.details);
   for (const n of flow.nodes) {
     const np = plan.get(n.id);
     if (np === undefined) continue;
@@ -89,12 +90,25 @@ function replan(core: PatchableCore, flow: TimelineFlow, today: string): Patchab
     const periods = n.periods.map((p) => ({ start: istDayOf(p.start), end: p.end === null ? null : istDayOf(p.end), pass: p.pass })); // FlowNode periods are instants
     const prevStub = i === -1 ? undefined : (items[i] as TimelineEntry).segments.find((x) => x.type === 'stub'); // FlowNode has no close time: keep the server's stub day
     const segments = segmentsFor({ periods, planned: np.intervals, notTaken: n.notTaken, closedDay: prevStub?.start ?? null, today });
+    // A held detail carries plan-derived fields (the same derivation as the server's `assembleScope`): re-derive them with the segments.
+    const held = details.get(n.id);
+    if (held !== undefined) {
+      const firstPlanned = np.intervals.find((p) => p.pruned !== true);
+      details.set(n.id, {
+        ...held,
+        dueDate: n.explicitDue,
+        estimate: n.estimate,
+        waitForAll: n.waitForAll,
+        basis: firstPlanned?.basis ?? null,
+        startsBeforePredecessor: np.intervals.some((p) => p.startsBeforePredecessor === true),
+      });
+    }
     const wasDrawn = i !== -1;
     const nowDrawn = segments.length > 0;
     if (wasDrawn !== nowDrawn && n.notTaken === null) return null; // tray membership changed: a server page
     if (wasDrawn) items[i] = { ...(items[i] as TimelineEntry), segments };
   }
-  return { ...core, items };
+  return { ...core, items, details };
 }
 
 /** Apply one live event to the core without mutating it. `stale` means "refetch"; `next` is then the input core, unchanged. */

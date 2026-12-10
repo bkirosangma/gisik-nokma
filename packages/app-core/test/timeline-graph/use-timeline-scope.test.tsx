@@ -172,4 +172,21 @@ describe('29.310 useTimelineScope', () => {
     act(() => { subs.get('W2')?.(frame('W2', 10, 'ticket.field_set', 'A', { fieldId: 'estimate', value: 6 })); });
     expect(result.current.version).toBe(v + 1);
   });
+
+  it('29.310 a window in flight for the scope just left does not block the same window of the new scope', async () => {
+    const { source } = fake();
+    const chunk = source.query.getTimelineChunk as unknown as ReturnType<typeof vi.fn>;
+    const gate = deferred<null>();
+    chunk.mockImplementationOnce(() => gate.promise);
+    const { result, rerender } = renderHook(({ s }) => useTimelineScope(source, s), { initialProps: { s: SCOPE } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    act(() => { result.current.loadWindow('2026-10-05', '2026-10-05'); });
+    expect(chunk).toHaveBeenCalledTimes(1);
+    rerender({ s: { workspaceIds: ['W2'], projectIds: [], mine: false } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    act(() => { result.current.loadWindow('2026-10-05', '2026-10-05'); });
+    expect(chunk).toHaveBeenCalledTimes(2); // control: the same scope twice would stay at 1
+    act(() => { result.current.loadWindow('2026-10-05', '2026-10-05'); });
+    expect(chunk).toHaveBeenCalledTimes(2);
+  });
 });

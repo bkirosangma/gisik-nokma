@@ -112,7 +112,7 @@ export function useTimelineScope(source: DataSource, scope: ScopeArg, opts: { de
       for (let s = chunkStart(from); s <= to; s = addDays(s, 28)) windows.push({ from: s, to: addDays(s, 27) });
       const askedEpoch = readEpoch();
       for (const w of cache.missing(windows)) {
-        const k = w.from;
+        const k = `${key}|${w.from}`; // per scope: an in-flight window of the scope just left must not block the same window of this one
         if (inFlight.current.has(k)) continue;
         inFlight.current.add(k);
         const page = (cursor?: string): void => {
@@ -135,7 +135,8 @@ export function useTimelineScope(source: DataSource, scope: ScopeArg, opts: { de
         page();
       }
     },
-    [source, cache],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source, cache, key],
   );
 
   const loadMoreTray = useCallback(() => {

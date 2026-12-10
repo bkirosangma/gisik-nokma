@@ -37,6 +37,8 @@ describe('29.309 classification', () => {
     expect(classifyEvent('ticket.assigned')).toBe('stale');
     expect(classifyEvent('ticket.collaborator_added')).toBe('stale');
     expect(classifyEvent('ticket.link_added')).toBe('patch');
+    for (const t of ['ticket.discarded', 'ticket.published', 'note.attached', 'note.detached', 'ticket.reparented', 'attachment.added']) expect(classifyEvent(t), t).toBe('stale');
+    for (const t of ['ticket.ranked', 'note.renamed', 'note.body_set']) expect(classifyEvent(t), t).toBe('ignore');
   });
 });
 
@@ -51,6 +53,20 @@ describe('29.309 applyInputEvent', () => {
     applyInputEvent(input, ev('ticket.field_set', 'A', { fieldId: 'estimate', value: 5 }), TODAY);
     expect(input.items.find((e) => e.id === 'B')?.segments[0]?.start).toBe('2026-10-07');
     expect(input.flows[0]?.nodes[0]?.estimate).toBe(2);
+  });
+  it('29.309 a held detail follows every patch: estimate, dueDate, waitForAll and basis are re-derived with the bars (control: a member without a held detail gains none)', () => {
+    const det = (id: string) => ({ id, title: id, stateId: 's', stateName: 'S', assigneeId: null, dueDate: null, basis: 'explicit' as const, startsBeforePredecessor: false, round: 1, waitForAll: false, estimate: 2, passes: null });
+    const withDetails = (): PatchableCore => ({ ...core(), details: new Map([['A', det('A')], ['B', det('B')]]) });
+    const r = applyInputEvent(withDetails(), ev('ticket.field_set', 'A', { fieldId: 'estimate', value: 5 }), TODAY);
+    expect(r.result).toBe('patched');
+    expect(r.next.details.get('A')?.estimate).toBe(5);
+    expect(r.next.details.get('B')?.basis).toBe('chained');
+    const d = applyInputEvent(withDetails(), ev('ticket.field_set', 'B', { fieldId: 'dueDate', value: { date: '2026-10-22' } }), TODAY);
+    expect(d.next.details.get('B')?.dueDate).toBe('2026-10-22');
+    const w = applyInputEvent(withDetails(), ev('ticket.field_set', 'B', { fieldId: 'waitForAll', value: true }), TODAY);
+    expect(w.next.details.get('B')?.waitForAll).toBe(true);
+    expect(r.next.details.has('S')).toBe(false);
+    expect(withDetails().details.get('A')?.estimate).toBe(2); // the input map is untouched
   });
   it('29.309 singleton, link removal, link between flows, assignee, collaborator and transitions are stale', () => {
     for (const e of [
