@@ -63,3 +63,18 @@ describe('29.307 readHome is byte-identical across the collector split', () => {
     expect(normaliseHome({ ...owner, counts: { ...owner.counts, tickets: -1 } }, names)).not.toBe(bodies[0]!.slice('owner\n'.length)); // control: the comparison can fail
   });
 });
+
+describe('29.307 the route', () => {
+  it('29.307 GET /v1/workspaces/:id/home answers the stored golden bytes for the owner and the member; control: the route is the one readHome serves', async () => {
+    const names = { ...read.world, ...read.userIds };
+    const sections = readFileSync(FILE, 'utf8').split(/^(owner|member|outsider|guest)\n/m);
+    const golden = new Map<string, string>();
+    for (let i = 1; i < sections.length; i += 2) golden.set(sections[i]!, sections[i + 1]!);
+    expect([...golden.keys()]).toEqual(['owner', 'member', 'outsider', 'guest']); // control: the split read every role
+    for (const role of ['owner', 'member'] as const) {
+      const res = await read.app.inject({ method: 'GET', url: `/v1/workspaces/${read.world.workspaceId}/home`, headers: read.authOf(role) });
+      expect(res.statusCode, role).toBe(200);
+      expect(normaliseHome(res.json(), names), role).toBe(golden.get(role));
+    }
+  });
+});
