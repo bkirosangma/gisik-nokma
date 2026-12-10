@@ -31,7 +31,7 @@ let counter = 0;
 const INSERT_RAW = `INSERT INTO notifications (id, user_id, workspace_id, kind, dedupe_key, payload, read, created_at)
   VALUES ($1, $2, 'w', $3, $1, '{}'::jsonb, false, now())`;
 const PREFS_RAW = 'INSERT INTO user_notification_preferences (user_id, muted_kinds, updated_at) VALUES ($1, $2, now())';
-const MIGRATION = new URL('../../migrations/1792100400000_notification-kinds-flow.sql', import.meta.url);
+const MIGRATION = new URL('../../migrations/1792900000000_notification-kinds-flow.sql', import.meta.url);
 
 /** ULID-shaped, strictly increasing ids so ORDER BY id DESC is deterministic. */
 function nextId(): string {
