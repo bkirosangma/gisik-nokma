@@ -89,7 +89,7 @@ export const timelineIndexSchema = z.object({
     pin: z.object({ notes: z.number().int().min(0), attachments: z.number().int().min(0) }),
     // a hidden Decision's outcome is withheld with its id (the index serves it the way a flow hole is served, 29.449): `outcome` is then absent
       resolution: z.object({ kind: z.literal('not-taken'), decisionTicketId: z.string().nullable(), outcome: z.string().optional(), pass: z.number().int() }).nullable(),
-    category: z.enum(['open', 'active', 'terminal']), flowId: z.string().nullable(),
+    category: stateCategorySchema, flowId: z.string().nullable(),
   })),
   flows: z.array(z.object({ id: z.string(), nodes: z.array(z.object({ id: z.string() })), edges: z.array(z.object({ kind: z.string(), from: z.string(), to: z.string() })) })),
   tray: z.object({ count: z.number().int().min(0) }),
