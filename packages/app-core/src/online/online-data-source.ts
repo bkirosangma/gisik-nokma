@@ -1,4 +1,13 @@
-import { EMPTY_LINKED_FROM, PURGED_LOOKUP_MAX_IDS, ULID_REGEX, type PurgedRef } from '@gisik-nokma/domain';
+import {
+  EMPTY_LINKED_FROM,
+  PURGED_LOOKUP_MAX_IDS,
+  ULID_REGEX,
+  type ConceptAudienceResponse,
+  type ConceptListResponse,
+  type ConceptView,
+  type PurgedRef,
+  type SuggestionListResponse,
+} from '@gisik-nokma/domain';
 import type { DataSource, DataSourceQuery } from '../data-source.js';
 import type { Actor, FilterSpec, Grouping, ListRow, UserPreferences } from '../view-types.js';
 import { SessionExpiredError } from '../session-expired.js';
@@ -10,6 +19,7 @@ import {
   mapActors,
   mapAttention,
   mapFlow,
+  mapHome,
   mapPurgedLookup,
   mapWorkspaceSettings,
   mapBoardView,
@@ -25,6 +35,7 @@ import {
   listWorkspaceId,
   mapMyWork,
   mapDraftRows,
+  mapMyWorkPreferences,
   mapNoteComments,
   mapNoteDetail,
   mapLinkedFromPage,
@@ -202,6 +213,41 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
       // So the transport's `null` is re-raised as the STATUS it was, as `getBoard` does, never as an empty tree.
       if (raw === null) throw new HttpError(404, path);
       return mapGroupRows(raw);
+    },
+    // Knowledge Graph spec D (KG-D Task 8): the concept reads. Each re-raises the transport's `null` as the 404 it
+    // was, as `getGroups` does: an empty concept, list or audience would be an answer the server never gave.
+    getConcept: async (conceptId) => {
+      const path = `/v1/concepts/${encodeURIComponent(conceptId)}`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return raw as ConceptView;
+    },
+    getConceptHistory: async (conceptId) => {
+      const path = `/v1/concepts/${encodeURIComponent(conceptId)}/history`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return mapHistory(raw); // the ticket history's event shape (`ConceptHistoryResponse`), mapped as that one is
+    },
+    getSuggestions: async (workspaceId) => {
+      const path = `/v1/workspaces/${encodeURIComponent(workspaceId)}/suggestions`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return (raw as SuggestionListResponse).suggestions;
+    },
+    getConceptAudience: async (workspaceId, conceptId, add) => {
+      const qs = [conceptId === null ? null : `conceptId=${encodeURIComponent(conceptId)}`, ...add.map((i) => `add=${encodeURIComponent(`${i.kind}:${i.id}`)}`)]
+        .filter((x) => x !== null)
+        .join('&');
+      const path = `/v1/workspaces/${encodeURIComponent(workspaceId)}/concepts/audience?${qs}`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return raw as ConceptAudienceResponse;
+    },
+    getItemConcepts: async (workspaceId, item) => {
+      const path = `/v1/workspaces/${encodeURIComponent(workspaceId)}/concepts?item=${encodeURIComponent(`${item.kind}:${item.id}`)}`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return (raw as ConceptListResponse).concepts;
     },
     getDeletedItems: async () => mapDeletedItems(await http.get('/v1/me/deleted-items')),
 
@@ -536,9 +582,9 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
 
     searchNotes: async (workspaceId, text, options) => {
       // `kinds=note` because the caller wants notes: leaving it out would ask
-      // the server to search tickets too, and `mode=meaning` would then return
-      // `hits: []` anyway — one wasted query on a path that runs after every
-      // typing pause.
+      // the server to search tickets too (by meaning as well since KG-D T2,
+      // `search_item_chunks`), a `hits` half this caller throws away — a
+      // wasted query on a path that runs after every typing pause.
       const params = new URLSearchParams({ workspaceId, q: text, kinds: 'note', mode: options.mode });
       if (options.authorId !== undefined) params.set('author', options.authorId);
       if (options.scopeMode !== undefined) params.set('scope', options.scopeMode);
@@ -584,14 +630,23 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
      * value that parameter accepts (`open=false` is a 400 by design), so this is
      * the filter applied, not a filter omitted.
      */
-    getAttention: async (workspaceId) => {
+    getAttention: async (workspaceId, show) => {
+      // `show` goes to BOTH routes (my-work-global, plan AMEND 16:3x): the strip is the
+      // swept kinds PLUS every open contest, so a filter on the sweep alone would still list
+      // every visible contest in the workspace. Built by hand rather than with
+      // `URLSearchParams`, which writes the separator as `%2C`; absent, both URLs are
+      // today's, byte for byte (case 30.025).
+      const filter = show === undefined ? '' : `show=${show.join(',')}`;
       const [raw, contests, roster] = await Promise.all([
-        http.get(`/v1/workspaces/${workspaceId}/attention`),
-        http.get(`/v1/contests?workspaceId=${workspaceId}&open=true`),
+        http.get(`/v1/workspaces/${workspaceId}/attention${filter === '' ? '' : `?${filter}`}`),
+        http.get(`/v1/contests?workspaceId=${workspaceId}&open=true${filter === '' ? '' : `&${filter}`}`),
         workspaceRoster(workspaceId),
       ]);
       return mapAttention(raw, contests, roster);
     },
+
+    /** One read, no roster: Home's numbers name no actor. */
+    getHome: async (workspaceId) => mapHome(await http.get(`/v1/workspaces/${workspaceId}/home`)),
 
     /**
      * The Workflow graph's read (Part 3 T3): the route's `FlowRead`, guarded by `mapFlow` and not reshaped. `Promise<FlowRead>`
@@ -664,6 +719,24 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
         toServerPreferences(preferences),
       );
     },
+
+    /**
+     * The user-level My work document (my-work-global T3). A 404 is re-raised rather than
+     * answered with the defaults, for `getPreferences`' reason: the server already answers
+     * the defaults for a person who never saved one, so a 404 here is a route that is not
+     * there, and folding it into the defaults would hide that.
+     */
+    getMyWorkPreferences: async () => {
+      const path = '/v1/me/my-work-preferences';
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return mapMyWorkPreferences(raw);
+    },
+
+    putMyWorkPreferences: async (preferences) =>
+      // A refused write throws `HttpError` inside `http.put` (only a GET's 404 comes back as
+      // `null`), and a 200 is mapped like the read: it is the document that was STORED.
+      mapMyWorkPreferences(await http.put('/v1/me/my-work-preferences', preferences)),
   };
 
   return {

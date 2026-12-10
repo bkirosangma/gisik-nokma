@@ -5,13 +5,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import type { TicketEditorSlotProps } from '@gisik-nokma/editor';
 import { ReadingProgress, extractReadingMeta, readingTimeMinutes, type ReadingMeta } from '@gisik-nokma/editor/reading';
 import { TicketEditorSlot, exportMarkdown, prefetchEditor, uploadAttachmentHttp } from '../editor-slot.js';
-import { Button } from '@gisik-nokma/ui';
+import { GraphPanel } from '../knowledge-graph/graph-panel.js';
+import { TicketGraphTab } from '../knowledge-graph/ticket-graph-tab.js';
+import { Button, Sheet } from '@gisik-nokma/ui';
+import { kgNodeId } from '@gisik-nokma/knowledge-graph/ids';
 import {
   DeleteDialog,
   TicketSheet,
   actorLabelFrom,
   UNKNOWN_PERSON,
   LinkedFromSection,
+  ConceptsRow,
   classifyBatch,
   linkedFromHref,
   makeSubmittedFactory,
@@ -31,6 +35,7 @@ import { docToPlainText, type NoteDetail, type NoteSummary } from '@gisik-nokma/
 import { useAppServices, useCurrentUser, useSessionStatus } from '../providers.js';
 import { ShellRefusal } from '../shell-refusal.js';
 import { peopleProps } from '../people-props.js';
+import { mayChangeConcepts } from '../workspace-viewer.js';
 import { buildProjectPageQueryTickets, buildWorkspaceQueryTickets, ticketRefHrefIn } from '../ticket-ref-callbacks.js';
 import { DraftRestoreBanner } from './draft-restore-banner.js';
 import { HistoryPanel } from './history-panel.js';
@@ -45,7 +50,7 @@ import { useNoteAutosave } from './use-note-autosave.js';
 
 /**
  * What a ticket the locator will not place is told — the same frozen
- * sentence `app/w/[workspaceId]/my-work/page.tsx` uses for its own
+ * sentence `app/my-work/page.tsx` uses for its own
  * unplaceable tickets, and for the same reason: a 404 that could mean "gone"
  * or "not yours" must not guess which of the two it was.
  */
@@ -137,9 +142,9 @@ function NoteLinkedFrom({
  *
  * A ticket badge's plain click no longer navigates — it opens that ticket's
  * `TicketSheet` in place, over this page, through the SAME `?ticket=` shape
- * `app/w/[workspaceId]/my-work/page.tsx` already ships (its own docblock
- * argues the three decisions this shape makes; this file inherits all three
- * rather than re-arguing them). The open ticket's PROJECT comes from
+ * My work shipped first (`app/my-work/page.tsx`, plus `&ws=` there; the three decisions it makes are argued
+ * in `test-cases/13-owner-requests-and-backlog.md`, "Opening a ticket from My Work opens the sheet THERE",
+ * and this file inherits all three rather than re-arguing them). The open ticket's PROJECT comes from
  * `note.attachedTickets` when the ticket is one of this note's own — no
  * request — and from `TicketLocator` otherwise (a reload on a stale
  * `?ticket=` after a detach, or the sheet's own parent chip naming a ticket
@@ -171,7 +176,7 @@ function NoteDocumentBody({
   const user = useCurrentUser();
   /**
    * `useSessionStatus`, not `useCurrentUser`, for the reason
-   * `app/w/[workspaceId]/my-work/page.tsx`'s own mount states: this value
+   * `app/my-work/page.tsx`'s own mount states: this value
    * reaches a WRITE — `TicketSheet` builds submitted events from
    * `currentUserId`, and `useCurrentUser()` answers `null` both while the
    * session request is in flight and when nobody is signed in.
@@ -635,6 +640,8 @@ function NoteDocumentBody({
   const authorName = useMemo(() => (note === null ? '' : nameOf(note.authorId)), [note, nameOf]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** Spec C §1: the note's Knowledge Graph panel, a byline action like History. Closed, the graph is not mounted. */
+  const [graphOpen, setGraphOpen] = useState(false);
   /**
    * Bumped on any write whose effect a mounted `NoteEditorPane` cannot pick
    * up from a changed PROP alone, and folded into the pane's `key` below —
@@ -667,6 +674,8 @@ function NoteDocumentBody({
    */
   const [markedHere, setMarkedHere] = useState(false);
   const [restoreRefusal, setRestoreRefusal] = useState<string | null>(null);
+  /** The Concepts row's refused write (KG-D Task 9), in the page's one server-refusal shape. */
+  const [conceptRefusal, setConceptRefusal] = useState<string | null>(null);
 
   /**
    * READ or EDIT (smoothness G-3, 25.340–25.349). An existing note opens to read: the rendered document, no
@@ -788,8 +797,29 @@ function NoteDocumentBody({
           else void markdown.then((text) => navigator.clipboard.writeText(text));
         }}
         onOpenHistory={() => setHistoryOpen(true)}
+        onOpenGraph={() => setGraphOpen(true)}
         {...(canEditNow ? { onDelete: () => setDeleting(true) } : {})}
       />
+
+      {/* Knowledge Graph spec D §6 (KG-D Task 9): the note's concepts, directly under the byline on every width. Removing
+          is a member's (spec D §3.3), not only the author's, so it is the workspace role that withholds it, never
+          `canEdit`; a concept's name opens this note's Knowledge Graph, where the concept sits on the first ring. */}
+      {user === null ? null : (
+        <ConceptsRow
+          workspaceId={note.workspaceId}
+          item={{ kind: 'note', id: note.noteId }}
+          dataSource={dataSource}
+          make={makeSubmittedFactory({ actorId: user.id, origin: 'web' })}
+          onRefusal={(r) => setConceptRefusal(r.reason)}
+          readOnly={!mayChangeConcepts(workspace?.role)}
+          onOpenConcept={() => setGraphOpen(true)}
+        />
+      )}
+      {conceptRefusal === null ? null : (
+        <p role="alert" className="gn-refusal gn-refusal--server">
+          {conceptRefusal}
+        </p>
+      )}
 
       {note.deleted ? (
         <div className="gn-notes__deleted-banner" role="status" data-testid="note-deleted-banner">
@@ -891,6 +921,21 @@ function NoteDocumentBody({
         }}
       />
 
+      {/* The note's Knowledge Graph (spec C §1). The note has no tabbed side panel, so it is built as History is: a byline
+          action that opens a Sheet. `Sheet` renders nothing while closed (`packages/ui/src/components/sheet.tsx:117`), so
+          the graph mounts when it opens and unmounts when it closes: closed, it costs nothing. A ticket opened from it
+          closes the Sheet and opens on this page, as every badge does. */}
+      <Sheet open={graphOpen} title="Knowledge Graph" onClose={() => setGraphOpen(false)}>
+        <GraphPanel
+          centre={kgNodeId('note', note.noteId)}
+          workspaceId={note.workspaceId}
+          onOpenTicket={(id) => {
+            setGraphOpen(false);
+            openTicket(id);
+          }}
+        />
+      </Sheet>
+
       {/* A ticket the locator will not place mounts no sheet at all and
           leaves this sentence in its place — the same arm My Work draws for
           its own `contested` section. */}
@@ -904,8 +949,8 @@ function NoteDocumentBody({
         THE TICKET SHEET, ON THE PAGE THE CLICK HAPPENED ON.
 
         Gated on the param, on the ticket having a project, and on the
-        session — the third for the reason `app/w/[workspaceId]/my-work/
-        page.tsx`'s own mount states: a sheet that would write with an ended
+        session — the third for the reason `app/my-work/page.tsx`'s own
+        mount states: a sheet that would write with an ended
         session is a refusal the reader has to read twice.
       */}
       {openTicketId !== null && openTicketProjectId !== null && session.kind === 'signed-in' ? (
@@ -917,10 +962,13 @@ function NoteDocumentBody({
           ticketId={openTicketId}
           currentUserId={currentUserId}
           canModerateComments={workspace?.role === 'owner' || workspace?.role === 'admin'}
+          canChangeConcepts={mayChangeConcepts(workspace?.role)}
           attachments={openTicketAttachments.data ?? undefined}
           attachmentsUnavailable={openTicketAttachments.error ?? undefined}
           onClose={closeTicket}
           editorSlot={TicketEditorSlot}
+          // spec C §1: the fourth tab
+          knowledgeGraphSlot={TicketGraphTab}
           queryTickets={buildProjectPageQueryTickets(dataSource, note.workspaceId, openTicketProjectId)}
           resolveTicketHref={ticketRefHrefIn(note.workspaceId)}
           workspaceName={workspace?.name ?? null}

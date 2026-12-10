@@ -3387,6 +3387,25 @@ a.gn-ticket-sheet__crumb--link {
    be present, so the row must not be arranged for one of them. */
 .gn-ticket-sheet__chips { display: flex; gap: 0.625rem; align-items: center; flex-wrap: wrap; margin: 0 0 1rem; }
 .gn-ticket-sheet__restricted { color: var(--gn-restricted); }
+/* The sheet's four sections (Details, History, Attachments, Knowledge Graph), the track `ticket-sheet.tsx` passes as
+   `className` (kg-walk-fixes-2, release walk part 2 P2-1; cases 27.680–27.686). Each label is ONE line at every width
+   by the shared item's own `nowrap` (`.gn-segmented__item`), so the longest no longer breaks "Knowledge" over "Graph".
+   On a phone the four one-line labels (412px of track at 0.625rem a side, measured) are wider than the track's box
+   (312px at 360, 342 at 390), so below 40rem the track scrolls inside itself, the same shape as the project rail
+   (21.110, 23.345): `fade` cues the hidden side, the scroll-padding is the fade's width (the selected tab is brought
+   in clear of it), and 0.625rem a side lets 50px of the fourth tab show at 360 instead of 14. From 641px the track's
+   box is at least 593px and the four fit (~460px at 1rem a side), so no scroller: the overflow would clip hig's
+   lifted selected tab for nothing. Selectors that do not END in `.gn-segmented__item`,
+   so `components.test.tsx`'s first-match `rule()` keeps reading the shared rule (`segmented-control.tsx`'s `className`). */
+@media (max-width: 40rem) {
+  .gn-ticket-sheet__sections {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--gn-scroll-fade-size);
+  }
+  .gn-ticket-sheet__sections > [role='tab'] { padding-inline: 0.625rem; }
+}
 /* The subtasks section's header row — the prototype's own row, not an invention
    (`desktop.dc.html:1237`, `align-items:baseline;gap:10px;flex-wrap:wrap`) — the
    row's own line, NOT `:1238`, which is the heading `<p>` it contains.
@@ -3472,6 +3491,22 @@ a.gn-ticket-sheet__crumb--link {
    layout ONLY (`margin-top`), no property conflict with `.gn-button--ghost`'s
    own visual coat. */
 .gn-ticket-sheet__note-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0; }
+/* D: concepts row */
+/* Knowledge Graph spec D §6 (KG-D Task 9): the Concepts row on a ticket's Details (directly above Notes) and under a
+   note's byline (app-core `ConceptsRow`). A confirmed concept is drawn as the canvas draws one (spec C §3.7): a solid
+   pill in the concept fill with its name in `text` (`conceptFill` carries `text` at 4.5, `CONTRAST_PAIRS`). A long name
+   wraps inside its pill rather than truncating, and the remove control is a 24px circle (WCAG 2.5.8) tucked into the
+   pill's end, named for its concept. The caption is the sheet's shared `.gn-ticket-sheet__caption`. The row carries
+   its own space below: the Notes section under it has no top margin (Subtasks' last paragraph used to give it). */
+.gn-concepts-row { display: grid; gap: 0.5rem; min-width: 0; margin-block-end: 1rem; }
+.gn-concepts-row__pills { display: flex; flex-wrap: wrap; gap: 0.375rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.gn-concept-pill { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; min-height: 1.75rem; padding: 0.125rem 0.625rem; color: var(--gn-text); background: var(--gn-concept-fill); border-radius: 999px; }
+.gn-concept-pill__name { min-width: 0; padding: 0; font: inherit; font-size: 0.8125rem; font-weight: 500; line-height: 1.25rem; color: inherit; text-align: start; overflow-wrap: anywhere; background: none; border: 0; border-radius: 0.25rem; }
+button.gn-concept-pill__name { cursor: pointer; }
+button.gn-concept-pill__name:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+.gn-concept-pill__remove { display: inline-grid; flex: none; place-items: center; width: 1.5rem; height: 1.5rem; margin-inline-end: -0.5rem; padding: 0; color: var(--gn-text-muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.gn-concept-pill__remove:hover { color: var(--gn-text); background: var(--gn-fill-quaternary); }
+.gn-concept-pill__name:focus-visible, .gn-concept-pill__remove:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 1px; }
 /* Knowledge Graph B: "Linked from" — the sources that reference this ticket or note
    (spec B §3.1). Colour ROLES only (token discipline): the count pill and the hover sit
    on --gn-surface-well, the snippet is --gn-text-muted, and the marked reference keeps
@@ -3488,6 +3523,22 @@ a.gn-linked-from__link:focus-visible { outline: 2px solid var(--gn-focus-ring); 
 .gn-linked-from__snippet { grid-column: 2; color: var(--gn-text-muted); font-size: 0.875rem; line-height: 1.25rem; overflow-wrap: anywhere; }
 .gn-linked-from__snippet mark { background: none; color: var(--gn-text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--gn-accent); }
 .gn-linked-from__error { margin: 0.5rem 0 0; color: var(--gn-text-muted); font-size: 0.875rem; }
+/* A failed read or write says so in a sentence that carries the transport's own words: `HttpError`'s
+   `HTTP 503 for /v1/workspaces/<id>/tickets/<id>/links` is ONE unbroken run of 80-odd characters. Unwrapped, it sized
+   the Links error to ~753 px and the ticket sheet's body scrolled sideways (Add link cut to "Ad"; release walk
+   should-fix #3, case 27.078). `anywhere`, not `break-word`: only `anywhere` counts in min-content sizing, so the
+   Links error (a grid item of `.gn-ticket-sheet__links`) stops widening its track too. Every sheet sentence and refusal
+   panel that interpolates a read's error or a write's `cause.message` wraps the same way, and so do the visibility
+   editor's unreached sentence and the workflow builder's publish banner. */
+.gn-ticket-sheet__notes-error,
+.gn-linked-from__error,
+.gn-ticket-sheet__history-error,
+.gn-ticket-sheet__attachments-error,
+.gn-ticket-sheet__subtask-withheld,
+.gn-ticket-sheet__refusal,
+.gn-visibility__unreached,
+.publish-controls__banner-reason,
+.gn-refusal { overflow-wrap: anywhere; }
 .gn-linked-from__more { margin-top: 0.25rem; }
 .gn-linked-from__dot { width: 0.5rem; height: 0.5rem; margin: 0.4375rem 0.25rem; border-radius: 50%; }
 .gn-linked-from__dot--open { background: var(--gn-category-open); }
@@ -4246,6 +4297,187 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
 }
 
 /* G-9: T5 fullscreen */
+/* Full screen (spec §4.1) is the builder screen itself, fixed over the window: above the shell's bars (the top bar at 20, the phone bottom
+   bar at 30, portalled after the page) and below every scrim (40). The popovers and Select panels it opens are portalled to the body at
+   30, so while it is on they are lifted over it. The canvas fills it, flat; the left column is hidden at every width, because the floating
+   panel holds those panels. Nothing here transforms or zooms the screen: a drag has to track the pointer 1:1 (25.553). */
+.workflow-builder-screen[data-fullscreen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  background: var(--gn-surface);
+}
+.workflow-builder-screen[data-fullscreen="true"]:focus { outline: none; }
+body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-select__panel) { z-index: 32; }
+.workflow-builder-screen[data-fullscreen="true"] .workflow-builder-screen__header { position: relative; z-index: 5; gap: 0; }
+.workflow-builder-screen[data-fullscreen="true"] .workflow-builder-screen__layout {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.workflow-builder-screen[data-fullscreen="true"] .workflow-builder-screen__left,
+.workflow-builder-screen[data-fullscreen="true"] .workflow-builder-screen__scrim { display: none; }
+.workflow-builder-screen[data-fullscreen="true"] .workflow-builder-screen__canvas {
+  order: 0;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.workflow-builder-screen[data-fullscreen="true"] .gn-workflow-canvas { min-height: 0; }
+/* The floating toolbar (spec §4.2): one raised strip, top centre, just under the header (whose only in-flow child in full screen is a
+   viewer's read-only banner). It wraps rather than overflow a narrow window. */
+.gn-wf-toolbar {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  box-sizing: border-box;
+  padding: 0.375rem;
+  border-radius: var(--gn-radius-card);
+  background: var(--gn-surface-raised);
+  box-shadow: var(--gn-shadow-near-lg);
+}
+.gn-wf-toolbar .workflow-builder-screen__name { width: 12rem; min-height: 2.75rem; font-size: 1rem; font-weight: 600; line-height: 1.25; }
+.gn-wf-toolbar .gn-button { min-height: 2.75rem; white-space: nowrap; }
+.gn-wf-toolbar__zoom { display: inline-flex; gap: 0.125rem; }
+.gn-wf-toolbar__zoom .gn-button { min-width: 2.75rem; justify-content: center; }
+/* The Issues badge: the validator's count in a pill, tinted danger while it blocks Publish. */
+.gn-wf-toolbar__count {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--gn-fill-tertiary);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.gn-wf-toolbar__issues[data-count="some"] .gn-wf-toolbar__count { background: var(--gn-danger); color: var(--gn-danger-text); }
+/* Publish's outcome sentence hangs under the strip instead of stretching it. */
+.gn-wf-toolbar .publish-controls { position: relative; flex: 0 0 auto; }
+.gn-wf-toolbar .publish-controls__banner {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  right: 0;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2rem));
+}
+/* The More menu (narrow widths): a column of full-width items on the shared popover surface; Tidy and "Undo tidy" are items too. */
+.gn-wf-more { display: flex; flex-direction: column; gap: 0.125rem; min-width: 12rem; margin: 0; padding: 0; list-style: none; }
+.gn-wf-more .gn-tidy { display: flex; flex-direction: column; align-items: stretch; gap: 0.125rem; }
+.gn-wf-more__item,
+.gn-wf-more .gn-tidy .gn-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: var(--gn-radius-control);
+  background: transparent;
+  color: var(--gn-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gn-wf-more__item:hover,
+.gn-wf-more .gn-tidy .gn-button:hover { background: var(--gn-fill-tertiary); }
+.gn-wf-more__item:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: -2px; }
+/* The floating panel (spec §4.3): a raised card over the right of the canvas, its width inline (280–480). Its top clears the toolbar,
+   which wraps to two rows below ~1100px: the screen measures the toolbar's bottom into `--gn-wf-panel-top` on the layout. */
+.gn-wf-panel {
+  position: absolute;
+  top: var(--gn-wf-panel-top, 4.5rem);
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 1.5rem);
+  box-sizing: border-box;
+  border-radius: var(--gn-radius-card);
+  background: var(--gn-surface-raised);
+  box-shadow: var(--gn-shadow-near-lg);
+}
+/* The resize handle straddles the panel's left edge; its grip turns accent on hover and on keyboard focus. */
+.gn-wf-panel__resize { position: absolute; top: 0; bottom: 0; left: -0.375rem; width: 0.75rem; cursor: ew-resize; touch-action: none; }
+.gn-wf-panel__resize::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 -2px;
+  border-radius: 2px;
+  background: var(--gn-border);
+}
+.gn-wf-panel__resize:hover::after,
+.gn-wf-panel__resize:focus-visible::after { background: var(--gn-accent); }
+.gn-wf-panel__resize:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: -2px; }
+.gn-wf-panel__head { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 0.75rem 0.5rem; }
+.gn-wf-panel__tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.gn-wf-panel__close {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: none;
+  border-radius: var(--gn-radius-control);
+  background: transparent;
+  color: var(--gn-text-muted);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.gn-wf-panel__close:hover { background: var(--gn-fill-tertiary); color: var(--gn-text); }
+.gn-wf-panel__close:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-wf-panel__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-height: 0;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gn-wf-panel__empty { margin: 1rem 0; color: var(--gn-text-muted); }
+/* On a phone (spec §4.5) the panel is a bottom sheet across the window. */
+.gn-wf-panel--sheet {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-width: none;
+  max-height: 70vh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: var(--gn-radius-track) var(--gn-radius-track) 0 0;
+}
+/* On a phone the toolbar's rows would cover a third of the canvas, so it sits in flow above it, full width. */
+@media (max-width: 40rem) {
+  .workflow-builder-screen__actions > .workflow-builder-screen__fullscreen { flex: 1 1 0; min-height: 2.75rem; }
+  .gn-wf-toolbar { position: static; width: auto; max-width: none; margin: 0.5rem; transform: none; }
+  .gn-wf-toolbar .workflow-builder-screen__name { flex: 1 1 100%; width: auto; }
+}
 
 /* G-9: end */
 .gn-state-node--open { border-left: 6px solid var(--gn-category-open); }
@@ -4694,7 +4926,11 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
    are the full-screen scrim/dialog pair, a different role), because both
    are anchored surfaces over the sheet and two treatments for one role is
    the drift this file's comments exist to prevent.
-   Styling refresh Plan B (Task B3): P-FLOAT — a panel floating above the page rests on `lift-near` with the card radius (N7, 2026-10-02: the role is now `near-lg` — hig and minimal the same value, 24.083). */
+   Styling refresh Plan B (Task B3): P-FLOAT — a panel floating above the page rests on `lift-near` with the card radius (N7, 2026-10-02: the role is now `near-lg` — hig and minimal the same value, 24.083).
+   It scrolls inside its own box (case 18.256b): react-aria writes a pixel `max-height` inline (the room on the side it
+   opened), and content taller than that — the visibility menu with its lock-out warning, 408 px under a 380 px cap — used
+   to spill out of the box with Apply hanging over the trigger. `overscroll-behavior: contain` keeps a scroll that runs past
+   the end from chaining into the page, whose scroll is react-aria's close-on-scroll (18.256c). */
 .gn-popover {
   position: absolute;
   z-index: 30;
@@ -4703,6 +4939,8 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
   background: var(--gn-surface-raised);
   box-shadow: var(--gn-shadow-near-lg);
   max-width: min(22rem, calc(100vw - 2rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .gn-select__list { list-style: none; margin: 0; padding: 0; }
@@ -6166,7 +6404,8 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
 @container (min-width: 150px) {
   .gn-timeline__bar .gn-timeline__title-text { display: block; }
 }
-/* A bar shorter than its key shows the key just outside its end, never hidden (PK-4). It fades out while a zoom is moving
+/* A bar shorter than its key shows the key just outside its end, never hidden (PK-4); a PINNED bar shorter than its key and
+   the 14 px paper pin shows both there, the pin after the key (TG-11, `barLabelPx`). It fades out while a zoom is moving
    and returns after the re-pack. The `+ 4px` is `KEY_GAP_PX` (packages/viewport/src/pack.ts): the packer reserves the key's
    room from the bar's DRAWN end at that gap, so the two move together (29.055 pins both). The drawn end is the bar's `width`
    expression above, floor included (E11, 29.056): a one-day bar at 8 px per day ends 12 px after its start, not 8. */
@@ -6183,6 +6422,26 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
   transition: top 200ms ease, opacity 150ms ease;
 }
 .gn-timeline[data-zooming='true'] .gn-timeline__key--outside { opacity: 0; }
+/* The paper pin (TG-11): a 12 px glyph inside the bar's trailing edge, 6 px in (in the bar's own padding), vertically centred, in
+   the bar's own ink. A bar that holds it ([data-pinned]) reserves its 6 px padding plus PIN_PX (14 px: the icon and a 2 px gap)
+   on the right, the room the packer reserved (`barLabelPx`, packages/app-core/src/timeline/timeline-layout.ts; 29.116 pins the
+   numbers to the constants). On a bar too short for key and pin both stand just outside its end, the pin 2 px after the key.
+   Decoration only: the svg is aria-hidden; the counts are in the bar's title and description. */
+.gn-timeline__bar[data-pinned] { padding-right: 20px; }
+.gn-timeline__pin {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: inherit;
+}
+.gn-timeline__key--outside .gn-timeline__pin {
+  position: static;
+  margin-left: 2px;
+  transform: none;
+  vertical-align: middle;
+}
 /* In transit: outlined, never a different hue — a claim on its way to the server is the same claim. The same treatment
    `.gn-calendar__item--pending` uses. */
 .gn-timeline__bar[data-pending] { outline: 2px dashed var(--gn-pending); outline-offset: -1px; }
@@ -6331,6 +6590,9 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
   transition-property: left;
 }
 .gn-timeline[data-orientation='portrait'] .gn-timeline__key--outside { display: none; }
+/* TG-11 in portrait: the bar is a 100 px column, so the pin rides its top line at the right, beside the key, and costs no room
+   along time (`barLabelPx`); a bar too short for that line hides key and pin with the outside label above. */
+.gn-timeline[data-orientation='portrait'] .gn-timeline__pin { top: 2px; transform: none; }
 /* TG-7 (ERRATA E9): the title wraps inside the 100 px bar, ellipsis after the third line. */
 .gn-timeline[data-orientation='portrait'] .gn-timeline__bar .gn-timeline__title-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .gn-timeline[data-orientation='portrait'] .gn-timeline__row > .gn-timeline__claims {
@@ -7650,6 +7912,14 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
   font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+  /* kg-walk-fixes-2 item 1 (planner 14:48, release walk P2-1(b); cases 27.681, 27.686): a label is ONE line in
+     every segmented control. `flex: 1` shares the track from a zero basis, so a two-word label ("Knowledge Graph" in the
+     ticket sheet, "This workspace" in Home's Start from) broke at its space even with room to spare, and neo's
+     selected bar, drawn 6px above the item's foot, crossed its second line. A track whose one-line labels outgrow its
+     box trims its side padding (/account's Style below 26rem, My work's Group below 22.5rem) or scrolls inside itself
+     (the ticket sheet's phone arm, the project rail, the board picker, the builder panel, /account's Style below
+     22.4375rem); every host measured in Chromium at 320, 360, 390, 641, 768 and 1280 (2026-10-06). */
+  white-space: nowrap;
   cursor: pointer;
   /* N9 (case 24.043): the pressed segment's inset eases in rather than snapping. */
   transition: box-shadow var(--gn-motion-move) var(--gn-motion-ease-out);
@@ -9951,6 +10221,370 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
 }
 /* DRAFTS end */
 
+/* ── MY WORK, GLOBAL: CONTROLS AND GROUPS (my-work-global T3, cases 30.034, 30.035, 30.020) ──
+   The global page's "Show" chips and "Group" pair, and the workspace → project headings both of its sections draw when
+   grouped. Placed above the loading-placeholders block on purpose: its readers slice from its marker to EOF (25.019), so this
+   comment must not spell that marker either.
+   Tokens only. */
+.gn-my-work-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+.gn-my-work-control__label {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--gn-text-muted);
+}
+.gn-show-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+/* A chip is a segment standing on its own: `.gn-segmented__item`'s height (the 44px floor), pill, padding and type, so the
+   two controls read as one family. Unpressed it rests on the track fill; pressed it takes the segment's SELECTED treatment
+   — lifted in hig/minimal, pressed into the paper in neo — and a check glyph, so the state is a shape too, never a shadow
+   alone (minimal draws none). A long label wraps inside its chip rather than widening the row past a 360px screen. */
+.gn-show-filter__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--gn-surface-track);
+  box-shadow: var(--gn-shadow-track);
+  color: var(--gn-text-muted);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: box-shadow var(--gn-motion-move) var(--gn-motion-ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-show-filter__chip { transition: none; }
+}
+.gn-show-filter__chip--on {
+  background: var(--gn-surface-raised);
+  color: var(--gn-text);
+  font-weight: 600;
+  box-shadow: var(--gn-shadow-lift);
+}
+/* neo inverts the pair, as `.gn-segmented__item--on` does: an unpressed chip is a raised control, a pressed one is cut in. */
+[data-style="neo"] .gn-show-filter__chip {
+  background: var(--gn-surface-raised);
+  box-shadow: var(--gn-shadow-lift);
+}
+[data-style="neo"] .gn-show-filter__chip--on {
+  background: var(--gn-surface-track);
+  box-shadow: var(--gn-shadow-selected);
+}
+.gn-show-filter__check { flex: none; }
+.gn-show-filter__chip:focus-visible {
+  outline: 2px solid var(--gn-focus-ring);
+  outline-offset: 2px;
+}
+/* The Group pair is the shared segmented track, content-sized, and never wider than its row. */
+.gn-group-toggle { max-width: 100%; }
+/* Grouped sections: a workspace heading, then each project's heading over its own rows. Names are the user's and can be
+   long, so every heading wraps (anywhere) rather than pushing its card past a 360px screen (30.047, T4's browser pass). */
+.gn-attention__group,
+.gn-my-work__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gn-attention__group + .gn-attention__group,
+.gn-my-work__group + .gn-my-work__group { margin-top: 0.75rem; }
+.gn-attention__workspace,
+.gn-my-work__workspace {
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--gn-text);
+  overflow-wrap: anywhere;
+}
+.gn-attention__project,
+.gn-my-work__project-heading {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  color: var(--gn-text-muted);
+  overflow-wrap: anywhere;
+}
+.gn-attention__group .gn-attention__items { margin-top: 0.25rem; }
+.gn-my-work__project-heading + .gn-my-work__item,
+.gn-my-work__project-heading + .gn-my-work__contested { margin-top: 0.375rem; }
+/* The global page's control bar (my-work-global T4): "Show" over "Group", each a row that wraps on its own, above the
+   strip. Layout only; the controls draw themselves. */
+.gn-my-work-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+/* The Group pair's segments are CONTENT-sized: the shared `flex: 1` split this content-sized track into equal halves, so
+   "By workspace and project" wrapped to two lines at every width up to 1280px (measured in T4's static fixture sweep).
+   The board's rail opts out of `flex: 1` the same way (`.gn-project__rail`). Each label is ONE line now (the shared item,
+   kg-walk-fixes-2 item 1, case 27.686), so a row too narrow for both no longer wraps a label: at 320 the pair is 283px
+   at `0 1rem` against a 272px row (Chromium, 2026-10-06), and the arm below trims the side padding to 0.625rem (259px).
+   The whole pair fits at `0 1rem` from 331px. */
+.gn-group-toggle .gn-segmented__item { flex: 0 1 auto; }
+@media (max-width: 22.5rem) {
+  .gn-group-toggle .gn-segmented__item { padding-inline: 0.625rem; min-width: 0; }
+  .gn-group-toggle .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* The widths above are measured in SF (macOS). Where the system stack falls to a wider face (DejaVu Sans on Linux: the pair is
+   296px against a 272px row at 320, even half-padded), the label (a `.gn-segmented__label` span, since `text-overflow` cannot
+   ellipsise a bare text child) yields by ellipsis instead of spilling the row. A pair that fits is untouched: the items are
+   content-sized and only shrink when the row is short. From just past 22.5rem (`width > 22.5rem`, no 1px hole at 360/361; the
+   arm above covers 360 and down, and carries the ellipsis there so the 27.686 control that deletes it sees the spill). */
+@media (width > 22.5rem) {
+  .gn-group-toggle .gn-segmented__item { min-width: 0; }
+  .gn-group-toggle .gn-segmented__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* Under neo the pressed segment's bar sits 0.375rem off the item's bottom edge, and a wrapped label's second line ran
+   into it. A deeper bottom padding keeps the bar below the text at any line count; one line stays at the 44px floor. */
+[data-style="neo"] .gn-group-toggle .gn-segmented__item {
+  padding-top: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+/* The FLAT arrangement's place label (T4, case 30.037): each row and card names its workspace, then its project, with the
+   ticket sheet's crumb separator between the two (aria-hidden: two names, never one joined string). Small and muted like
+   the card's own project line, and it wraps (anywhere) rather than widening a row past a 360px screen. */
+.gn-attention__place,
+.gn-my-work__place {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.85rem;
+  color: var(--gn-text-muted);
+  overflow-wrap: anywhere;
+}
+.gn-attention__place-sep,
+.gn-my-work__place-sep { color: var(--gn-text-muted); }
+
+/* ── KNOWLEDGE GRAPH (KG-C, 2026-10-03; spec C) ──
+   One region per task: plan C's, seeded empty by T1 so the parallel lanes write inside their own block and never insert
+   at the same point, then spec D's concept block (KG-D Task 8). It sits directly above the loading-placeholder section, which stays last in the sheet (25.019; moved here by KV7, planner ruling Q2 2026-10-05). */
+/* KG: T7 view+bar */
+/* The view (KG-C T7), ported from the owner-approved mockup's `.gv*`, `.chip`, `.canvas`, `.ovl`, `.trail` and `.fdet` rules
+   (`knowledge-graph-sigma.html` <style>): their geometry, never their colours — every colour is a token. */
+.gn-kg { display: grid; gap: 0.625rem; min-width: 0; }
+/* One column as wide as the view, never wider: an `auto` track grows to its widest item's min-content, and the phone's folded
+   summary is a nowrap line, so the page scrolled sideways at every phone width (27.328). */
+.gn-kg__bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; min-width: 0; }
+.gn-kg__row { display: flex; flex-wrap: wrap; gap: 0.625rem 0.875rem; align-items: center; min-width: 0; }
+.gn-kg__pick, .gn-kg__reach { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.gn-kg__label { font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); }
+/* The count owns the controls' last line, as the owner-approved mockup's does at 768 and 1280 (its ticket count cannot follow the
+   controls; planner 2026-10-05 22:37 (B)). Its text grows when ring 1 answers, so sharing a line it would wrap and move the canvas (27.368). */
+.gn-kg__count { flex-basis: 100%; margin: 0; text-align: end; font-size: 0.8125rem; color: var(--gn-text-subtle); font-variant-numeric: tabular-nums; }
+/* The scope note's slot is ALWAYS there, one line high, and empty while the centre is in scope (27.367), as the board's
+   `gn-project__scope-row` is: the note arrives on its own after ring 1, so a band that came with it would move the canvas.
+   The line height is explicit and the min-height is that line plus the padding, so the band never rests on font metrics.
+   Empty, it drops the tint and keeps its height: never `display: none`, not even on a phone. A note that wraps still grows it. */
+.gn-kg__scope-note { box-sizing: border-box; min-height: calc(1rem + 2 * 0.375rem); margin: 0; padding: 0.375rem 0.625rem; font-size: 0.8125rem; line-height: 1rem; color: var(--gn-text-muted); background: var(--gn-tint-warning); border-radius: var(--gn-radius-control); }
+.gn-kg__scope-note:empty { background: none; }
+/* The link chips: the legend is the control. A 32px pill with a 44px hit area (owner 2026-09-30: visuals unchanged, target ≥ 44). */
+.gn-kg__chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.gn-kg__chip { position: relative; min-height: 2rem; padding: 0 0.625rem 0 0.5rem; gap: 0.375rem; font-size: 0.8125rem; color: var(--gn-text); background: var(--gn-surface-track); border: 1px solid transparent; white-space: nowrap; }
+.gn-kg__chip::after { content: ""; position: absolute; inset: -0.375rem -0.125rem; }
+.gn-kg__chip[aria-pressed="false"] { background: transparent; color: var(--gn-text-subtle); border-color: var(--gn-border); border-style: dashed; font-weight: 500; }
+.gn-kg__chip[aria-pressed="false"] .gn-kg__swatch { opacity: 0.35; }
+.gn-kg__chip[aria-pressed="false"] .gn-kg__chip-n { display: none; }
+.gn-kg__chip-n { font-weight: 500; color: var(--gn-text-subtle); font-variant-numeric: tabular-nums; }
+/* Each swatch is its edge as drawn: the group's colour, and the mockup's dash (relates dashed, duplicates and references dotted). */
+.gn-kg__swatch { display: inline-block; flex: none; width: 1.25rem; height: 0; border-top: 2px solid var(--gn-edge-structure); border-radius: 1px; }
+.gn-kg__swatch--blocks { border-top-color: var(--gn-edge-blocks); border-top-width: 3px; }
+.gn-kg__swatch--relates { border-top-color: var(--gn-edge-relates); border-top-style: dashed; }
+.gn-kg__swatch--dup { border-top-color: var(--gn-edge-duplicates); border-top-style: dotted; }
+.gn-kg__swatch--attached { border-top-color: var(--gn-edge-attached); }
+.gn-kg__swatch--ref { border-top-color: var(--gn-edge-reference); border-top-style: dotted; border-top-width: 3px; }
+.gn-kg__swatch--people { border-top-color: var(--gn-edge-people); }
+.gn-kg__swatch--concepts { border-top-color: var(--gn-edge-concept); }
+.gn-kg__swatch--projects { border-top-color: var(--gn-text-subtle); opacity: 0.55; }
+/* The canvas keeps its height through loading (§6.1); a pinch or a wheel inside it never scrolls the page (§5). */
+.gn-kg__canvas { position: relative; height: clamp(26rem, 62vh, 46rem); touch-action: none; overscroll-behavior: contain; overflow: hidden; min-width: 0; background: var(--gn-surface-well); border-radius: var(--gn-radius-card); -webkit-user-select: none; user-select: none; }
+.gn-kg__mount, .gn-kg__rings, .gn-kg__stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gn-kg__mount:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: -2px; }
+.gn-kg__rings { z-index: 0; pointer-events: none; overflow: visible; }
+.gn-kg__stage { z-index: 1; }
+.gn-kg__ring { fill: none; stroke: var(--gn-border); stroke-dasharray: 2 6; opacity: 0.5; }
+.gn-kg__ring-label { fill: var(--gn-text-subtle); font: 600 0.72rem/1 var(--gn-font-sans); }
+/* The fog dot's colour at 18% (the mockup's mist). `fill-opacity`, not `color-mix()`: the token discipline scan counts a mix as a colour literal. */
+.gn-kg__fog-band { fill: var(--gn-fog-dot); fill-opacity: 0.18; }
+.gn-kg__skeleton { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; }
+.gn-kg__empty { position: absolute; inset: auto 0 1.5rem; z-index: 2; display: grid; justify-items: center; gap: 0.5rem; margin: 0; color: var(--gn-text-muted); font-size: 0.875rem; }
+.gn-kg__empty p { margin: 0; }
+/* The overlays: the trail top-left, "+N further out" bottom-left, the zoom buttons bottom-right, the edge tip at the pointer. */
+.gn-kg__trail { position: absolute; left: 0.625rem; top: 0.625rem; right: 0.625rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem; width: fit-content; max-width: calc(100% - 1.25rem); padding: 0.1875rem; background: var(--gn-surface-raised); border-radius: 999px; box-shadow: var(--gn-shadow-raised); font-size: 0.8125rem; }
+.gn-kg__crumb, .gn-kg__back { position: relative; min-height: 2rem; padding: 0 0.625rem; color: var(--gn-text-subtle); }
+.gn-kg__crumb::after, .gn-kg__back::after, .gn-kg__further::after { content: ""; position: absolute; inset: -0.375rem -0.125rem; }
+.gn-kg__back, .gn-kg__crumb[aria-current="true"] { color: var(--gn-text); }
+.gn-kg__crumb[aria-current="true"] { background: var(--gn-surface-track); }
+.gn-kg__further { position: absolute; left: 0.625rem; bottom: 0.625rem; z-index: 3; min-height: 2rem; padding: 0 0.75rem; background: var(--gn-surface-raised); box-shadow: var(--gn-shadow-raised); font-size: 0.78rem; font-weight: 500; color: var(--gn-text-subtle); font-variant-numeric: tabular-nums; }
+.gn-kg__error { position: absolute; left: 50%; top: 0.625rem; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0 0.25rem 0 0.875rem; background: var(--gn-surface-raised); border-radius: 999px; box-shadow: var(--gn-shadow-raised); font-size: 0.8125rem; color: var(--gn-text); white-space: nowrap; }
+.gn-kg__zoom { position: absolute; right: 0.625rem; bottom: 0.625rem; z-index: 3; display: flex; flex-direction: column; background: var(--gn-surface-raised); border-radius: var(--gn-radius-card); box-shadow: var(--gn-shadow-raised); overflow: hidden; }
+.gn-kg__zoom-button { width: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 0; color: var(--gn-text); font-size: 1.1rem; }
+.gn-kg__zoom-button + .gn-kg__zoom-button { box-shadow: inset 0 1px 0 var(--gn-border); }
+/* border-box: the 20rem cap is the tip's whole box, padding included (27.329); content-box made it 338px, so the clamp, which measures the box, left it past the canvas edge. */
+.gn-kg__tip { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; box-sizing: border-box; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; padding: 0.25rem 0.5625rem; background: var(--gn-text); color: var(--gn-surface); border-radius: var(--gn-radius-control); box-shadow: var(--gn-shadow-raised); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.gn-kg__keys { margin: 0; font-size: 0.78rem; color: var(--gn-text-subtle); }
+.gn-kg__status { margin: 0; min-height: 1.2em; font-size: 0.8125rem; color: var(--gn-text-subtle); }
+/* The phone (§5): one hop, the bar folded into "Scope and links", 32px chips. */
+.gn-kg--phone .gn-kg__canvas { height: 70vh; }
+.gn-kg--phone .gn-kg__count { text-align: start; }
+.gn-kg--phone .gn-kg__pick { flex-basis: 100%; }
+.gn-kg__fold { width: 100%; }
+.gn-kg__fold > summary { display: flex; gap: 0.5rem; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; list-style: none; cursor: pointer; background: var(--gn-surface-track); border-radius: var(--gn-radius-card); font-size: 0.875rem; font-weight: 600; color: var(--gn-text); }
+.gn-kg__fold > summary::-webkit-details-marker { display: none; }
+.gn-kg__fold > summary > span:first-child { flex: none; white-space: nowrap; }
+.gn-kg__fold-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--gn-text-subtle); }
+.gn-kg__fold[open] > summary { margin-bottom: 0.625rem; }
+.gn-kg__fold > .gn-kg__row + .gn-kg__row { margin-top: 0.625rem; }
+/* KG: T8 inspector+list */
+/* The inspector and the list (KG-C T8), ported from the mockup's `.gv-body`, `.insp`, `.ihead`, `.pill`, `.acts`, `.prov`,
+   `.path`, `.badge`, `.snip`, `.links`, `.outs`, `.plist` and `.ph-card` rules (`knowledge-graph-sigma.html` <style>): their
+   geometry, every colour a token. The inspector column has a FIXED width, so nothing selected in it moves or resizes the canvas. */
+.gn-kg__body { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; gap: 1.125rem; align-items: start; min-width: 0; }
+@media (max-width: 57.5rem) { .gn-kg__body { grid-template-columns: minmax(0, 1fr); } }
+/* Two columns: the keys line and the list sit under the canvas, in its column (spec §3.5), the keys line 10px down as it was,
+   and the inspector spans both rows beside them. Row 1 is the canvas alone and row 2 takes whatever more the inspector needs,
+   so a selection never moves the list. A phone keeps its own stacking at any width. */
+@media (min-width: 57.5625rem) {
+  .gn-kg:not(.gn-kg--phone) .gn-kg__body { grid-template-rows: auto 1fr; row-gap: 0.625rem; }
+  .gn-kg:not(.gn-kg--phone) .gn-kg-insp { grid-row: 1 / span 2; }
+  .gn-kg:not(.gn-kg--phone) .gn-kg__below { grid-column: 1; grid-row: 2; }
+}
+/* One column: the keys line 10px under the inspector, as it sat before it moved into the body, whose 1.125rem gap is the
+   canvas's to the inspector. */
+@media (max-width: 57.5rem) { .gn-kg:not(.gn-kg--phone) .gn-kg__below { margin-top: calc(0.625rem - 1.125rem); } }
+.gn-kg--phone .gn-kg__body { grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+.gn-kg__below { display: grid; gap: 0.625rem; }
+.gn-kg-insp { display: grid; gap: 1rem; align-content: start; min-width: 0; font-size: 0.875rem; color: var(--gn-text); }
+.gn-kg-insp--card { gap: 0.625rem; padding: 0.75rem; background: var(--gn-surface-well); border-radius: var(--gn-radius-card); }
+.gn-kg-insp p { margin: 0; }
+.gn-kg-insp__head { display: flex; gap: 0.5rem; align-items: center; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); }
+.gn-kg-insp__title { margin: 0; font-size: 1.0625rem; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+.gn-kg-insp__meta, .gn-kg-insp__acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gn-kg-insp__acts .gn-button--primary { min-height: 2.75rem; padding: 0 1.25rem; font-size: 0.9375rem; }
+.gn-kg-insp__add { min-height: 2.25rem; padding: 0 0.875rem; font-size: 0.8125rem; }
+.gn-kg-insp__hint, .gn-kg-insp__more { font-size: 0.8125rem; color: var(--gn-text-muted); }
+.gn-kg-insp__more { padding-left: 0.375rem; color: var(--gn-text-subtle); }
+.gn-kg-insp__prov { padding: 0.5rem 0.625rem; font-size: 0.8125rem; color: var(--gn-text-muted); background: var(--gn-surface-well); border-radius: var(--gn-radius-control); }
+.gn-kg-insp__outs { display: grid; gap: 0.5rem; padding: 0.625rem; background: var(--gn-surface-well); border-radius: var(--gn-radius-card); }
+.gn-kg-insp__outs > p { font-size: 0.8125rem; color: var(--gn-text-muted); }
+.gn-kg-insp__section h4, .gn-kg-list__head { display: flex; gap: 0.375rem; align-items: center; margin: 0 0 0.375rem; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); }
+.gn-kg-insp__path { display: grid; gap: 0.375rem; margin: 0; padding: 0 0 0 0.75rem; list-style: none; border-left: 2px solid var(--gn-border); }
+.gn-kg-insp__path b { font-weight: 600; }
+.gn-kg-pill { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.125rem 0.5625rem; font-size: 0.78rem; color: var(--gn-text-muted); background: var(--gn-surface-track); border-radius: 999px; }
+.gn-kg-pill--suggested { background: transparent; box-shadow: inset 0 0 0 1px var(--gn-edge-concept); color: var(--gn-text); }
+.gn-kg-badge { padding: 0 0.4375rem; font-size: 0.75rem; font-weight: 500; color: var(--gn-text-muted); background: var(--gn-surface-track); border-radius: 999px; font-variant-numeric: tabular-nums; }
+/* The glyphs: the canvas icons' shapes (§3.4), a ticket's dot in its state category's colour. */
+.gn-kg-glyph { flex: none; }
+.gn-kg-glyph--dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+.gn-kg-glyph--open { background: var(--gn-category-open); }
+.gn-kg-glyph--active { background: var(--gn-category-active); }
+.gn-kg-glyph--terminal { background: var(--gn-category-terminal); }
+.gn-kg-glyph__doc { fill: var(--gn-surface-raised); stroke: var(--gn-text-subtle); stroke-width: 1.3; }
+.gn-kg-glyph__concept { fill: var(--gn-surface-raised); stroke: var(--gn-edge-concept); stroke-width: 1.6; }
+.gn-kg-glyph__person { fill: var(--gn-surface-sunken); stroke: var(--gn-border); stroke-width: 1.2; }
+/* A reference's snippet; the referenced name is marked by weight and a dotted rule, never a fill. */
+.gn-kg-snip { display: grid; gap: 0.1875rem; margin: 0; padding: 0.5rem 0.625rem; background: var(--gn-surface-well); border-radius: var(--gn-radius-control); }
+.gn-kg-snip + .gn-kg-snip { margin-top: 0.375rem; }
+.gn-kg-snip__src { display: flex; gap: 0.375rem; align-items: center; font-size: 0.78rem; font-weight: 600; color: var(--gn-text-subtle); }
+.gn-kg-snip p { color: var(--gn-text-muted); }
+.gn-kg-snip mark { background: transparent; color: var(--gn-text-accent); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* Link rows: the inspector's ends and direct links, and the list's rows (44px, the keyboard and screen-reader path). */
+.gn-kg-links { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.gn-kg-links__row { display: grid; grid-template-columns: 1.375rem auto minmax(0, 1fr); gap: 0.375rem; align-items: center; width: 100%; min-height: 2.25rem; padding: 0.25rem 0.375rem; font: inherit; color: var(--gn-text); text-align: left; background: transparent; border: 0; border-radius: var(--gn-radius-control); cursor: pointer; }
+.gn-kg-links__row:hover { background: var(--gn-fill-quaternary); }
+.gn-kg-links__row:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: -2px; }
+.gn-kg-links__row[data-fog] { color: var(--gn-text-subtle); }
+.gn-kg-links__row > .gn-kg__swatch, .gn-kg-links__row > .gn-kg-glyph { justify-self: center; }
+.gn-kg-links__rel { font-size: 0.8125rem; color: var(--gn-text-subtle); white-space: nowrap; }
+.gn-kg-links__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gn-kg-list { display: grid; gap: 0.75rem; min-width: 0; }
+.gn-kg-list__head { margin-bottom: 0.25rem; font-size: 0.78rem; }
+.gn-kg-list__row { grid-template-columns: 1.375rem minmax(0, 1fr); min-height: 2.75rem; padding: 0.375rem; }
+.gn-kg-list__row[aria-current="true"] { background: var(--gn-surface-track); }
+.gn-kg-list__two { display: grid; min-width: 0; }
+.gn-kg-list__two > .gn-kg-links__rel { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; }
+.gn-kg-list__fog { margin: 0; font-size: 0.8125rem; color: var(--gn-text-subtle); }
+/* Home's list (release walk row 8): the sheet's pattern, a bounded box that scrolls its overflow (`.gn-sheet__body`, which the
+   ticket tab's list scrolls in), since a page has no such box; 444 rows were a 25,075 px page. Only the rows: the fog and
+   outside-the-scope lines stay under it. The rows' inset focus ring (`outline-offset: -2px`) is never clipped by it. */
+.gn-kg-list__box { max-height: min(30rem, 60vh); overflow-y: auto; }
+/* Dark theme only (owner ruling 2026-10-06; 27.665–27.667). In dark the track a selected row was filled with sits a notch
+   DARKER than the page while hover's fill lifts, so hover read stronger than selected, and a pill's or a phone well's fill
+   barely parted from its ground. The two arms are the theme stylesheet's own dark selectors (the attribute, and the OS
+   preference unless `data-theme="light"`), with identical bodies; no shared token moves, so light is unchanged. Selected =
+   fill-secondary (above hover's fill-quaternary) plus a 3px accent bar, an inset shadow so nothing shifts, in the idiom of
+   the path's left rule; its relation line steps to text-muted, since text-subtle on that fill is under 4.5:1. The outline
+   skips a suggested pill, whose own ring is its signal. */
+[data-theme="dark"] .gn-kg-list__row[aria-current="true"] { background: var(--gn-fill-secondary); box-shadow: inset 3px 0 0 var(--gn-accent); }
+[data-theme="dark"] .gn-kg-list__row[aria-current="true"] .gn-kg-links__rel { color: var(--gn-text-muted); }
+[data-theme="dark"] .gn-kg-pill:not(.gn-kg-pill--suggested), [data-theme="dark"] .gn-kg-insp--card .gn-kg-insp__outs { box-shadow: inset 0 0 0 1px var(--gn-border); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gn-kg-list__row[aria-current="true"] { background: var(--gn-fill-secondary); box-shadow: inset 3px 0 0 var(--gn-accent); }
+  :root:not([data-theme="light"]) .gn-kg-list__row[aria-current="true"] .gn-kg-links__rel { color: var(--gn-text-muted); }
+  :root:not([data-theme="light"]) .gn-kg-pill:not(.gn-kg-pill--suggested), :root:not([data-theme="light"]) .gn-kg-insp--card .gn-kg-insp__outs { box-shadow: inset 0 0 0 1px var(--gn-border); }
+}
+/* KG: T9 tab+panel */
+/* The ticket sheet's Knowledge Graph tab and the note's Knowledge Graph panel (KG-C T9) host the view in a sheet (`.gn-sheet`:
+   40rem; Full screen's body, 53.75rem at most) whatever the window's width, and the view picks its two-column body by the
+   VIEWPORT: beside an 18.75rem inspector the 40rem sheet's canvas would be a ~17rem strip. In a panel the body is one column at
+   every width: canvas, inspector 18px under it, then the keys line and the list 10px under that, the view's own one-column
+   stacking. A flex column, so the wide arm's grid placement (the inspector over two rows, the list in column 1, row 2; 27.660) has
+   nothing to place and no rule here places either; its 0.625rem row gap is put back to the body's 1.125rem. A phone keeps its own. */
+.gn-kg-panel { min-width: 0; }
+.gn-kg-panel .gn-kg:not(.gn-kg--phone) .gn-kg__body { display: flex; flex-direction: column; align-items: stretch; row-gap: 1.125rem; }
+.gn-kg-panel .gn-kg:not(.gn-kg--phone) .gn-kg__below { margin-top: calc(0.625rem - 1.125rem); }
+/* Until the scope read answers: the canvas's own height, so the tab does not jump by a canvas when the view arrives. */
+.gn-kg-panel--loading { display: block; height: clamp(26rem, 62vh, 46rem); }
+/* KG: D concept */
+/* Spec D §6 (KG-D Task 8): the host's concept inspector (app-core `ConceptInspector`), standing in for plan C's concept body
+   under the head's kind word. The inspector's own rhythm: 0.75rem between parts, a section head as plan C's. A row is its
+   label and a quiet Remove; the label wraps, never truncates, since the inspector is where an item is read in full. A
+   suggestion is drawn as the canvas draws one, a dashed rim in the concept edge's colour on no fill, so the Confirm
+   primary is the one loud thing in it. Tokens only (27.531). */
+.gn-kg-concept-inspector { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.gn-kg-concept-inspector--suggested { padding: 0.75rem; border: 1px dashed var(--gn-edge-concept); border-radius: var(--gn-radius-card); }
+.gn-kg-concept__badge { justify-self: start; }
+.gn-kg-concept__name { margin: 0; font-size: 1.0625rem; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+.gn-kg-concept__summary { color: var(--gn-text-muted); overflow-wrap: anywhere; }
+.gn-kg-concept__by, .gn-kg-concept__terms, .gn-kg-concept__empty { font-size: 0.8125rem; color: var(--gn-text-subtle); }
+.gn-kg-concept__note { display: grid; gap: 0.5rem; justify-items: start; color: var(--gn-text-muted); }
+.gn-kg-concept__section h4 { margin: 0 0 0.375rem; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); }
+.gn-kg-concept__items, .gn-kg-concept-links { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.gn-kg-concept__items > li, .gn-kg-concept-links > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; min-height: 2.25rem; }
+.gn-kg-concept__label { overflow-wrap: anywhere; }
+.gn-kg-concept__remove { padding: 0 0.75rem; font-size: 0.8125rem; }
+.gn-kg-concept__rename, .gn-kg-concept__form { display: grid; gap: 0.625rem; margin: 0; }
+.gn-kg-concept__narrowing { padding: 0.5rem 0.625rem; font-size: 0.8125rem; color: var(--gn-text); background: var(--gn-surface-well); border-radius: var(--gn-radius-control); }
+.gn-kg-concept__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gn-kg-concept__actions .gn-button--primary { min-height: 2.75rem; padding: 0 1.25rem; font-size: 0.9375rem; }
+.gn-kg-concept__confirm { display: grid; gap: 0.625rem; padding: 0.75rem; background: var(--gn-surface-well); border-radius: var(--gn-radius-card); }
+/* KG-D Task 9: the concept's History disclosure. The ticket History's list (`.gn-history`) in a panel a third as wide, so
+   each headline wraps instead of running past the panel's edge. */
+.gn-kg-concept__history > summary { min-height: 2.75rem; display: flex; align-items: center; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-subtle); cursor: pointer; }
+.gn-kg-concept__history .gn-history__headline { flex-wrap: wrap; row-gap: 0.125rem; }
+.gn-kg-concept__history .gn-history__type { overflow-wrap: anywhere; }
+/* KG: end */
+
 /* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
    Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.
    The keyframe lives beside its ONE consumer (the header's rule for keyframes).
@@ -9969,7 +10603,7 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
 .gn-skeleton--circle { border-radius: 50%; width: var(--gn-skeleton-w, 2rem); height: var(--gn-skeleton-h, 2rem); }
 .gn-skeleton--card { border-radius: var(--gn-radius-card); width: var(--gn-skeleton-w, 100%); height: var(--gn-skeleton-h, 5.5rem); }
 .gn-skeleton__rows { display: flex; flex-direction: column; gap: var(--gn-space-2); }
-.gn-skeleton-region { display: block; }
+:where(.gn-skeleton-region) { display: block; } /* ZERO specificity (kg-walk-fixes-2 item 5, 27.695): an `li` region is a block (no marker), and a region's own container class sets its display in any sheet order */
 .gn-pending > * { opacity: var(--gn-disabled-opacity); }
 @keyframes gnPulse {
   0%, 100% { opacity: 1; }
@@ -9978,11 +10612,3 @@ button.gn-ticket-sheet__parent-chip { border: none; cursor: pointer; font-family
 @media (prefers-reduced-motion: reduce) {
   .gn-skeleton { animation: none; opacity: 0.8; }
 }
-
-/* ── KNOWLEDGE GRAPH (KG-C, 2026-10-03; spec C) ──
-   Four per-task regions, seeded empty by T1 so the parallel lanes write inside their own block and never insert at the
-   same point. Appended after every earlier rule ON PURPOSE (see LOADING PLACEHOLDERS above). */
-/* KG: T7 view+bar */
-/* KG: T8 inspector+list */
-/* KG: T9 tab+panel */
-/* KG: end */

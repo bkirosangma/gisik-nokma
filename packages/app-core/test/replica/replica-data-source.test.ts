@@ -491,7 +491,7 @@ describe('12.182-12.184 the replica-only surface, and what it confesses', () => 
 });
 
 describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
-  it('12.185 27.141 29.245 the methods that refuse, enumerated by id rather than counted', async () => {
+  it('12.185 27.141 27.633 27.520 27.548 29.245 TWENTY-THREE methods refuse, enumerated by id rather than counted', async () => {
     const { ds } = await fixture();
     const refusals: Array<[string, () => Promise<unknown>]> = [
       ['getMyWorkspaces', () => ds.query.getMyWorkspaces()],
@@ -499,6 +499,14 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // `REPLICA_GAPS` gained the key at. No replica table folds `group.*` events yet, so the tree refuses
       // rather than answering `[]`, which would claim a workspace with forty groups has none.
       ['getGroups', () => ds.query.getGroups(WS)],
+      // Added by Knowledge Graph D Task 8 (case 27.520), directly under `getGroups`: the position `REPLICA_GAPS` gained
+      // the keys at. Concepts and suggestions are online-only (`audienceClassOf` → `'withheld'`, KG-D Task 3).
+      ['getConcept', () => ds.query.getConcept(newUlid())],
+      ['getConceptHistory', () => ds.query.getConceptHistory(newUlid())],
+      ['getSuggestions', () => ds.query.getSuggestions(WS)],
+      ['getConceptAudience', () => ds.query.getConceptAudience(WS, null, [{ kind: 'ticket', id: newUlid() }])],
+      // Added by Knowledge Graph D Task 9 (case 27.548), directly under `getConceptAudience`, where `REPLICA_GAPS` gained it.
+      ['getItemConcepts', () => ds.query.getItemConcepts(WS, { kind: 'ticket', id: newUlid() })],
       // Added by the trash series (Plan 1 Task 8), directly under
       // `getMyWorkspaces` — the same position `REPLICA_GAPS` gained the key at,
       // for the same order-sensitive reason every other entry here is placed
@@ -534,6 +542,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // Added by the Workflow graph (Part 3 T3, case 29.245), directly under `getAttention` because REPLICA_GAPS gained
       // the key there: a flow is a walk over tickets, a roster, attachment counts and notes this device does not hold.
       ['getFlow', () => ds.query.getFlow(WS, newUlid())],
+      // Added by Knowledge Graph E Task 3 (case 27.633), directly under `getAttention`: the position `REPLICA_GAPS`
+      // gained the key at. Home's numbers are a computed server read; a local count would disagree with the server's.
+      ['getHome', () => ds.query.getHome(WS)],
       // Added by second wave Task 6. This list is enumerated rather than
       // counted, and it is compared against `Object.keys(REPLICA_GAPS)` below,
       // so adding the method to the replica WITHOUT adding it here reddens this
@@ -541,6 +552,11 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       ['getWorkspaceSettings', () => ds.query.getWorkspaceSettings(WS)],
       ['getPreferences', () => ds.query.getPreferences(WS)],
       ['putPreferences', () => ds.query.putPreferences(WS, { version: 1, projects: {}, savedFilters: [] })],
+      // 30.029 (my-work-global T3): the user-level My work document is a server row like the
+      // per-workspace one above, so the replica refuses both halves rather than answering
+      // the defaults as if they were the person's choice.
+      ['getMyWorkPreferences', () => ds.query.getMyWorkPreferences()],
+      ['putMyWorkPreferences', () => ds.query.putMyWorkPreferences({ show: ['created'], grouping: 'flat' })],
       // Added by Knowledge Graph B (case 27.141), LAST because REPLICA_GAPS gained the key last: the local
       // store holds no reference index, and an empty page would claim nothing links here.
       ['getLinkedFrom', () => ds.query.getLinkedFrom(WS, { kind: 'ticket', id: newUlid() })],
@@ -602,6 +618,23 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
    *
    * Amended by trash Plan 3 (19.197): this fixture's transport answers `deletedItems` with a failure and nothing is cached, which is now the only way this read refuses.
    */
+  it('30.029 the two My work preference methods reject with ReplicaGapError, naming the document', async () => {
+    const { ds } = await fixture();
+    for (const [name, call] of [
+      ['getMyWorkPreferences', () => ds.query.getMyWorkPreferences()],
+      ['putMyWorkPreferences', () => ds.query.putMyWorkPreferences({ show: ['created'], grouping: 'flat' })],
+    ] as const) {
+      const err = await call().then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err, name).toBeInstanceOf(ReplicaGapError);
+      expect((err as ReplicaGapError).absences.map((absence) => absence.field), name).toEqual([
+        'MyWorkPreferences (the whole document)',
+      ]);
+    }
+  });
+
   it('19.071 getDeletedItems rejects with ReplicaGapError while nothing is cached; control: getTicketTypes on the same replica resolves', async () => {
     const { ds } = await fixture();
     await expect(ds.query.getDeletedItems()).rejects.toBeInstanceOf(ReplicaGapError);
@@ -661,6 +694,25 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
     // separates "the note reads were implemented" from "the gap machinery was
     // switched off".
     await expect(ds.query.search(WS, 'x')).rejects.toBeInstanceOf(ReplicaGapError);
+  });
+
+  it('27.633 getHome refuses with its OWN absence, named for its own method; control: getAttention still refuses with its own', async () => {
+    const { ds } = await fixture();
+    await expect(ds.query.getHome(WS)).rejects.toThrow(/cannot answer getHome:/);
+    const err = await ds.query.getHome(WS).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ReplicaGapError);
+    expect((err as ReplicaGapError).absences).toBe(REPLICA_GAPS['getHome']);
+    expect(REPLICA_GAPS['getHome']?.map((a) => a.field)).toEqual(['HomeResponse (every number)']);
+    // Control: the sibling the gap was copied from still answers with ITS absence, so the legs above are about getHome.
+    const attention = await ds.query.getAttention(WS).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((attention as ReplicaGapError).absences).toBe(REPLICA_GAPS['getAttention']);
+    expect(REPLICA_GAPS['getAttention']).not.toBe(REPLICA_GAPS['getHome']);
   });
 
   it('12.186 subscribe hands its callback a real ClientStreamFrame — the kind useLiveQuery acts on', async () => {

@@ -138,6 +138,7 @@ export const PURGE_TABLE_RULES: Readonly<Record<string, PurgeTableRule>> = {
   oauth_connections: { rule: 'not-entity-bearing', why: 'A person’s consent to an assistant app.' },
   oauth_refresh_tokens: { rule: 'not-entity-bearing', why: 'A person’s refresh token.' },
   user_notification_preferences: { rule: 'not-entity-bearing', why: 'A person’s muted kinds.' },
+  user_my_work_preferences: { rule: 'not-entity-bearing', why: 'A person’s My work Show and Group choices.' },
   proj_ticket_comments: { rule: 'erase', by: ['workspace_id', 'ticket_id'], why: 'Comment bodies.' },
   proj_ticket_links: {
     rule: 'erase',
@@ -179,6 +180,29 @@ export const PURGE_TABLE_RULES: Readonly<Record<string, PurgeTableRule>> = {
     by: ['workspace_id', 'note_id'],
     why: 'Erased for the set; a surviving note’s chunks are deleted and the embed worker re-chunks it (Task 7).',
   },
+  search_item_chunks: {
+    rule: 'rederive',
+    by: ['workspace_id', 'ticket_id'],
+    why: 'Erased for the set by ticket_id (a comment row carries its ticket); a surviving ticket’s rows are deleted and the embed worker re-chunks it (KG-D Task 2).',
+  },
+  proj_concepts: {
+    rule: 'erase',
+    by: ['workspace_id'],
+    why: 'A workspace’s concepts; erased with it. A concept is never purged on its own (spec D has no concept trash).',
+  },
+  proj_concept_items: {
+    rule: 'erase',
+    by: ['workspace_id'],
+    why: 'Rows naming an erased ticket or note are deleted by eraseRows on (item_kind, item_id); the projection skips a purged item on replay (KG-D Task 3).',
+  },
+  proj_concept_links: { rule: 'erase', by: ['workspace_id'], why: 'Concept-to-concept only; erased with the workspace.' },
+  sem_suggestions: {
+    rule: 'rederive',
+    by: ['workspace_id'],
+    why: 'Rows naming an erased item are deleted by eraseRows; the next job run recomputes (KG-D T5).',
+  },
+  proj_concept_rejections: { rule: 'erase', by: ['workspace_id'], why: 'Hashes only; erased with the workspace.' },
+  sem_job_state: { rule: 'erase', by: ['workspace_id'], why: 'Job bookkeeping; erased with the workspace.' },
   proj_workspaces: { rule: 'erase', by: ['workspace_id'], why: 'The workspace’s lifecycle row.' },
   purged_entities: {
     rule: 'purge-registry',

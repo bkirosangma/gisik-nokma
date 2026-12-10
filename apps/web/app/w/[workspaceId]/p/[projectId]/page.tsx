@@ -51,6 +51,7 @@ import {
   writeFailureRefusalClass,
 } from '@gisik-nokma/app-core';
 import { TicketEditorSlot, prefetchEditor, uploadAttachmentHttp } from '../../../../../src/editor-slot.js';
+import { TicketGraphTab } from '../../../../../src/knowledge-graph/ticket-graph-tab.js';
 import {
   Avatar,
   Button,
@@ -106,6 +107,7 @@ import { useCanModerateComments } from '../../../../../src/use-can-moderate-comm
 import { useMyWorkspaces } from '../../../../../src/use-my-workspaces.js';
 import { useWorkspaceName } from '../../../../../src/use-workspace-name.js';
 import { useWorkspaceProjects } from '../../../../../src/use-workspace-projects.js';
+import { mayChangeConcepts } from '../../../../../src/workspace-viewer.js';
 import { ticketSheetHint } from '../../../../../src/ticket-sheet-hint.js';
 import {
   ExpiredSessionNotice,
@@ -3720,6 +3722,8 @@ function ProjectBoard() {
           {...(sheetHint !== undefined ? { hint: sheetHint } : {})}
           currentUserId={currentUserId}
           canModerateComments={canModerateComments}
+          // spec D §3.3: a guest's Concepts row is read only; the role is the shared workspaces read's, as the note page's
+          canChangeConcepts={mayChangeConcepts(myWorkspaces.rows?.find((row) => row.id === workspaceId)?.role)}
           /*
             THE ATTACHMENTS — the prop this mount never passed, for the same
             reason `editorSlot` above was never passed: nothing served the read,
@@ -3755,9 +3759,13 @@ function ProjectBoard() {
             caller that mounted no editor gets the read-only fallback, and one
             that mounted this one gets a composer. `apps/web` does not gate it on
             anyone's role — the ingest door is the only party that knows, which
-            is the argument `canSetVisibility` states at length.
+            is the argument `canSetVisibility` states at length. That is the
+            EDITOR's rule only: the Concepts row is gated on the role, by
+            `canChangeConcepts` above, because "no editor" was never a guest.
           */
           editorSlot={TicketEditorSlot}
+          // spec C §1: the fourth tab
+          knowledgeGraphSlot={TicketGraphTab}
           queryTickets={queryTickets}
           resolveTicketHref={resolveTicketHref}
           /*

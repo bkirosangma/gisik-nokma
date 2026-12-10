@@ -345,7 +345,8 @@ export type AssignmentProvenance = {
 
 /**
  * A `TicketCard` plus the five facts the LIST route — and only the list route —
- * also serves (ruling P25 clause 1).
+ * also serves (ruling P25 clause 1), and a sixth the list route adds after
+ * assembly: the paper pin's counts (`pin`, Workflow and Timeline graphs T12).
  *
  * ## Why this is a separate type and not five fields on `TicketCard`
  *
@@ -403,6 +404,12 @@ export type AssignmentProvenance = {
  *   restricted parent there would invent an existence the system has no evidence
  *   for. Strictly less than the `parent: { kind: 'restricted', id }` the single
  *   ticket read already serves for the same viewer over the same rows.
+ * - `pin` — the paper pin (Workflow and Timeline graphs T12, 29.113): the notes
+ *   this viewer may read that are attached to the ticket (homed in the card's
+ *   workspace, live, in a live home project, admitted by `visibleNotesWhere`)
+ *   and the attachments the ticket owns there, as two counts. The list route adds
+ *   it to every card, zeros included, after `assembleListCards`; the other list
+ *   reads that share that assembler leave it off, which is why it is optional.
  */
 export type ListCard = TicketCard & {
   typeRank: number;
@@ -410,7 +417,16 @@ export type ListCard = TicketCard & {
   stateName: string;
   assignedProvenance: AssignmentProvenance | null;
   hasRestrictedParent: boolean;
+  /**
+   * The paper pin (Workflow and Timeline graphs, TG-11 and TV-10): the notes THIS viewer may read in the card's workspace that
+   * are attached to its ticket, and the attachments it owns there. The list route sends it on every card (`routes/list.ts`,
+   * `read/pin-counts.ts`); it is optional in the TYPE only because `assembleListCards` (the other list reads share it) omits it.
+   */
+  pin?: PinCounts;
 };
+
+/** How many notes and attachments a ticket has, counted for one viewer (the paper pin, TG-11). */
+export type PinCounts = { notes: number; attachments: number };
 
 export type ListGroup = { key: string; label: string; cards: ListCard[] };
 
@@ -465,6 +481,11 @@ export type SearchHit = {
    * (A, B, C). A query that matches two columns is answered by the first of
    * them, stated here so the order is a rule rather than an accident of how the
    * CASE happened to be written.
+   *
+   * In `mode=meaning` (Knowledge Graph spec D Task 2) it names the column of the
+   * ticket's NEAREST chunk instead: chunk 0 is the title, its other chunks the
+   * description, and a comment's chunk the comment — the same three words, and
+   * no precedence, because one chunk is nearest.
    */
   matchedIn: 'title' | 'description' | 'comment';
 };
@@ -521,6 +542,11 @@ export type SearchResponse = {
    */
   corrected?: string[];
 };
+
+/** Knowledge Graph spec D §5.1 `similar`: one nearest item, by meaning. `score` is cosine similarity (1 = same direction). */
+export type SimilarHit = { kind: 'ticket' | 'note'; id: string; title: string; score: number };
+/** `GET /v1/workspaces/:workspaceId/similar?item=<kind>:<id>&k=<1..20>`: the item asked about, and its nearest visible items. */
+export type SimilarResponse = { workspaceId: string; item: { kind: 'ticket' | 'note'; id: string }; hits: SimilarHit[] };
 
 export type MyWorkResponse = {
   workspaceId: string;
@@ -729,6 +755,26 @@ export type HomeResponse = {
   counts: { tickets: number; open: number; pastDue: number; dueSoon: number; members: number | null; notes: number };
   ids: Record<HomeNumberKey, string[]>;
 };
+
+/**
+ * The attention strip's `show` filter (my-work-global, spec D2): which of the
+ * viewer's tickets "Needs your attention" covers. A ticket qualifies when it
+ * matches ANY selected member, and the visibility predicate still bounds every
+ * member, so the filter only ever narrows.
+ *
+ * - `created` — the viewer created it (`proj_tickets.created_by`);
+ * - `assigned` — it is assigned to the viewer;
+ * - `ws-admin` — every ticket in a workspace where the viewer is `owner` or `admin`;
+ * - `project-admin` — every ticket in a project the viewer administers.
+ *
+ * On the wire it is `?show=` with a comma-separated set. The per-workspace route
+ * with NO `show` keeps its all-visible answer; the UI and MCP default is
+ * `created,assigned`.
+ */
+export type AttentionShow = 'created' | 'assigned' | 'ws-admin' | 'project-admin';
+
+/** Every `AttentionShow` member, spelled exactly as `?show=` carries it. */
+export const ATTENTION_SHOW_VALUES: readonly AttentionShow[] = ['created', 'assigned', 'ws-admin', 'project-admin'];
 
 /**
  * ## The builder's read surface (Plan 5 Task 9b)

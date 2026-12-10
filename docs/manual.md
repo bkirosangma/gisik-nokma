@@ -134,7 +134,7 @@ There is a small bar across the top of nearly every screen. Inside a workspace i
 
 - **Gisik Nokma** — the logo at the far left. It takes you to **Home**: your workspace's numbers and its Knowledge Graph.
 - **Workspaces** — the list of every workspace you are in.
-- **My work** — the tickets assigned to you.
+- **My work** — your tickets from every workspace you are in, on one page.
 - **Drafts** — the tickets you saved as drafts in this workspace, with how many there are. Only you can
   see them (§5).
 - **Members** — the people in this workspace, and what they are.
@@ -161,7 +161,7 @@ avatar**, so **Help** and **Account** stay in the bar as plain links rather than
 On a phone, and on a tablet or any window up to about 1024 pixels wide, the links leave the top of the
 screen and become a **bar along the bottom**: the places you use most, then **More**. **More** opens a
 sheet with everything the bar does not carry — including the workspace's last project, set apart with its
-**Last project:** label — and **Settings**, **Account** and **Help**.
+**Last project:** label — and **Settings**, **Account** and **Help**. Unlike the top bar, the bottom bar offers **My work** even with no workspace open, since My work covers every workspace you are in.
 
 The bar is yours to arrange. Press **Edit bottom bar**, the last row of **More**, to choose which places
 the bar carries and in what order; **Reset to default** puts it back. The product remembers your choice.
@@ -191,6 +191,20 @@ the contents list to jump to it, or just keep scrolling.
   the page until you clear the box, which puts you back at the place you were reading. On a phone the
   matches appear inside the panel; picking one closes it and takes you to that entry, wherever you were
   on the page.
+
+### Home
+
+Click **Gisik Nokma** at the far left of the bar to come home. Home shows six numbers for your workspace —
+**Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** — counting only what you can see,
+and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything
+else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first.
+
+The note under the numbers says how many are lit. Items further out than the graph shows are counted there too,
+with **Show more hops** to bring them in (up to four hops). **Start from** puts the workspace, or you, at the
+centre of the graph; the numbers stay the workspace's either way.
+
+On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does
+everywhere on a phone, so there is no Show more hops.
 
 ### Light or dark
 
@@ -546,7 +560,7 @@ words are kept exactly as you typed them, so check what you typed if you are fus
 ### What you can change afterwards
 
 Open a ticket by clicking it on any of the ticket tabs — the Backlog, Board, List, Calendar or Timeline. You
-get a panel with three tabs: **Details**, **History** and **Attachments**.
+get a panel with four tabs: **Details**, **History**, **Attachments** and **Knowledge Graph** (§17).
 
 On the Details tab you can do **six things**:
 
@@ -1107,7 +1121,7 @@ Ctrl and scroll, or a pinch) to zoom about the spot you point at. The arrow keys
 A bar again needs both a start and a needed-by, and it ends on the real day of the needed-by. A thin line
 marks today. Tickets that share a day are stacked in rows, and each bar shows its ticket's key. On a phone the chart turns so that time runs down the page.
 Scroll to a stretch with nothing on it and a pill reads *"Nothing in view"* with **Jump to the previous
-bar** and **Jump to the next bar**.
+bar** and **Jump to the next bar**. A small paper pin on a bar means the ticket has a note you can read or an attachment, and the bar's hover text says how many.
 
 Anything with only one date, no dates, or a contradiction goes into a list beside the chart headed
 *"Not on the timeline yet"*, with a count. The sentence under the heading says what to do: *"These
@@ -1251,6 +1265,11 @@ since 10 Jul, past the 7-day staleness threshold."* or *"due 5 Oct (in 4 days)"*
 **If nothing needs attention, the strip does not appear at all.** No box, no "all caught up" message,
 nothing. That is deliberate — an empty box headed "Needs your attention" reads like an all-clear you did
 not earn. A blank space there is the normal way of saying "nothing needs you right now".
+
+**On the website's My work page, one line takes the strip's place instead:** *"Nothing needs your attention for"*
+and the chips you have selected. It answers for those chips only, never for everything you could see, and
+**it is left out whenever a workspace could not say what needs your attention**: that workspace's refusal shows
+instead, so a failure never reads as an all-clear.
 
 **Changing the thresholds:** if you are the owner or an admin you can change both numbers — how long
 "sitting too long" is, and how far ahead "due soon" looks. Both default to seven days, and if nobody
@@ -1469,6 +1488,11 @@ It is a drawing canvas. Each state is a box. **Add state** makes a new one. Each
 **To connect two states, drag from the edge of one box to the edge of another.** That makes an arrow,
 which means "a ticket can go this way".
 
+**Or press Add transition.** It opens a small form: pick where the arrow starts under **From** (a state,
+or **Any state** for a move allowed from anywhere) and where it ends under **To**, then press **Add**. If
+that arrow already exists, or you picked the same state twice, the form says so and **Add** stays greyed
+out. The new arrow is selected, so its rules are right there to edit.
+
 **The canvas opens showing the whole drawing**, zoomed out as far as it needs to be to fit (never past a
 quarter size). After you have panned or zoomed, the **Fit to screen** button at the bottom left brings
 the whole drawing back. The tick boxes on a state are big enough to tap, and when one is stuck on, the
@@ -1481,8 +1505,19 @@ rules, **Add rule** and **Delete transition**. Only one row is open at a time �
 the first — and pressing the open row closes it. It is the same thing as clicking a box or an arrow on the
 canvas: click one and its row opens in the list, open a row and its box or arrow lights up on the canvas.
 An arrow can be clicked anywhere along its line, whether or not it carries any conditions. On a wide
-screen the column stays beside the canvas and scrolls by itself when it is longer than the window, so
-the canvas and the page do not move while you read down it.
+screen (outside full screen, below) the column stays beside the canvas and scrolls by itself when it is
+longer than the window, so the canvas and the page do not move while you read down it.
+
+**Full screen gives the drawing the whole window.** Press **Full screen**, at the top or in the canvas's
+top-right corner, and the editor covers the window, keeping your zoom and where you were. The controls
+float in one row along the top: the name, **Add state**, **Add transition**, zoom, **Tidy**, **Issues**
+(with the number of problems that stop you publishing), **Publish** and **Exit full screen**; on a
+narrower window zoom and Tidy are under **More**. The left-hand column is not shown. In its place a panel
+on the right opens when you click a box or an arrow, or press **Issues**; its tabs are **Selection**,
+**States & transitions**, **System rules** and **Issues**, and you can drag its left edge to make it wider
+or narrower. **Escape** closes one thing at a time: an open menu or the publishing dialog first, then the panel, then full screen.
+Switching full screen on or off leaves a publish you have started open, with the destinations you picked.
+A reload keeps you in full screen until you exit it. On a phone the panel rises from the bottom instead.
 Two moves are listed at the bottom of **Transitions** but cannot be opened, because every workflow has
 them and nobody can change them: **Start** (out of the Backlog) and **Send to Backlog**.
 
@@ -1571,7 +1606,7 @@ you.
    missed: *"Every dropped state needs a destination."* If it cannot even count how many tickets are in a
    state it says "unavailable" next to the count and **still makes you decide** — it will not let you
    skip it.
-4. Confirm.
+4. Confirm, or press **Cancel** (or Escape) to stop without publishing.
 
 Publishing again makes version 2, and **tickets created under version 1 stay on version 1** unless they
 are moved across. Renaming a state without removing it publishes with none of this extra step.
@@ -1853,7 +1888,7 @@ no undo.
 
 A note is a page of writing that belongs to a workspace or a project — not to a ticket. Use one for
 anything that is not a single piece of work: a maintenance log, a parts list, a write-up you want to
-keep even after the ticket it came from is closed. A note can be attached to a ticket as well, but it does
+keep even after the ticket it came from is closed. A note can be attached to a ticket of its own workspace as well, but it does
 not have to be, and attaching it does not make it that ticket's property.
 
 Notes have their own place: **Notes** in the left-hand nav, immediately above **Inbox**. Click it and
@@ -2045,7 +2080,7 @@ A deleted note goes into a **Deleted** group on the Notes page, with a **Restore
 see your own there, and an owner or admin sees everyone's. Restoring it brings it back exactly as it
 was; while deleted, the note is read-only for everyone, its own author included.
 
-**Deleting a note:** open it and press **Delete…** beside **History** — only the note's author, a
+**Deleting a note:** open it and press **Delete…** beside **History** and **Knowledge Graph** — only the note's author, a
 workspace admin or the owner sees it. The same confirmation a ticket's delete uses opens, with its
 **Delete permanently** switch. A deleted note shows a banner on its own page; **Restore** there brings
 it back, and if the server refuses (for example because the note is marked for permanent deletion
@@ -2085,7 +2120,7 @@ Three things are worth knowing before you press it:
   read-only choice and no picking one workspace.
 - **It can never do more than you can.** A ticket you cannot see, it cannot see. A move your role does not
   allow is refused for the assistant in the same words it would be refused for you.
-- **Every change it makes is recorded under your name**, like any other change in the ticket's history — adding
+- **Every change it makes is recorded under your name**: the ticket's history shows it as **Assistant, for** your name, like any other change in the ticket's history — adding
   someone as a guest included. The exceptions are your own settings: muting a kind of notification, or marking
   notifications read, changes a preference and leaves no history entry.
 
@@ -2220,3 +2255,157 @@ it has gone about three months without being used. Nothing is lost. Press the bu
 **Allow** page again; it is the same as the first time.
 
 Day to day you never see any of this: the permission renews itself every time the assistant is used.
+
+---
+
+## §17 — The Knowledge Graph
+
+### What the Knowledge Graph shows
+
+The Knowledge Graph puts one ticket or note in the middle and draws what is linked to it around it: the
+tickets it blocks, relates to or duplicates, its parent and subtasks, the notes attached to it, the tickets
+and notes that mention it in their text, its project and workspace, and the people on it. Each link is a line
+between two items, and each kind of link has its own colour.
+
+It is a way of looking at your work, not a place where work is kept. Everything on it comes from the tickets
+and notes themselves, so it changes when they do, and it shows only what you could open anyway.
+
+### Where to find it
+
+- **On a ticket:** open the ticket and choose **Knowledge Graph**, the fourth tab beside **Details**,
+  **History** and **Attachments**. The ticket is in the middle.
+- **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the
+  **⋯** menu there). The graph opens in a panel with the note in the middle; close the panel to go back to
+  the note. Opening a ticket from it closes the panel and opens the ticket over the note.
+
+### Rings and the fog
+
+Items sit on rings around the middle. The first ring is everything linked to it directly, the second is
+everything linked to those, and so on; each step out is one **hop**.
+
+Past the last clear ring is **the fog**: small grey dots and faint lines for what is one more hop away. Nothing
+in the fog can be clicked. To bring it in, select an item near the edge and centre on it, or raise **Hops**.
+
+The line above the graph counts what you are looking at: how many items are within reach, how many more are
+in the fog, and how many are outside the scope you picked. When a lot is linked, the 500 nearest items are
+drawn clearly and the rest go into the fog; a button at the bottom left says how many are further out and
+how to reach them.
+
+### Moving around, hops and keys
+
+- **Click** an item to select it. The panel beside the graph (on a phone, a card under it) shows what it is,
+  its main facts, its direct links grouped by kind, and a button that opens it: **Open ticket**, **Open note**,
+  **Open board** or **Open workspace**. People and concepts have no page of their own to open. A concept's
+  panel shows its items and its links instead, who created it, and a **History** of its changes (§18); if you
+  may change it, each item and link has a **Remove** button, and the concept a **Rename** and a **Delete**. While
+  you rename it or answer Delete's question, **Escape** cancels that instead of going back. A suggested concept
+  offers **Confirm**, with a name you can change, and **Reject**.
+- **Double-click** an item, or select it and press **Center on** and its name, to put it in the middle. The
+  one you left goes onto the trail at the top left; **Back** or the Esc key returns to it.
+- **Hover** an item to fade everything that is not linked to it. **Hover a line** to read what it means — for
+  example, that one ticket blocks another — and **click it** to see both ends and who added it and when.
+- **Scroll or pinch** to zoom and **drag** to move around; the buttons in the corner zoom in, zoom out and fit
+  the whole graph back in.
+- **Hops**, above the graph on a computer, sets how many rings are clear: 1 to 4, or **Everything**. It starts
+  at 2. On a phone the graph always shows one clear ring, and the next is fog.
+- **Keys:** 1 to 4 set the hops, C centres on the selected item, and Esc goes back.
+
+Under the graph, **Linked to** and the centre's name lists the same items as text, ring by ring. It works with
+the keyboard and a screen reader, and each row selects or opens its item.
+
+### Choosing what it shows
+
+- **Link types.** One button per kind of link — **Parent and subtasks**, **Blocks**, **Relates to**,
+  **Duplicates**, **Attached notes**, **Links in text**, **People** and **Concepts** — each with how many
+  there are; Home's graph, centred on a workspace, also has **Projects** first. Press one to hide that kind
+  of link; a hidden kind is not followed further out either.
+- **Scope.** **Workspaces** and **Projects** choose where the graph looks. It starts with the workspace you are
+  in and all its projects. An item outside the scope stays in the fog, and the list under the graph says how
+  many are outside.
+- **Semantic layer.** Concepts are the topics the app finds across your tickets and notes, and the links it
+  suggests between them. **Off** hides the concepts, their links and the suggestions, and the **Concepts**
+  button goes away; it also hides the **Concepts** row on tickets and notes (§18). It only changes what you see on this browser: nothing is saved to a ticket, and nobody
+  else's view changes. It starts **On**, and the browser remembers your choice.
+
+On a phone, the scope, the link types and the semantic layer fold into one **Scope and links** button.
+
+### Removing a link from the graph
+
+Click a **Blocks**, **Relates to** or **Duplicates** line, then **Remove link**. The link goes from both
+tickets, as if you had removed it in the ticket's **Links** section, and **Undo** puts it back. If you are not
+allowed to change that link, the panel says why and nothing changes.
+
+The panel also says who added a link and when. A link your assistant added (§16) ends with **via an
+assistant**; in the ticket's History the same change reads **Assistant, for** your name.
+
+A ticket with no links yet says so in the middle of the graph and offers **Add link**, which takes you to the
+ticket's **Details** tab, where links are added.
+
+## §18 — Concepts and suggestions
+
+### What a concept is
+
+A concept is a named topic that ties together tickets and notes about the same thing — for example, *Scroll
+position on phone sheets* holding three tickets and the note where someone worked out why. Putting a ticket or
+a note in a concept changes nothing about it: it keeps its project, its links and its own history. In the
+Knowledge Graph a concept is a teal pill linked to each of its items (§17).
+
+### Who sees a concept
+
+You see a concept only if you can see every ticket and note in it. If even one of its items is one you cannot
+open (in a project you are not in, or private to someone else), the concept is hidden from you altogether: you
+are never shown a concept with some of its items quietly missing. A ticket or note in the trash leaves its
+concepts while it is there, and is back in them when it is restored.
+
+Guests can see the concepts they are allowed to, but cannot change them.
+
+### The Concepts row
+
+A ticket's **Details** shows a **Concepts** row directly above **Notes**, and a note shows one under its
+byline: one pill for each concept the ticket or note is in. A ticket or note in no concept has no row.
+
+- **Press a concept's name** to open the Knowledge Graph, where the concept sits next to the ticket or note.
+- **The cross at the end of a pill** takes the ticket or note out of that concept (a screen reader names it
+  **Remove from concept** and the concept's name). The pill goes at once, and **Undo** in the message that
+  follows puts it back. Removing changes nothing else about the ticket or note, and the concept stays.
+
+If the change is not allowed, the pill comes back and the page says why.
+
+### A concept's history
+
+Select a concept in the Knowledge Graph and open **History** in its panel to see every change made to it: who
+created it, renamed it or changed its summary, which tickets and notes were added or removed, and when. A
+ticket or note that is no longer in the concept, or that you cannot see, is called "a ticket" or "a note"
+there, never by its name.
+
+### Suggestions
+
+The app looks for groups of tickets and notes that are about the same thing and offers each group as a
+**Suggested** concept. It works them out itself, overnight and after a lot of changes, from what each group of
+people can see; no assistant is asked. In the Knowledge Graph a suggestion is a dashed pill.
+
+Select a suggestion to see what it would hold. **Confirm** turns it into a concept, with a name you can change
+first; if the new concept would be hidden from some people (because they cannot see every item in it), the panel
+says how many of the workspace's members will still see it. **Reject** dismisses it, and the same group is not
+suggested again unless more than half of it changes. A suggestion puts nothing in a concept until somebody
+presses **Confirm**. Suggestions are shown to members, not to guests.
+
+### The semantic layer switch
+
+The Knowledge Graph's **Semantic layer** switch (§17) shows or hides concepts and suggestions on this browser.
+**Off** also hides the Concepts row on tickets and notes. It changes what you see, never the data: no concept
+is removed, nothing is saved to a ticket or note, and nobody else's view changes. It starts **On**.
+
+### Concepts and your assistant
+
+An assistant you have connected (§16) can work with concepts too, with your permissions:
+
+- `list_concepts` and `get_concept` read the concepts you can see;
+- `manage_concept` creates, renames, describes, merges and deletes a concept (merging and deleting need the
+  concept's exact name first);
+- `tag_items` puts tickets and notes into a concept or takes them out, and asks first if adding one would hide
+  the concept from some people;
+- `link_concepts` marks one concept as broader than another, or two as related;
+- `review_suggestions` and `resolve_suggestion` read the suggestions and confirm or reject one.
+
+In a concept's **History**, a change your assistant made reads **Assistant, for** your name.

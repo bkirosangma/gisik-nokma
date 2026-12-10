@@ -47,10 +47,12 @@ import {
   type EditorSlotComponent,
   type EditorSlotSubmission,
   type EditorSlotUpload,
+  type KnowledgeGraphSlotComponent,
 } from './editor-slot.js';
 import { HistoryList } from './history-list.js';
 import { formatRollup } from './rollup-text.js';
 import { TicketLinksSection } from './ticket-links-section.js';
+import { ConceptsRow } from './concepts-row.js';
 import { TicketNotesSection } from './ticket-notes-section.js';
 import { LinkedFromSection, linkedFromHref } from './linked-from-section.js';
 import { ReopenDialog } from './reopen-dialog.js';
@@ -233,8 +235,20 @@ export type TicketSheetProps = {
    * controls — the permission gate decides what commits.
    */
   canModerateComments?: boolean;
+  /**
+   * The viewer may take this ticket out of a concept (Knowledge Graph spec D §3.3: a member may, a guest reads only).
+   * The host reads it off the viewer's workspace role; the sheet has no role of its own to read. Absent = false: the
+   * Concepts row shows its pills with no Remove, so a host that cannot resolve the role never offers a guest a button
+   * the ingest door refuses (`check-concept.ts`). Whether an editor is mounted plays no part.
+   */
+  canChangeConcepts?: boolean;
   onClose: () => void;
   editorSlot?: EditorSlotComponent;
+  /**
+   * The Knowledge Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the web
+   * passes `TicketGraphTab`. Absent = no tab: the sheet keeps its three (16.81's first mount).
+   */
+  knowledgeGraphSlot?: KnowledgeGraphSlotComponent;
   uploadEvidence?: (file: File) => Promise<{ attachmentId: string }>;
   /**
    * The ticket's files — what `DataSourceQuery.getTicketAttachments` reads.
@@ -738,8 +752,10 @@ export function TicketSheet({
   hint,
   currentUserId,
   canModerateComments,
+  canChangeConcepts,
   onClose,
   editorSlot,
+  knowledgeGraphSlot,
   uploadEvidence,
   attachments,
   attachmentsUnavailable,
@@ -760,7 +776,8 @@ export function TicketSheet({
   assignOutsider,
 }: TicketSheetProps) {
   const EditorSlot = editorSlot ?? PlainTextEditorSlot;
-  const [tabChosen, setTab] = useState<'details' | 'history' | 'attachments'>('details');
+  const KnowledgeGraphSlot = knowledgeGraphSlot;
+  const [tabChosen, setTab] = useState<'details' | 'history' | 'attachments' | 'graph'>('details');
   // Unit 5(b), owner: "I thought we already made the attachment feature but
   // i dont see where we can attach files in our build" — the Attachments
   // tab's own "Attach a file" (prototype `addFile`, `desktop.dc.html:1363-
@@ -2929,7 +2946,7 @@ export function TicketSheet({
    *
    * ## A crumb is drawn only for a KNOWN name, and that is a correction
    *
-   * My first cut printed the ID for `null`, on `my-work.tsx:226-234`'s rule
+   * My first cut printed the ID for `null`, on `my-work.tsx:300-310`'s rule
    * ("id-only rather than blank") for a withdrawn name. **That rule does not
    * transfer, and the difference is the data, not the taste.** There,
    * `WorkItem.projectName === null` is a SERVED answer: the server sends the
@@ -3958,7 +3975,16 @@ export function TicketSheet({
           of drawing a third surface was open, and **the owner ruled it IN on
           2026-09-22** (spec decision 5 — *"add the Attachments tab"*). So the
           tab is BUILT rather than assumed, and `16.81`'s count moved 2 → 3 in
-          the same change. */}
+          the same change.
+
+          Spec C §1: a FOURTH tab, `Knowledge Graph`, when the host passes
+          `knowledgeGraphSlot`; 16.81 counts both mounts (three without the slot,
+          four with it, 27.341).
+
+          kg-walk-fixes-2 (release walk part 2, P2-1; cases 27.680–27.686): every label stays on ONE line
+          (`.gn-ticket-sheet__sections`, `ui.css`), so "Knowledge Graph" no longer breaks under neo's selected bar. On a
+          phone the four are wider than the sheet, so the track scrolls inside itself (`fade` cues the hidden side) and
+          `keepSelectedInView` brings the chosen tab wholly into view; the sheet's body never scrolls sideways. */}
       {isDraft ? (
         <div className="gn-draft-banner" role="group" aria-label={DRAFT_PILL_LABEL}>
           <p className="gn-draft-banner__text">{DRAFT_BANNER}</p>
@@ -3981,10 +4007,14 @@ export function TicketSheet({
           // Drafts T8: History is not a tab on a draft (spec §12.3).
           ...(isDraft ? [] : [{ value: 'history' as const, label: 'History' }]),
           { value: 'attachments', label: 'Attachments' },
+          ...(KnowledgeGraphSlot !== undefined ? [{ value: 'graph' as const, label: 'Knowledge Graph' }] : []),
         ]}
         value={tab}
         onChange={setTab}
         aria-label="Ticket sections"
+        className="gn-ticket-sheet__sections"
+        fade
+        keepSelectedInView
       />
 
       {/*
@@ -4730,12 +4760,27 @@ export function TicketSheet({
           </section>
 
           {/*
-            THE NOTES SECTION — Subtasks → Notes → Comments, the prototype's
-            own order (spec §10.1). `canEdit` is `editorSlot !== undefined`,
-            the same expression `canEditDescription` below uses for the same
-            reason: no client-side edit flag exists, and the ingest door is
-            the one place that actually knows.
+            THE CONCEPTS ROW, THEN THE NOTES SECTION — Subtasks → Concepts →
+            Notes → Comments. Subtasks → Notes → Comments is the prototype's
+            own order (spec §10.1); the Concepts row is Knowledge Graph spec
+            D §6's (KG-D Task 9), directly above Notes, and draws nothing while
+            the semantic layer is off or the ticket is in no concept. Its name
+            opens the Knowledge Graph tab, where the concept sits on the
+            ticket's first ring. The row's `readOnly` is the host's
+            `canChangeConcepts` (the viewer's workspace role: a guest reads
+            only, spec D §3.3), never `editorSlot`: every web host mounts an
+            editor for every viewer, so "no editor" never meant "a guest".
+            Notes' `canEdit` below is still `editorSlot !== undefined`.
           */}
+          <ConceptsRow
+            workspaceId={workspaceId}
+            item={{ kind: 'ticket', id: ticketId }}
+            dataSource={dataSource}
+            make={make}
+            onRefusal={(r) => setServerRefusal(r)}
+            readOnly={canChangeConcepts !== true}
+            {...(KnowledgeGraphSlot === undefined ? {} : { onOpenConcept: () => setTab('graph') })}
+          />
           <TicketNotesSection
             dataSource={dataSource}
             workspaceId={workspaceId}
@@ -4866,6 +4911,15 @@ export function TicketSheet({
             message={attachRefusals.join(' ')}
             tone="danger"
             onDismiss={() => setAttachRefusals([])}
+          />
+        </div>
+      ) : tab === 'graph' && KnowledgeGraphSlot !== undefined ? (
+        <div className="gn-ticket-sheet__graph">
+          <KnowledgeGraphSlot
+            workspaceId={workspaceId}
+            ticketId={ticketId}
+            onOpenTicket={onOpenTicket}
+            onShowLinks={() => setTab('details')}
           />
         </div>
       ) : tab === 'attachments' ? (

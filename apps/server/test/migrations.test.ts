@@ -224,14 +224,14 @@ describe('createPool session timezone (falsifiable)', () => {
 
 /**
  * 29.425 (wtg2 fold-version writer token, planner ruling F 2026-10-05; `test-cases/29-workflow-timeline-graphs.md`):
- * `1792100300000_snapshots-write-token.sql` goes down and up. Down drops the demoting trigger, its function and
+ * `1792800300000_snapshots-write-token.sql` goes down and up. Down drops the demoting trigger, its function and
  * `write_token`, and puts `created_at`'s default back to `now()`, while the migration before it (`fold_version`, T9)
  * stays; up brings all of it back, and a token-less update of a ticket row is demoted again. The behaviour itself is
  * 29.420-29.427 in `test/sync/bootstrap.test.ts`.
  */
 describe('29.425 the snapshots write-token migration', () => {
   const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
-  const WRITE_TOKEN_MIGRATION = '1792100300000_snapshots-write-token';
+  const WRITE_TOKEN_MIGRATION = '1792800300000_snapshots-write-token';
 
   async function shape(pool: pg.Pool): Promise<{ defaults: Record<string, string | null>; triggers: string[]; functions: string[] }> {
     const columns = await pool.query<{ column_name: string; column_default: string | null }>(

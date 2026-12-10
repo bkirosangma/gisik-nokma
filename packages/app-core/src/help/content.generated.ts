@@ -710,7 +710,7 @@ export const HELP_CONTENT: HelpContent = [
                 },
                 {
                   "kind": "text",
-                  "text": " — the tickets assigned to you."
+                  "text": " — your tickets from every workspace you are in, on one page."
                 }
               ],
               [
@@ -931,7 +931,15 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": "."
+                    "text": ". Unlike the top bar, the bottom bar offers "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My work"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " even with no workspace open, since My work covers every workspace you are in."
                   }
                 ]
               },
@@ -1102,6 +1110,111 @@ export const HELP_CONTENT: HelpContent = [
                       "text": ") and the matches replace the page until you clear the box, which puts you back at the place you were reading. On a phone the matches appear inside the panel; picking one closes it and takes you to that entry, wherever you were on the page."
                     }
                   ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "home",
+            "title": "Home",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Click "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Gisik Nokma"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " at the far left of the bar to come home. Home shows six numbers for your workspace — "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Tickets"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Open"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Past due"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Due in N days"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Members"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Notes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " — counting only what you can see, and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The note under the numbers says how many are lit. Items further out than the graph shows are counted there too, with "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Show more hops"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " to bring them in (up to four hops). "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Start from"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " puts the workspace, or you, at the centre of the graph; the numbers stay the workspace's either way."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does everywhere on a phone, so there is no Show more hops."
+                  }
                 ]
               }
             ]
@@ -3397,7 +3510,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "Open a ticket by clicking it on any of the ticket tabs — the Backlog, Board, List, Calendar or Timeline. You get a panel with three tabs: "
+                    "text": "Open a ticket by clicking it on any of the ticket tabs — the Backlog, Board, List, Calendar or Timeline. You get a panel with four tabs: "
                   },
                   {
                     "kind": "bold",
@@ -3413,7 +3526,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " and "
+                    "text": ", "
                   },
                   {
                     "kind": "bold",
@@ -3421,7 +3534,15 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": "."
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge Graph"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (§17)."
                   }
                 ]
               },
@@ -6606,7 +6727,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": "."
+                    "text": ". A small paper pin on a bar means the ticket has a note you can read or an attachment, and the bar's hover text says how many."
                   }
                 ]
               },
@@ -7507,6 +7628,35 @@ export const HELP_CONTENT: HelpContent = [
                   {
                     "kind": "text",
                     "text": " No box, no \"all caught up\" message, nothing. That is deliberate — an empty box headed \"Needs your attention\" reads like an all-clear you did not earn. A blank space there is the normal way of saying \"nothing needs you right now\"."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "On the website's My work page, one line takes the strip's place instead:"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Nothing needs your attention for\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and the chips you have selected. It answers for those chips only, never for everything you could see, and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "it is left out whenever a workspace could not say what needs your attention"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ": that workspace's refusal shows instead, so a failure never reads as an all-clear."
                   }
                 ]
               },
@@ -8496,6 +8646,59 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "bold",
+                    "text": "Or press Add transition."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " It opens a small form: pick where the arrow starts under "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "From"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (a state, or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Any state"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " for a move allowed from anywhere) and where it ends under "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "To"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", then press "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". If that arrow already exists, or you picked the same state twice, the form says so and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " stays greyed out. The new arrow is selected, so its rules are right there to edit."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
                     "text": "The canvas opens showing the whole drawing"
                   },
                   {
@@ -8569,7 +8772,132 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": ". Only one row is open at a time — opening another closes the first — and pressing the open row closes it. It is the same thing as clicking a box or an arrow on the canvas: click one and its row opens in the list, open a row and its box or arrow lights up on the canvas. An arrow can be clicked anywhere along its line, whether or not it carries any conditions. On a wide screen the column stays beside the canvas and scrolls by itself when it is longer than the window, so the canvas and the page do not move while you read down it. Two moves are listed at the bottom of "
+                    "text": ". Only one row is open at a time — opening another closes the first — and pressing the open row closes it. It is the same thing as clicking a box or an arrow on the canvas: click one and its row opens in the list, open a row and its box or arrow lights up on the canvas. An arrow can be clicked anywhere along its line, whether or not it carries any conditions. On a wide screen (outside full screen, below) the column stays beside the canvas and scrolls by itself when it is longer than the window, so the canvas and the page do not move while you read down it."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Full screen gives the drawing the whole window."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " Press "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Full screen"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", at the top or in the canvas's top-right corner, and the editor covers the window, keeping your zoom and where you were. The controls float in one row along the top: the name, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add state"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add transition"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", zoom, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Tidy"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Issues"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (with the number of problems that stop you publishing), "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Publish"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Exit full screen"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; on a narrower window zoom and Tidy are under "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "More"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". The left-hand column is not shown. In its place a panel on the right opens when you click a box or an arrow, or press "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Issues"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; its tabs are "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Selection"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "States & transitions"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "System rules"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Issues"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", and you can drag its left edge to make it wider or narrower. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Escape"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " closes one thing at a time: an open menu or the publishing dialog first, then the panel, then full screen. Switching full screen on or off leaves a publish you have started open, with the destinations you picked. A reload keeps you in full screen until you exit it. On a phone the panel rises from the bottom instead. Two moves are listed at the bottom of "
                   },
                   {
                     "kind": "bold",
@@ -9026,7 +9354,15 @@ export const HELP_CONTENT: HelpContent = [
                   [
                     {
                       "kind": "text",
-                      "text": "Confirm."
+                      "text": "Confirm, or press "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Cancel"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " (or Escape) to stop without publishing."
                     }
                   ]
                 ]
@@ -10192,7 +10528,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "A note is a page of writing that belongs to a workspace or a project — not to a ticket. Use one for anything that is not a single piece of work: a maintenance log, a parts list, a write-up you want to keep even after the ticket it came from is closed. A note can be attached to a ticket as well, but it does not have to be, and attaching it does not make it that ticket's property."
+                    "text": "A note is a page of writing that belongs to a workspace or a project — not to a ticket. Use one for anything that is not a single piece of work: a maintenance log, a parts list, a write-up you want to keep even after the ticket it came from is closed. A note can be attached to a ticket of its own workspace as well, but it does not have to be, and attaching it does not make it that ticket's property."
                   }
                 ]
               },
@@ -11346,6 +11682,14 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge Graph"
+                  },
+                  {
+                    "kind": "text",
                     "text": " — only the note's author, a workspace admin or the owner sees it. The same confirmation a ticket's delete uses opens, with its "
                   },
                   {
@@ -11563,7 +11907,15 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": ", like any other change in the ticket's history — adding someone as a guest included. The exceptions are your own settings: muting a kind of notification, or marking notifications read, changes a preference and leaves no history entry."
+                      "text": ": the ticket's history shows it as "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Assistant, for"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " your name, like any other change in the ticket's history — adding someone as a guest included. The exceptions are your own settings: muting a kind of notification, or marking notifications read, changes a preference and leaves no history entry."
                     }
                   ]
                 ]
@@ -12354,6 +12706,1073 @@ export const HELP_CONTENT: HelpContent = [
                   {
                     "kind": "text",
                     "text": "Day to day you never see any of this: the permission renews itself every time the assistant is used."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "17-the-knowledge-graph",
+        "title": "§17 — The Knowledge Graph",
+        "intro": [],
+        "entries": [
+          {
+            "id": "what-the-knowledge-graph-shows",
+            "title": "What the Knowledge Graph shows",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The Knowledge Graph puts one ticket or note in the middle and draws what is linked to it around it: the tickets it blocks, relates to or duplicates, its parent and subtasks, the notes attached to it, the tickets and notes that mention it in their text, its project and workspace, and the people on it. Each link is a line between two items, and each kind of link has its own colour."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "It is a way of looking at your work, not a place where work is kept. Everything on it comes from the tickets and notes themselves, so it changes when they do, and it shows only what you could open anyway."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "where-to-find-it",
+            "title": "Where to find it",
+            "blocks": [
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "On a ticket:"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " open the ticket and choose "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Knowledge Graph"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", the fourth tab beside "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Details"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "History"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Attachments"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". The ticket is in the middle."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "On a note:"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " press "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Knowledge Graph"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " under the note's title, beside "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "History"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " (on a phone it is in the "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "⋯"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " menu there). The graph opens in a panel with the note in the middle; close the panel to go back to the note. Opening a ticket from it closes the panel and opens the ticket over the note."
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "rings-and-the-fog",
+            "title": "Rings and the fog",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Items sit on rings around the middle. The first ring is everything linked to it directly, the second is everything linked to those, and so on; each step out is one "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "hop"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Past the last clear ring is "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "the fog"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ": small grey dots and faint lines for what is one more hop away. Nothing in the fog can be clicked. To bring it in, select an item near the edge and centre on it, or raise "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Hops"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The line above the graph counts what you are looking at: how many items are within reach, how many more are in the fog, and how many are outside the scope you picked. When a lot is linked, the 500 nearest items are drawn clearly and the rest go into the fog; a button at the bottom left says how many are further out and how to reach them."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "moving-around-hops-and-keys",
+            "title": "Moving around, hops and keys",
+            "blocks": [
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Click"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " an item to select it. The panel beside the graph (on a phone, a card under it) shows what it is, its main facts, its direct links grouped by kind, and a button that opens it: "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open ticket"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open note"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open board"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " or "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open workspace"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". People and concepts have no page of their own to open. A concept's panel shows its items and its links instead, who created it, and a "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "History"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " of its changes (§18); if you may change it, each item and link has a "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Remove"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " button, and the concept a "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Rename"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and a "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Delete"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". While you rename it or answer Delete's question, "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Escape"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " cancels that instead of going back. A suggested concept offers "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Confirm"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", with a name you can change, and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Reject"
+                    },
+                    {
+                      "kind": "text",
+                      "text": "."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Double-click"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " an item, or select it and press "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Center on"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and its name, to put it in the middle. The one you left goes onto the trail at the top left; "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Back"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " or the Esc key returns to it."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Hover"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " an item to fade everything that is not linked to it. "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Hover a line"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " to read what it means — for example, that one ticket blocks another — and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "click it"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " to see both ends and who added it and when."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Scroll or pinch"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " to zoom and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "drag"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " to move around; the buttons in the corner zoom in, zoom out and fit the whole graph back in."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Hops"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", above the graph on a computer, sets how many rings are clear: 1 to 4, or "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Everything"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". It starts at 2. On a phone the graph always shows one clear ring, and the next is fog."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Keys:"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " 1 to 4 set the hops, C centres on the selected item, and Esc goes back."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Under the graph, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Linked to"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and the centre's name lists the same items as text, ring by ring. It works with the keyboard and a screen reader, and each row selects or opens its item."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "choosing-what-it-shows",
+            "title": "Choosing what it shows",
+            "blocks": [
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Link types."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " One button per kind of link — "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Parent and subtasks"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Blocks"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Relates to"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Duplicates"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Attached notes"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Links in text"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "People"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Concepts"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — each with how many there are; Home's graph, centred on a workspace, also has "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Projects"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " first. Press one to hide that kind of link; a hidden kind is not followed further out either."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Scope."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Workspaces"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Projects"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " choose where the graph looks. It starts with the workspace you are in and all its projects. An item outside the scope stays in the fog, and the list under the graph says how many are outside."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Semantic layer."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Concepts are the topics the app finds across your tickets and notes, and the links it suggests between them. "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Off"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " hides the concepts, their links and the suggestions, and the "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Concepts"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " button goes away; it also hides the "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Concepts"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " row on tickets and notes (§18). It only changes what you see on this browser: nothing is saved to a ticket, and nobody else's view changes. It starts "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "On"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", and the browser remembers your choice."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "On a phone, the scope, the link types and the semantic layer fold into one "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Scope and links"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " button."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "removing-a-link-from-the-graph",
+            "title": "Removing a link from the graph",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Click a "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Blocks"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Relates to"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Duplicates"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " line, then "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Remove link"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". The link goes from both tickets, as if you had removed it in the ticket's "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Links"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " section, and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Undo"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " puts it back. If you are not allowed to change that link, the panel says why and nothing changes."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The panel also says who added a link and when. A link your assistant added (§16) ends with "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "via an assistant"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; in the ticket's History the same change reads "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Assistant, for"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " your name."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A ticket with no links yet says so in the middle of the graph and offers "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add link"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", which takes you to the ticket's "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Details"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " tab, where links are added."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "18-concepts-and-suggestions",
+        "title": "§18 — Concepts and suggestions",
+        "intro": [],
+        "entries": [
+          {
+            "id": "what-a-concept-is",
+            "title": "What a concept is",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A concept is a named topic that ties together tickets and notes about the same thing — for example, "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Scroll position on phone sheets"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " holding three tickets and the note where someone worked out why. Putting a ticket or a note in a concept changes nothing about it: it keeps its project, its links and its own history. In the Knowledge Graph a concept is a teal pill linked to each of its items (§17)."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "who-sees-a-concept",
+            "title": "Who sees a concept",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "You see a concept only if you can see every ticket and note in it. If even one of its items is one you cannot open (in a project you are not in, or private to someone else), the concept is hidden from you altogether: you are never shown a concept with some of its items quietly missing. A ticket or note in the trash leaves its concepts while it is there, and is back in them when it is restored."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Guests can see the concepts they are allowed to, but cannot change them."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "the-concepts-row",
+            "title": "The Concepts row",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A ticket's "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Details"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " shows a "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Concepts"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " row directly above "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Notes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", and a note shows one under its byline: one pill for each concept the ticket or note is in. A ticket or note in no concept has no row."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Press a concept's name"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " to open the Knowledge Graph, where the concept sits next to the ticket or note."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "The cross at the end of a pill"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " takes the ticket or note out of that concept (a screen reader names it "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Remove from concept"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and the concept's name). The pill goes at once, and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Undo"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " in the message that follows puts it back. Removing changes nothing else about the ticket or note, and the concept stays."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "If the change is not allowed, the pill comes back and the page says why."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "a-concept-s-history",
+            "title": "A concept's history",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Select a concept in the Knowledge Graph and open "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "History"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " in its panel to see every change made to it: who created it, renamed it or changed its summary, which tickets and notes were added or removed, and when. A ticket or note that is no longer in the concept, or that you cannot see, is called \"a ticket\" or \"a note\" there, never by its name."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "suggestions",
+            "title": "Suggestions",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The app looks for groups of tickets and notes that are about the same thing and offers each group as a "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Suggested"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " concept. It works them out itself, overnight and after a lot of changes, from what each group of people can see; no assistant is asked. In the Knowledge Graph a suggestion is a dashed pill."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Select a suggestion to see what it would hold. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Confirm"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " turns it into a concept, with a name you can change first; if the new concept would be hidden from some people (because they cannot see every item in it), the panel says how many of the workspace's members will still see it. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Reject"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " dismisses it, and the same group is not suggested again unless more than half of it changes. A suggestion puts nothing in a concept until somebody presses "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Confirm"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Suggestions are shown to members, not to guests."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "the-semantic-layer-switch",
+            "title": "The semantic layer switch",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "The Knowledge Graph's "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Semantic layer"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " switch (§17) shows or hides concepts and suggestions on this browser. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Off"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " also hides the Concepts row on tickets and notes. It changes what you see, never the data: no concept is removed, nothing is saved to a ticket or note, and nobody else's view changes. It starts "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "On"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "concepts-and-your-assistant",
+            "title": "Concepts and your assistant",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "An assistant you have connected (§16) can work with concepts too, with your permissions:"
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "code",
+                      "text": "list_concepts"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "code",
+                      "text": "get_concept"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " read the concepts you can see;"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "code",
+                      "text": "manage_concept"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " creates, renames, describes, merges and deletes a concept (merging and deleting need the concept's exact name first);"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "code",
+                      "text": "tag_items"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " puts tickets and notes into a concept or takes them out, and asks first if adding one would hide the concept from some people;"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "code",
+                      "text": "link_concepts"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " marks one concept as broader than another, or two as related;"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "code",
+                      "text": "review_suggestions"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "code",
+                      "text": "resolve_suggestion"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " read the suggestions and confirm or reject one."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "In a concept's "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "History"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", a change your assistant made reads "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Assistant, for"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " your name."
                   }
                 ]
               }
@@ -13363,7 +14782,15 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": ", lets you choose what the bar carries."
+                    "text": ", lets you choose what the bar carries. Unlike the top bar, it offers "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My work"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " even with no workspace open, because My work covers every workspace you are in."
                   }
                 ]
               }
@@ -15663,6 +17090,14 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge Graph"
+                  },
+                  {
+                    "kind": "text",
                     "text": " (its author, a workspace admin or the owner). It goes to the "
                   },
                   {
@@ -16436,7 +17871,15 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "If nothing needs attention, the strip does not appear at all — no box, no \"all caught up\" message, nothing. That is deliberate: an empty box headed \"Needs your attention\" reads like an all-clear you did not earn. A blank space there is the normal way of saying \"nothing needs you right now\"."
+                    "text": "If nothing needs attention, the strip does not appear at all — no box, no \"all caught up\" message, nothing. That is deliberate: an empty box headed \"Needs your attention\" reads like an all-clear you did not earn. A blank space there is the normal way of saying \"nothing needs you right now\". On the website's My work page one line takes its place, "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Nothing needs your attention for\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and the chips you have selected, and it is left out whenever a workspace could not say what needs your attention (its refusal shows instead)."
                   }
                 ]
               }

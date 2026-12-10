@@ -395,6 +395,20 @@ const GROUPS_ABSENCES: readonly ReplicaAbsence[] = [
 ];
 
 /**
+ * Knowledge Graph D Task 8 (and Task 9's `getItemConcepts`). Concepts and suggestions are online-only: `concept.*` events are withheld from replica
+ * streams (`audienceClassOf` → `'withheld'`, KG-D Task 3), and D4 (a concept reaches a reader only when they can see
+ * every live item in it) is decided at read time by the server, so a local answer would decide it on a stale copy.
+ */
+const CONCEPTS_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'ConceptView / ConceptHistory / SuggestionView[] / ConceptAudienceResponse / ConceptSummary[]',
+    because:
+      'the local replica holds no concept, suggestion or membership-count rows. Concept events are withheld from replica streams, and D4 is decided per reader at read time by the server, so any local answer would be a concept nobody may be allowed to see',
+    owner: 'Knowledge Graph spec D: online-only by design (the concept reads are server reads, KG-D Task 3)',
+  },
+];
+
+/**
  * Trash series Plan 3 (D9) NARROWED this entry rather than deleting it: the
  * replica now serves the last ONLINE answer (as `DeletedItemsFromCache`), but a
  * device that has never read the list online since then still has nothing it
@@ -497,6 +511,15 @@ const FLOW_ABSENCES: readonly ReplicaAbsence[] = [
     because:
       'a flow is every ticket reachable by leads_to links in both directions, with titles, keys, assignee names, other people\'s notes and attachment counts; this device holds what was already visible to it, no roster, no attachment counts and no notes of others, so a walk here would draw a partial flow as if it were whole',
     owner: 'Workflow graph plan: a local flow fold in the replica (packages/sync-client), not a /v1 route',
+  },
+];
+
+const HOME_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'HomeResponse (every number)',
+    because:
+      "Home's numbers are a COMPUTED server read over the viewer's visibility and the server's IST day (`classifyDue`); a count over the local replica would disagree with the graph it lights, and with the attention strip it must equal",
+    owner: 'Knowledge Graph spec E: Home is online only',
   },
 ];
 
@@ -615,6 +638,15 @@ const PREFERENCES_ABSENCES: readonly ReplicaAbsence[] = [
   },
 ];
 
+const MY_WORK_PREFERENCES_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'MyWorkPreferences (the whole document)',
+    because:
+      'my-work-global T2: the user-level My work document is a SERVER-OWNED per-user row (`user_my_work_preferences`), not a ledger event, so it is not in the event stream this replica mirrors and there is no such table locally. Answering DEFAULT_MY_WORK_PREFERENCES would be a default wearing the person\'s authority, and accepting a write it can never send would lose the choice silently. It is the per-workspace document\'s refusal above, for the same reasons',
+    owner: 'Plan 10: replicating user-level preference rows (a decision no task owns yet)',
+  },
+];
+
 /**
  * WHY A TICKET BORN OFFLINE IS IN SOME DOORS AND NOT OTHERS.
  *
@@ -707,6 +739,11 @@ export const OFFLINE_BORN_OMISSIONS: Readonly<Record<string, ReplicaAbsence>> = 
 export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> = {
   getMyWorkspaces: MY_WORKSPACES_ABSENCES,
   getGroups: GROUPS_ABSENCES,
+  getConcept: CONCEPTS_ABSENCES,
+  getConceptHistory: CONCEPTS_ABSENCES,
+  getSuggestions: CONCEPTS_ABSENCES,
+  getConceptAudience: CONCEPTS_ABSENCES,
+  getItemConcepts: CONCEPTS_ABSENCES,
   getDeletedItems: DELETED_ITEMS_NOT_CACHED,
   getMembers: MEMBERS_ABSENCES,
   getTicketAttachments: ATTACHMENTS_ABSENCES,
@@ -724,9 +761,12 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   getMyWork: MY_WORK_ABSENCES,
   getAttention: ATTENTION_ABSENCES,
   getFlow: FLOW_ABSENCES,
+  getHome: HOME_ABSENCES,
   getWorkspaceSettings: WORKSPACE_SETTINGS_ABSENCES,
   getPreferences: PREFERENCES_ABSENCES,
   putPreferences: PREFERENCES_ABSENCES,
+  getMyWorkPreferences: MY_WORK_PREFERENCES_ABSENCES,
+  putMyWorkPreferences: MY_WORK_PREFERENCES_ABSENCES,
   getLinkedFrom: LINKED_FROM_ABSENCES,
 };
 
@@ -1305,6 +1345,11 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
   const query: DataSourceQuery & ReplicaOnlyQuery = {
     getMyWorkspaces: () => Promise.reject(new ReplicaGapError('getMyWorkspaces', MY_WORKSPACES_ABSENCES)),
     getGroups: () => Promise.reject(new ReplicaGapError('getGroups', GROUPS_ABSENCES)),
+    getConcept: () => Promise.reject(new ReplicaGapError('getConcept', CONCEPTS_ABSENCES)),
+    getConceptHistory: () => Promise.reject(new ReplicaGapError('getConceptHistory', CONCEPTS_ABSENCES)),
+    getSuggestions: () => Promise.reject(new ReplicaGapError('getSuggestions', CONCEPTS_ABSENCES)),
+    getConceptAudience: () => Promise.reject(new ReplicaGapError('getConceptAudience', CONCEPTS_ABSENCES)),
+    getItemConcepts: () => Promise.reject(new ReplicaGapError('getItemConcepts', CONCEPTS_ABSENCES)),
     getDeletedItems: async () => {
       let body: unknown;
       try {
@@ -1470,10 +1515,15 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       })),
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
     getFlow: () => Promise.reject(new ReplicaGapError('getFlow', FLOW_ABSENCES)),
+    getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
     getWorkspaceSettings: () =>
       Promise.reject(new ReplicaGapError('getWorkspaceSettings', WORKSPACE_SETTINGS_ABSENCES)),
     getPreferences: () => Promise.reject(new ReplicaGapError('getPreferences', PREFERENCES_ABSENCES)),
     putPreferences: () => Promise.reject(new ReplicaGapError('putPreferences', PREFERENCES_ABSENCES)),
+    getMyWorkPreferences: () =>
+      Promise.reject(new ReplicaGapError('getMyWorkPreferences', MY_WORK_PREFERENCES_ABSENCES)),
+    putMyWorkPreferences: () =>
+      Promise.reject(new ReplicaGapError('putMyWorkPreferences', MY_WORK_PREFERENCES_ABSENCES)),
     search: () => Promise.reject(new ReplicaGapError('search', SEARCH_ABSENCES)),
     searchNotes: () => Promise.reject(new ReplicaGapError('searchNotes', NOTE_SEARCH_ABSENCES)),
     getLinkedFrom: () => Promise.reject(new ReplicaGapError('getLinkedFrom', LINKED_FROM_ABSENCES)),
