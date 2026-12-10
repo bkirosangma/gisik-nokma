@@ -21,6 +21,7 @@ import type { ObjectStore } from './attachments/object-store.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAttentionRoutes } from './routes/attention.js';
 import { registerHomeRoutes } from './routes/home.js';
+import { registerTimelineRoutes } from './routes/timeline.js';
 import { registerBoardRoutes } from './routes/board.js';
 import { registerBuilderReadRoutes } from './routes/builder-reads.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -178,8 +179,8 @@ export type AppDeps = {
    *
    * There is deliberately no default here. `registerAttentionRoutes` owns it, so
    * "the real clock" is defined once; a second default in this file would be a
-   * second thing to keep in step. Every other route on this branch reads no
-   * clock at all, which is why this is one optional field rather than a `Clock`
+   * second thing to keep in step. The stream, Home and Timeline routes read it too (each defaults it
+   * itself); no other route reads a clock, which is why this is one optional field rather than a `Clock`
    * threaded through `AppDeps`.
    */
   now?: () => Date;
@@ -1100,13 +1101,15 @@ export function buildApp(
   // constants. `deps.now` is threaded through UNDEFAULTED on purpose — the
   // default lives in `registerAttentionRoutes` — but NOT only there: Task 15's
   // `registerStreamRoute` defaults it too, for the heartbeat deadline, and so does
-  // spec E's `registerHomeRoutes`. All three get this same optional field, so
-  // pinning it pins all three. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
+  // spec E's `registerHomeRoutes`. All four (the Timeline routes too) get this same optional field, so
+  // pinning it pins all four. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
   // above it: the handler reads `request.currentUserId` and resolves its whole
   // tenancy gate from it.
   registerAttentionRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // Home (Knowledge Graph spec E): six numbers over the viewer's visible items, IST due days from `deps.now`.
   registerHomeRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
+  // The Timeline graph's index / chunk / tray reads and Home's multi-workspace summary (WTG Part 4 T3).
+  registerTimelineRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // View preferences (Plan 5 Task 13) — the FIRST WRITE surface among these
   // routes, and the one thing this server stores that is NOT an attributed
   // claim: preferences arrange the record rather than say anything about it

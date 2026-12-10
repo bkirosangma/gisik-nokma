@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NOTIFICATION_KINDS } from '../src/notifications.js';
 import { EMPTY_NOTIFICATION_PREFERENCES, notificationPreferencesSchema } from '../src/notification-preferences.js';
 
 /** 11.197 — the schema's shape and its `.strict()` refusal, in full below. */
@@ -15,6 +16,12 @@ describe('notificationPreferencesSchema', () => {
 
   it('accepts any subset of real kinds', () => {
     const doc = { mutedKinds: ['mention', 'stale-ticket'] };
+    expect(notificationPreferencesSchema.parse(doc)).toEqual(doc);
+  });
+
+  it('accepts every kind, flow-ready and flow-reopened included (wtg2 T19, NT3-07)', () => {
+    expect(NOTIFICATION_KINDS).toEqual(expect.arrayContaining(['flow-ready', 'flow-reopened']));
+    const doc = { mutedKinds: [...NOTIFICATION_KINDS] };
     expect(notificationPreferencesSchema.parse(doc)).toEqual(doc);
   });
 

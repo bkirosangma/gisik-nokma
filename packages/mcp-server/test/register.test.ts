@@ -84,7 +84,7 @@ describe('the tools, registered', () => {
     }
   });
 
-  it('14.555 the final registry is the 85 tools of the plan, in its order, in the package door (the hosted door is mcp-http 14.262)', async () => {
+  it('14.555 the final registry is the 86 tools of the plan, in its order, in the package door (the hosted door is mcp-http 14.262)', async () => {
     // The plan's header order, spelled out HERE and not read from the fixture: editing the fixture alone cannot make this green.
     const FINAL = [
       'search', 'search_tickets', 'list_tickets', 'get_ticket', 'list_members',
@@ -100,12 +100,12 @@ describe('the tools, registered', () => {
       'define_workflow', 'define_ticket_type', 'migrate_ticket_type', 'set_visibility', 'update_workspace_settings',
       'list_deleted',
       'list_my_drafts', 'publish_draft', 'discard_draft',
-      'set_wait_for_all', 'get_flow',
+      'set_wait_for_all', 'get_flow', 'get_timeline',
       'graph_neighbours', 'graph_path', 'graph_trace', 'similar',
       'list_concepts', 'get_concept', 'manage_concept', 'tag_items', 'link_concepts',
       'review_suggestions', 'resolve_suggestion',
     ];
-    expect(FINAL).toHaveLength(85); // 63 until typed links T4 added `link_tickets` (27.060), 64 until MCP sweep 2 T4 added `restore_note_version`, 65 until MCP sweep 2 T5 added `close_tickets`, 66 until MCP sweep 2 T6 added the three preference and saved-filter tools (14.555), 69 until drafts T7 added `list_my_drafts`, `publish_draft`, `discard_draft` (28.141), 72 until Graph Part 5 T1 added `set_wait_for_all` (29.377), 73 until Graph Part 5 T2 added `get_flow` (29.379), 74 with `similar` (KG-D T2, 27.432), the concept tools (KG-D T4, 27.479), the graph tools (KG-D T6, 27.514) and the suggestion tools (KG-D T5, 27.500) merged from main: 85
+    expect(FINAL).toHaveLength(86); // 63 until typed links T4 added `link_tickets` (27.060), 64 until MCP sweep 2 T4 added `restore_note_version`, 65 until MCP sweep 2 T5 added `close_tickets`, 66 until MCP sweep 2 T6 added the three preference and saved-filter tools (14.555), 69 until drafts T7 added `list_my_drafts`, `publish_draft`, `discard_draft` (28.141), 72 until Graph Part 5 T1 added `set_wait_for_all` (29.377), 73 until Graph Part 5 T2 added `get_flow` (29.379), 74 with `similar` (KG-D T2, 27.432), the concept tools (KG-D T4, 27.479), the graph tools (KG-D T6, 27.514) and the suggestion tools (KG-D T5, 27.500) merged from main: 85, 86 once Graph Part 5 T3 added `get_timeline` (29.382)
     const tools = allTools(fakeSession());
     expect(tools.map((t) => t.name)).toEqual(FINAL);
     expect(TOOL_NAMES).toEqual(FINAL);
