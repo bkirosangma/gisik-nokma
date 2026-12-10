@@ -17,6 +17,8 @@ const ALIASES: Record<string, string> = {
   '@gisik-nokma/editor/reading': join(PKGS, 'editor/src/reading/index.ts'),
   '@gisik-nokma/editor': join(PKGS, 'editor/src/index.ts'),
   '@gisik-nokma/ui': join(PKGS, 'ui/src/index.ts'),
+  '@gisik-nokma/flow-graph': join(PKGS, 'flow-graph/src/index.ts'),
+  '@gisik-nokma/viewport': join(PKGS, 'viewport/src/index.ts'),
 };
 
 /**
@@ -44,7 +46,7 @@ function staticGraph(entry: string, seen = new Set<string>()): Set<string> {
       }
     }
   }
-  for (const m of src.matchAll(/(?:from|^import)\s+['"]((?:@tiptap|@xyflow|prosemirror)[^'"]*)['"]/gm)) seen.add(`npm:${m[1]}`);
+  for (const m of src.matchAll(/(?:from|^import)\s+['"]((?:@tiptap|@xyflow|prosemirror|elkjs)[^'"]*)['"]/gm)) seen.add(`npm:${m[1]}`);
   return seen;
 }
 
@@ -159,5 +161,48 @@ describe('route import graphs (spec D6, S9; audit SM-04)', () => {
     // Control: the root barrel, which the shell used to import, DOES reach views (the walk can see them).
     const root = [...staticGraph(ALIASES['@gisik-nokma/app-core']!)];
     expect(root.filter((f) => f.includes('/app-core/src/views/board')).length).toBeGreaterThan(0);
+  });
+
+  /**
+   * A file reaches the Workflow graph when the walk enters the package's source (through the alias), records `npm:elkjs`, or
+   * the file itself names `@gisik-nokma/flow-graph` in a STATIC, non-type import. The last arm holds whether or not the
+   * package is on the branch: `staticGraph` follows a specifier only when it can read the target file.
+   */
+  const STATIC_FLOW_GRAPH = /^(?:(?:import|export)\s+(?!type\b)[^'"]*?from\s+|import\s+)['"]@gisik-nokma\/flow-graph(?:\/[^'"]*)?['"]/m;
+  const namesFlowGraph = (file: string) =>
+    !file.startsWith('npm:') && STATIC_FLOW_GRAPH.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''));
+  const reachesFlowGraph = (graph: string[]) =>
+    graph.filter((f) => f.includes('/packages/flow-graph/src/') || f.startsWith('npm:elkjs') || namesFlowGraph(f));
+
+  it('29.258 no route that opens no graph reaches the flow-graph package or elkjs; the Workflow tab reaches it only through next/dynamic; control: a module that imports it statically IS reported', () => {
+    const TAB = join(WEB, 'src/workflow-graph/ticket-workflow-tab.tsx');
+    const entries = [
+      join(WEB, 'app/layout.tsx'),
+      join(WEB, 'app/sign-in/page.tsx'),
+      join(WEB, 'app/my-work/page.tsx'),
+      join(WEB, 'app/w/[workspaceId]/p/[projectId]/page.tsx'),
+      join(WEB, 'src/notes/note-document.tsx'),
+      TAB,
+    ];
+    for (const entry of entries) expect(reachesFlowGraph([...staticGraph(entry)]), entry).toEqual([]);
+    // The tab names the panel only through `import()`: the panel file is not in its static walk, and the dynamic import is there.
+    expect([...staticGraph(TAB)].filter((f) => f.includes('/workflow-graph/workflow-panel'))).toEqual([]);
+    expect(readFileSync(TAB, 'utf8')).toMatch(/import\('\.\/workflow-panel\.js'\)/);
+    // Control: every static form IS reported (by name), and a type-only or dynamic import is not.
+    const dir = mkdtempSync(join(tmpdir(), 'wtg3-'));
+    try {
+      const probe = (name: string, source: string) => {
+        const file = join(dir, name);
+        writeFileSync(file, source);
+        return reachesFlowGraph([...staticGraph(file)]);
+      };
+      expect(probe('side-effect.ts', "import '@gisik-nokma/flow-graph';\n").length).toBeGreaterThan(0);
+      expect(probe('named.ts', "import { FlowStage } from '@gisik-nokma/flow-graph';\n").length).toBeGreaterThan(0);
+      expect(probe('elk.ts', "import ELK from 'elkjs/lib/elk-api.js';\n")).toEqual(['npm:elkjs/lib/elk-api.js']);
+      expect(probe('type-only.ts', "import type { Scene } from '@gisik-nokma/flow-graph';\n")).toEqual([]);
+      expect(probe('dynamic.ts', "export const load = () => import('@gisik-nokma/flow-graph');\n")).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -293,6 +293,12 @@ describe('HTTP-Origin check on cookie-authenticated product mutations', () => {
       '/v1/workspaces/:workspaceId/drafts/publish',
       'POST',
     ],
+    [
+      'the Decide door (a dry run and a write share the route; wtg3 T11)',
+      '/v1/workspaces/01JQ0000000000000000000000/tickets/01JQ0000000000000000000001/decide',
+      '/v1/workspaces/:workspaceId/tickets/:ticketId/decide',
+      'POST',
+    ],
     // My work preferences (my-work-global plan, Task 2): a per-user write, the
     // same category as the notification preferences write above.
     ['My work preferences write', '/v1/me/my-work-preferences', '/v1/me/my-work-preferences', 'PUT'],

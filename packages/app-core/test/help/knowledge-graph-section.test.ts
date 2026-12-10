@@ -98,7 +98,8 @@ describe('27.348 the manual has §17 "The Knowledge Graph"', () => {
     expect(afterwards).toBeDefined();
     const panel = text(afterwards as HelpEntry);
     expect(panel).toContain('four tabs');
-    expect(panel).toContain('knowledge graph (§17)');
+    // WTG3 T6: the fourth tab is named Graph (it was Knowledge Graph)
+    expect(panel).toContain('and graph (§17)');
     // CONTROL, same `it`: the old count is gone, so a manual that kept both sentences would fail.
     expect(panel).not.toContain('three tabs');
     const deleting = manual()

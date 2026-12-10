@@ -504,6 +504,16 @@ const ATTENTION_ABSENCES: readonly ReplicaAbsence[] = [
   },
 ];
 
+/** Workflow graph, Part 3. See `DataSourceQuery.previewDecide` and `decide`. */
+const DECIDE_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'the decide route (a whole-flow plan and one atomic batch)',
+    because:
+      'the plan is a walk over every ticket of the flow, including ones this device may not hold or may not see, and the choice is two events committed together or not at all by the server; a device that planned from its partial copy could name the wrong moves, and one that sent the events singly could stop halfway',
+    owner: 'Workflow graph plan: deciding is online only',
+  },
+];
+
 /** Workflow graph, Part 3 T3 (case 29.245). The whole method: see `DataSourceQuery.getFlow`. */
 const FLOW_ABSENCES: readonly ReplicaAbsence[] = [
   {
@@ -780,6 +790,8 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   getMyWork: MY_WORK_ABSENCES,
   getAttention: ATTENTION_ABSENCES,
   getFlow: FLOW_ABSENCES,
+  previewDecide: DECIDE_ABSENCES,
+  decide: DECIDE_ABSENCES,
   getHome: HOME_ABSENCES,
   getTimelineIndex: TIMELINE_ABSENCES,
   getTimelineChunk: TIMELINE_ABSENCES,
@@ -1538,6 +1550,8 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       })),
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
     getFlow: () => Promise.reject(new ReplicaGapError('getFlow', FLOW_ABSENCES)),
+    previewDecide: () => Promise.reject(new ReplicaGapError('previewDecide', DECIDE_ABSENCES)),
+    decide: () => Promise.reject(new ReplicaGapError('decide', DECIDE_ABSENCES)),
     getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
     getTimelineIndex: () => Promise.reject(new ReplicaGapError('getTimelineIndex', TIMELINE_ABSENCES)),
     getTimelineChunk: () => Promise.reject(new ReplicaGapError('getTimelineChunk', TIMELINE_ABSENCES)),
