@@ -2595,3 +2595,15 @@ describe('29.319 the Timeline graph bar bindings (WTG Part 4 T5)', () => {
     expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
   });
 });
+
+describe('29.323 the Timeline view\'s standalone controls reach 44 px (WTG Part 4 T5 FIX 1)', () => {
+  it('29.323 the Planned vs actual switch and the phone tray disclosure are min-height 44px; control: the rule reader finds both', () => {
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    const rule = (selector: string): string => {
+      const at = css.indexOf(`\n${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    for (const selector of ['.gn-tlg-switch', 'button.gn-tlg-tray-head']) expect(rule(selector), selector).toContain('min-height: 44px');
+  });
+});

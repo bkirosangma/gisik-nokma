@@ -55,6 +55,8 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
   /** The scroll position a zoom (or the first paint) wants once the canvas has its new size. */
   const pending = useRef<number | null>(null);
   const placedToday = useRef(false);
+  /** The origin and scale the canvas was last attached at: a shift of the origin (data arriving before it) moves the scroll with it. */
+  const attachedAt = useRef<{ originDay: string; ppd: number; orientation: string } | null>(null);
 
   // The drawn extent only grows: a live change that moves the first bar earlier must not slide the canvas under the reader's scroll.
   const seen = useRef<{ originDay: string; endDay: number } | null>(null);
@@ -81,7 +83,13 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
   useLayoutEffect(() => {
     const el = host.current;
     if (el === null) return undefined;
-    const target = pending.current ?? (placedToday.current ? null : Math.max(0, todayPxRef.current - TODAY_LEAD[p.orientation]));
+    const was = attachedAt.current;
+    // Data that arrives BEFORE the held origin moves every bar right by the shift: scroll by the same, so the reader's view does not slide.
+    const shifted = was !== null && was.ppd === ppd && was.orientation === p.orientation && was.originDay !== extent.originDay
+      ? Math.max(0, (portrait ? el.scrollTop : el.scrollLeft) + (dayNumber(was.originDay) - dayNumber(extent.originDay)) * ppd)
+      : null;
+    attachedAt.current = { originDay: extent.originDay, ppd, orientation: p.orientation };
+    const target = pending.current ?? shifted ?? (placedToday.current ? null : Math.max(0, todayPxRef.current - TODAY_LEAD[p.orientation]));
     pending.current = null;
     placedToday.current = true;
     if (target !== null) {

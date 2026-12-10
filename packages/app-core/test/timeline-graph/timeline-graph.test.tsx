@@ -68,6 +68,18 @@ describe('29.314 the reader’s own zoom reaches the bars', () => {
   });
 });
 
+describe('29.314 data before the origin does not slide the canvas', () => {
+  it('29.314 an entry that starts earlier than anything drawn moves the scroll by the origin shift (5 days x 24 px); control: a later one leaves it', () => {
+    const { rerender } = render(<TimelineGraph {...props()} />);
+    const panel = screen.getByRole('region', { name: 'Timeline' });
+    Object.defineProperty(panel, 'scrollLeft', { configurable: true, writable: true, value: 100 });
+    rerender(<TimelineGraph {...props({ entries: [ent('A', '2026-10-01', '2026-10-02'), ent('B', '2026-10-03', '2026-10-04'), ent('Z', '2026-10-20', '2026-10-21')] })} />);
+    expect(panel.scrollLeft).toBe(100); // control: a later bar changes no origin
+    rerender(<TimelineGraph {...props({ entries: [ent('E', '2026-09-26', '2026-09-27'), ent('A', '2026-10-01', '2026-10-02'), ent('B', '2026-10-03', '2026-10-04')] })} />);
+    expect(panel.scrollLeft).toBe(100 + 5 * 24);
+  });
+});
+
 describe('29.322 / 29.325 structure: the toolbar and the tray sit outside the scrolling panel', () => {
   it('29.322 the panel is a focusable named scroller whose first child is the canvas; the toolbar, legend and tray are not inside it', () => {
     const { container } = render(<TimelineGraph {...props()} />);

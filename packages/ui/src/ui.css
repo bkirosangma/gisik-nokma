@@ -10142,7 +10142,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 0; color: var(--gn-text); }
 .gn-tlg-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
 .gn-tlg-links { margin-left: auto; font-size: 12px; color: var(--gn-text-muted); white-space: nowrap; }
-.gn-tlg-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; cursor: pointer; }
+.gn-tlg-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; cursor: pointer; }
 .gn-tlg-switch:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; border-radius: 6px; }
 .gn-tlg-switch-track { position: relative; width: 30px; height: 18px; flex: none; box-sizing: border-box; border: 1.5px solid var(--gn-border-strong); border-radius: 9px; background: var(--gn-surface); }
 .gn-tlg-switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--gn-text-muted); }
@@ -10168,7 +10168,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-arrowhead { fill: var(--gn-text-muted); }
 .gn-tlg-tray { flex: 0 0 auto; max-height: 40%; overflow: auto; border-top: 1px solid var(--gn-border); padding-top: 6px; }
 .gn-tlg-tray-head { margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; }
-button.gn-tlg-tray-head { min-height: 32px; cursor: pointer; }
+button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
 .gn-tlg-tray-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .gn-tlg-tray-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--gn-text); }
 .gn-tlg-tray-key { font-weight: 600; }
