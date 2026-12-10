@@ -2294,7 +2294,8 @@ and notes themselves, so it changes when they do, and it shows only what you cou
   remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys.
   Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as
   *"Not on the timeline yet"*; **Add dates** or **Add an estimate** takes you to that field, and a ticket
-  that a Decision's outcome leads to says so (*"Reached when GN-151 chooses Needs rework"*). On a phone time
+  that a Decision's outcome leads to says which Decision and which outcome (for example,
+  *Reached when GN-151 Client decides chooses Needs rework*). On a phone time
   runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it,
   and the *Not on the timeline yet* list is a drawer at the bottom.
 - **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the

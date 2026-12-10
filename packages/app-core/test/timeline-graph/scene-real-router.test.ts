@@ -37,9 +37,11 @@ describe('29.317 packing is Part 1 pack over the union of every non-ghost segmen
     const R = ent('R', [['2026-10-01', '2026-10-06']]);
     const D = ent('D', [['2026-10-08', '2026-10-15']], { kind: 'decision' }); // planned over 8 days, but a diamond on the end day only
     const N = ent('N', [['2026-10-20', '2026-10-22']]);
-    const s = buildScene([P, Q, R, D, N], [], O, packLanes, router);
+    const X = ent('X', [['2026-10-11', '2026-10-13']]); // inside P's SECOND period: P's gap holds Q, but its second period is not free
+    const s = buildScene([P, Q, R, D, N, X], [], O, packLanes, router);
     expect(s.rowOf.get('P')).not.toBe(s.rowOf.get('R')); // overlap on 10-01
     expect(s.rowOf.get('Q')).toBe(s.rowOf.get('P')); // the gap between P's two periods holds Q
+    expect(s.rowOf.get('X')).not.toBe(s.rowOf.get('P')); // every segment of an item counts, not only its first
     expect(s.rowOf.get('N')).toBe(0); // control: nothing overlaps it
     // a Decision occupies its END day (10-15), not its whole planned span (10-08..10-15): the full span would collide with P's second period
     // (10-11..10-13) and Q (10-05..10-07) on row 0 and be pushed to row 1

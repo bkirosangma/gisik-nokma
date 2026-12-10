@@ -2,6 +2,9 @@
  * The Timeline graph's fixed geometry (WTG Part 4 T5; cases 29.314, 29.318, 29.323). Every number here is one the spec names:
  * a 28 px bar on a 40 px row pitch, a 112 px column on a 120 px pitch on a phone, the three zoom presets and their clamp.
  */
+// The pin's 14 px is the project Timeline's one `PIN_PX` (29.116 scans app-core for a second sum); this view reads it, it does not restate it.
+import { PIN_PX as PIN_LABEL_PX } from '../timeline/timeline-layout.js';
+
 export const BAR_H = 28;
 export const ROW_PITCH = 40;
 export const HEADING_H = 34;
@@ -9,7 +12,6 @@ export const COL_W = 112;
 export const COL_PITCH = 120;
 export const LONG_BAR_PX = 150;
 export const KEY_PX = 64;
-export const PIN_PX = 14;
 export const KEY_INSIDE_MIN_PX = 64;
 export const PIN_INSIDE_MIN_PX = 82;
 export const DIAMOND = 28;
@@ -31,5 +33,5 @@ export const anchorScroll = (scroll: number, anchorPx: number, oldPpd: number, n
  */
 export function keyAndPin(width: number, hasPin: boolean): { keyOutside: boolean; pinAt: 'inside' | 'after-key' | null; labelPx: number } {
   const keyOutside = width < (hasPin ? PIN_INSIDE_MIN_PX : KEY_INSIDE_MIN_PX);
-  return { keyOutside, pinAt: hasPin ? (keyOutside ? 'after-key' : 'inside') : null, labelPx: keyOutside ? KEY_PX + (hasPin ? PIN_PX : 0) : 0 };
+  return { keyOutside, pinAt: hasPin ? (keyOutside ? 'after-key' : 'inside') : null, labelPx: keyOutside ? KEY_PX + (hasPin ? PIN_LABEL_PX : 0) : 0 };
 }
