@@ -10585,34 +10585,6 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-kg-concept__history .gn-history__type { overflow-wrap: anywhere; }
 /* KG: end */
 
-/* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
-   Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.
-   The keyframe lives beside its ONE consumer (the header's rule for keyframes).
-   Structural skeletons (S-R1): a screen's skeleton renders the real component's own container and fills it with these
-   PARTS, so no rule here names a container style, and none names a style attribute. The fill is the `surfacePlaceholder`
-   role: the track primitive in hig and minimal (unchanged look), a flat step off `surface` in neo, never the well. */
-.gn-skeleton {
-  display: block;
-  background: var(--gn-surface-placeholder);
-  border-radius: var(--gn-radius-control);
-  width: var(--gn-skeleton-w, 60%);
-  height: var(--gn-skeleton-h, 1em);
-  animation: gnPulse 1600ms var(--gn-motion-ease-out) infinite;
-}
-.gn-skeleton--block { border-radius: var(--gn-radius-card); width: var(--gn-skeleton-w, 100%); height: var(--gn-skeleton-h, 4rem); }
-.gn-skeleton--circle { border-radius: 50%; width: var(--gn-skeleton-w, 2rem); height: var(--gn-skeleton-h, 2rem); }
-.gn-skeleton--card { border-radius: var(--gn-radius-card); width: var(--gn-skeleton-w, 100%); height: var(--gn-skeleton-h, 5.5rem); }
-.gn-skeleton__rows { display: flex; flex-direction: column; gap: var(--gn-space-2); }
-:where(.gn-skeleton-region) { display: block; } /* ZERO specificity (kg-walk-fixes-2 item 5, 27.695): an `li` region is a block (no marker), and a region's own container class sets its display in any sheet order */
-.gn-pending > * { opacity: var(--gn-disabled-opacity); }
-@keyframes gnPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gn-skeleton { animation: none; opacity: 0.8; }
-}
-
 /* WTG3 T5: the Workflow graph's stage (packages/flow-graph, FlowStage). */
 .gn-flow {
   position: relative;
@@ -10629,7 +10601,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 }
 .gn-flow:active { cursor: grabbing; }
 .gn-flow:focus-visible { box-shadow: inset 0 0 0 2px var(--gn-focus-ring); }
-.gn-flow__layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.gn-flow__layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .gn-flow__edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .gn-flow__nodes { position: absolute; left: 0; top: 0; }
 
@@ -10731,4 +10703,33 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
   .gn-flow__layer--glide .gn-flow-edge-label { transition: none; }
   .gn-flow__enter,
   .gn-flow-node--flash { animation: none; }
+}
+
+
+/* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
+   Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.
+   The keyframe lives beside its ONE consumer (the header's rule for keyframes).
+   Structural skeletons (S-R1): a screen's skeleton renders the real component's own container and fills it with these
+   PARTS, so no rule here names a container style, and none names a style attribute. The fill is the `surfacePlaceholder`
+   role: the track primitive in hig and minimal (unchanged look), a flat step off `surface` in neo, never the well. */
+.gn-skeleton {
+  display: block;
+  background: var(--gn-surface-placeholder);
+  border-radius: var(--gn-radius-control);
+  width: var(--gn-skeleton-w, 60%);
+  height: var(--gn-skeleton-h, 1em);
+  animation: gnPulse 1600ms var(--gn-motion-ease-out) infinite;
+}
+.gn-skeleton--block { border-radius: var(--gn-radius-card); width: var(--gn-skeleton-w, 100%); height: var(--gn-skeleton-h, 4rem); }
+.gn-skeleton--circle { border-radius: 50%; width: var(--gn-skeleton-w, 2rem); height: var(--gn-skeleton-h, 2rem); }
+.gn-skeleton--card { border-radius: var(--gn-radius-card); width: var(--gn-skeleton-w, 100%); height: var(--gn-skeleton-h, 5.5rem); }
+.gn-skeleton__rows { display: flex; flex-direction: column; gap: var(--gn-space-2); }
+:where(.gn-skeleton-region) { display: block; } /* ZERO specificity (kg-walk-fixes-2 item 5, 27.695): an `li` region is a block (no marker), and a region's own container class sets its display in any sheet order */
+.gn-pending > * { opacity: var(--gn-disabled-opacity); }
+@keyframes gnPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-skeleton { animation: none; opacity: 0.8; }
 }

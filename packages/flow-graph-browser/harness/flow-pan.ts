@@ -9,7 +9,7 @@ import { mockupScene } from '../../flow-graph/test/scene/fixture.js';
 // planner ruling 2026-10-04: T1-Q1 (Vite emits the worker as an asset; a bare specifier in `new URL` is not resolved)
 import elkWorkerUrl from 'elkjs/lib/elk-worker.min.js?url';
 
-// The stage's geometry and `will-change` live in ui.css and its colours in the token sheet (as `stress.tsx:3-4, 21-23` loads
+// The stage's geometry lives in ui.css (no `will-change`: 20.026 forbids it in the sheet) and its colours in the token sheet (as `stress.tsx:3-4, 21-23` loads
 // them): without both, the page pans an unstyled, unpositioned DOM and measures nothing the product ships.
 const themeTag = document.createElement('style');
 themeTag.textContent = themeStylesheet();
