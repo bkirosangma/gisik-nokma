@@ -4,7 +4,7 @@ import { addDays, chunkStarts, compareKeys, mondayOnOrBefore } from '../src/tool
 import { WS, fakeFlow, ulid } from './fixtures/flow-fixtures.js';
 
 const P = '/v1/timeline';
-const [A, B, C, D, E, F, G, H, I, J, X, Y, Z, HIDDEN] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'X', 'Y', 'Z', 'HID'].map((n) => ulid(`TL${n}`));
+const [A, B, C, D, E, F, G, H, I, J, X, Y, Z, HIDDEN] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'X', 'Y', 'Z', 'HID'].map((n) => ulid(`TL${n}`)) as [string, string, string, string, string, string, string, string, string, string, string, string, string, string];
 const seg = (start: string, end: string, type = 'planned', pass: number | null = 1) => ({ start, end, pass, type });
 const entry = (id: string, key: string | null, over: Record<string, unknown> = {}) => ({
   id, key, draft: key === null, kind: 'ticket', lane: 'p1', segments: [seg('2026-10-05', '2026-10-09')], pin: { notes: 0, attachments: 0 },
