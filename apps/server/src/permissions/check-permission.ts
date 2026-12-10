@@ -1777,7 +1777,7 @@ export async function checkVisibilityPermission(
   // nowhere and passes (`boundElsewhere`); its birth in another workspace is refused at `ticket.created` above.
   if (env.type === 'ticket.transitioned') {
     const transition = ticketTransitionedPayloadSchema.safeParse(env.payload);
-    const child = transition.success ? transition.data.cause?.childTicketId : undefined;
+    const child = transition.success && transition.data.cause?.kind === 'reopened-for-child' ? transition.data.cause.childTicketId : undefined; // flow causes name no child
     if (child !== undefined && (await boundElsewhere(ctx.db, child, env.workspaceId))) {
       return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
     }
