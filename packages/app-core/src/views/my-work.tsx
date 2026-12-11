@@ -36,6 +36,11 @@ export type MyWorkProps = {
   placeOf?: (item: WorkItem) => ItemPlace | null;
   onOpenTicket: (ticketId: string) => void;
   /**
+   * The Board layout draws "Assigned to me" itself (`MyWorkBoard`, spec R3), so this view leaves that section out and keeps
+   * the claims and shared sections as they were. Absent: the section is drawn, exactly as before.
+   */
+  hideAssigned?: boolean;
+  /**
    * What to call the claimant of a contested claim (a refused claim carries no
    * name of its own); the host passes `useActorLabels`. Default: the shared
    * floor (`Unknown person`) — never the id (R3 N4, case 6.256).
@@ -143,17 +148,19 @@ function WorkItems({
  * fourth kind; a section heading inside a view the user opened on purpose is
  * not read as an all-clear about the product.
  */
-export function MyWork({ view, groups, placeOf, onOpenTicket, actorLabelOf = unnamedActorLabel }: MyWorkProps) {
+export function MyWork({ view, groups, placeOf, onOpenTicket, hideAssigned = false, actorLabelOf = unnamedActorLabel }: MyWorkProps) {
   return (
     <div className="gn-my-work">
-      <section role="region" aria-label="Assigned to me" className="gn-my-work__section">
-        <h2 className="gn-my-work__heading">Assigned to me</h2>
-        {view.assigned.length === 0 ? (
-          <p className="gn-my-work__empty">Nothing assigned to you.</p>
-        ) : (
-          <WorkItems items={view.assigned} groups={groups?.assigned} placeOf={placeOf} onOpenTicket={onOpenTicket} />
-        )}
-      </section>
+      {hideAssigned ? null : (
+        <section role="region" aria-label="Assigned to me" className="gn-my-work__section">
+          <h2 className="gn-my-work__heading">Assigned to me</h2>
+          {view.assigned.length === 0 ? (
+            <p className="gn-my-work__empty">Nothing assigned to you.</p>
+          ) : (
+            <WorkItems items={view.assigned} groups={groups?.assigned} placeOf={placeOf} onOpenTicket={onOpenTicket} />
+          )}
+        </section>
+      )}
 
       <section role="region" aria-label="My claims in transit" className="gn-my-work__section">
         <h2 className="gn-my-work__heading">My claims in transit</h2>

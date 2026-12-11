@@ -706,16 +706,6 @@ export const HELP_CONTENT: HelpContent = [
               [
                 {
                   "kind": "bold",
-                  "text": "My work"
-                },
-                {
-                  "kind": "text",
-                  "text": " — your tickets from every workspace you are in, on one page."
-                }
-              ],
-              [
-                {
-                  "kind": "bold",
                   "text": "Drafts"
                 },
                 {
@@ -776,6 +766,24 @@ export const HELP_CONTENT: HelpContent = [
               [
                 {
                   "kind": "bold",
+                  "text": "My work"
+                },
+                {
+                  "kind": "text",
+                  "text": " — at the right-hand end, just before "
+                },
+                {
+                  "kind": "bold",
+                  "text": "Notes"
+                },
+                {
+                  "kind": "text",
+                  "text": ": your tickets from every workspace you are in, on one page (§9). It is there whenever you are signed in, with or without a workspace open."
+                }
+              ],
+              [
+                {
+                  "kind": "bold",
                   "text": "Inbox"
                 },
                 {
@@ -824,7 +832,7 @@ export const HELP_CONTENT: HelpContent = [
             "spans": [
               {
                 "kind": "bold",
-                "text": "My work, Drafts, Members and Settings appear only once a workspace is open"
+                "text": "Drafts, Members and Settings appear only once a workspace is open"
               },
               {
                 "kind": "text",
@@ -7605,6 +7613,185 @@ export const HELP_CONTENT: HelpContent = [
         "title": "§9 — What needs attention, and the Inbox",
         "intro": [],
         "entries": [
+          {
+            "id": "my-work-board-or-list",
+            "title": "My work: Board or List",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "My work"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (the link at the right-hand end of the top bar, before "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Notes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ") shows your tickets from every workspace you are in. A "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Board | List"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " switch at the top chooses how. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Board"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " is what you get the first time; the product remembers your choice on that browser."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Board"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — one band per workspace, and inside it one block per project, named with the workflow it uses ("
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Workflow: Software delivery\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ") and an "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open project board →"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " link. Under that, the workflow's states stand side by side as columns, in order, each with its count and your tickets in it. A card shows the ticket's key, its title, "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Due 18 Dec\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " (or "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Started 8 Dec\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " for work in progress) and a flag when it needs attention (Overdue, Blocked, Stale, Due soon). A column with none of your tickets says "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Nothing here.\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " On a phone the states are tabs along the top ("
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Doing · 1\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ") and you see one state's tickets at a time."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "List"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — the grouped or flat list, as before."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Both show the same tickets: the ones assigned to you. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Needs your attention"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My claims in transit"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My contested claims"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " are the same under either."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "+ Create ticket"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " ends every column that can take a new ticket (not Backlog). It opens the new-ticket dialog on that project, workflow and state, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "with you already chosen as the assignee"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Change the assignee to someone else, or to nobody, before you press "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Create ticket"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " if the work is not yours. Creating from a project's own board does not pick an assignee for you."
+                  }
+                ]
+              }
+            ]
+          },
           {
             "id": "the-needs-your-attention-strip",
             "title": "The \"Needs your attention\" strip",

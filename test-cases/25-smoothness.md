@@ -120,7 +120,7 @@ Spec S1, S6, S7; amendment S-R1; audit SM-08, SM-09, SM-11. Tests: `apps/web/tes
 - ✅ **25.143 — two unread badges on one page share ONE poll.** Control: after the last unmounts the store is stopped and a later mount asks again. (`phone-shell-first-frame.test.tsx`)
 - ✅ **25.144 — `useIsPhone` answers the viewport on its first render.** Control: a wide viewport answers `false` first and last. (`phone-shell-first-frame.test.tsx`)
 - ✅ **25.145 — the unread store polls on the interval while anyone listens, stops with the last listener, and a sign-out zeroes every badge.** (`phone-shell-first-frame.test.tsx`)
-- ✅ **25.146 — `@media (max-width: 64rem)` hides the corner's Notes and Inbox links by CSS, with the script gate's own query.** Control: no unconditional rule hides them. (`screen-skeletons-css.test.ts`)
+- ✅ **25.146 — `@media (max-width: 64rem)` hides the corner's My work (moved there 2026-12-11), Notes and Inbox links by CSS, with the script gate's own query.** Control: no unconditional rule hides them. (`screen-skeletons-css.test.ts`)
 - ✅ **25.147 — the invite page's two waits are skeletons inside `Card.gn-invite`, no sentence, no Join button while the session is unknown.** (`invite-pending.test.tsx`)
 - ✅ **25.148 — Join is a disabled, busy button while the accept is in flight; a second click accepts nothing.** Control: a refusal frees it. (`invite-pending.test.tsx`)
 ## 25.15 Notes: cheap remount, parallel resolve, the reserved band, a quiet keystroke (T9)

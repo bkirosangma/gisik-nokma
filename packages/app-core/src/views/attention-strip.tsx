@@ -17,7 +17,7 @@ import { useLiveQuery, type LiveQueryResult } from './use-live-query.js';
  * throws, nothing renders wrong until the new kind is actually emitted — which
  * is exactly why the compiler has to be the one holding it.
  */
-const KIND_TONE: Record<AttentionKind, ChipTone> = {
+export const KIND_TONE: Record<AttentionKind, ChipTone> = {
   // The danger tone — but the WORD carries the meaning, never the colour alone (NP-06).
   overdue: 'blocked',
   blocked: 'blocked',
@@ -26,7 +26,7 @@ const KIND_TONE: Record<AttentionKind, ChipTone> = {
   contested: 'contested',
 };
 
-const KIND_LABEL: Record<AttentionKind, string> = {
+export const KIND_LABEL: Record<AttentionKind, string> = {
   overdue: 'Overdue',
   blocked: 'Blocked',
   stale: 'Stale',
@@ -35,8 +35,8 @@ const KIND_LABEL: Record<AttentionKind, string> = {
 };
 
 /** Strongest first: the order a ticket's reasons are weighed in, and the order the rows are drawn in (NP-05). */
-const SEVERITY: readonly AttentionKind[] = ['overdue', 'blocked', 'stale', 'due-soon', 'contested'];
-const severityOf = (kind: AttentionKind): number => SEVERITY.indexOf(kind);
+export const SEVERITY: readonly AttentionKind[] = ['overdue', 'blocked', 'stale', 'due-soon', 'contested'];
+export const severityOf = (kind: AttentionKind): number => SEVERITY.indexOf(kind);
 
 /** How many rows the strip draws before "Show all N" (NP-05). */
 export const ATTENTION_CAP = 5;

@@ -134,7 +134,6 @@ There is a small bar across the top of nearly every screen. Inside a workspace i
 
 - **Gisik Nokma** — the logo at the far left. It takes you to **Home**: your workspace's numbers and its Knowledge Graph.
 - **Workspaces** — the list of every workspace you are in.
-- **My work** — your tickets from every workspace you are in, on one page.
 - **Drafts** — the tickets you saved as drafts in this workspace, with how many there are. Only you can
   see them (§5).
 - **Members** — the people in this workspace, and what they are.
@@ -147,11 +146,12 @@ There is a small bar across the top of nearly every screen. Inside a workspace i
   the pointer moves down onto it and closes a fifth of a second after the pointer leaves. It shows eight
   rows and scrolls past that. With the keyboard, the up and down arrows move through the rows and Escape
   closes the list and leaves the cursor on the name.
+- **My work** — at the right-hand end, just before **Notes**: your tickets from every workspace you are in, on one page (§9). It is there whenever you are signed in, with or without a workspace open.
 - **Inbox** — a small icon at the right-hand end, with a dot on it when you have unread messages.
 - **Your avatar** — the round button with your initial on it, opening a menu with **Help**, **Account**
   and **Sign out**.
 
-**My work, Drafts, Members and Settings appear only once a workspace is open**, and the workspace's name and its
+**Drafts, Members and Settings appear only once a workspace is open**, and the workspace's name and its
 last project appear only once that name has arrived. With no workspace open the bar says so — *"No
 workspace selected. Pick one to reach its board, members and settings."* **Signed out there is no
 avatar**, so **Help** and **Account** stay in the bar as plain links rather than moving into the menu.
@@ -1260,6 +1260,28 @@ person. Past that you are told you have too many, and closing one frees a slot s
 ---
 
 ## §9 — What needs attention, and the Inbox
+
+### My work: Board or List
+
+**My work** (the link at the right-hand end of the top bar, before **Notes**) shows your tickets from every
+workspace you are in. A **Board | List** switch at the top chooses how. **Board** is what you get the first
+time; the product remembers your choice on that browser.
+
+- **Board** — one band per workspace, and inside it one block per project, named with the workflow it uses
+  (*"Workflow: Software delivery"*) and an **Open project board →** link. Under that, the workflow's states
+  stand side by side as columns, in order, each with its count and your tickets in it. A card shows the
+  ticket's key, its title, *"Due 18 Dec"* (or *"Started 8 Dec"* for work in progress) and a flag when it
+  needs attention (Overdue, Blocked, Stale, Due soon). A column with none of your tickets says *"Nothing here."*
+  On a phone the states are tabs along the top (*"Doing · 1"*) and you see one state's tickets at a time.
+- **List** — the grouped or flat list, as before.
+
+Both show the same tickets: the ones assigned to you. **Needs your attention**, **My claims in transit** and
+**My contested claims** are the same under either.
+
+**+ Create ticket** ends every column that can take a new ticket (not Backlog). It opens the new-ticket
+dialog on that project, workflow and state, **with you already chosen as the assignee**. Change the assignee
+to someone else, or to nobody, before you press **Create ticket** if the work is not yours. Creating from a
+project's own board does not pick an assignee for you.
 
 ### The "Needs your attention" strip
 

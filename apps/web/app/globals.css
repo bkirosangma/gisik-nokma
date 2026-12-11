@@ -6094,6 +6094,7 @@ input, textarea, select { font-family: inherit; }
 /* The Notes and Inbox links in the top bar's corner are the bottom bar's at ≤64rem (`useTabletBar`'s own query): hidden by CSS too,
    the belt behind the script gate, so even the pre-script paint is right (25.146). */
 @media (max-width: 64rem) {
+  .gn-nav__corner > .gn-nav__mywork,
   .gn-nav__corner > .gn-nav__notes,
   .gn-nav__corner > .gn-nav__inbox { display: none; }
 }

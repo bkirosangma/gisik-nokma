@@ -443,6 +443,14 @@ describe('21.033 the script and the stylesheet name the same phone width', () =>
   });
 });
 
+describe('11.251 the phone bottom bar carries My work next to Notes and keeps its other items', () => {
+  it('11.251 the default bar is Board, My work, Notes, Inbox, More: My work is immediately before Notes', async () => {
+    render(bar());
+    await waitFor(() => expect(items()).toContain('My work'));
+    expect(items()).toEqual(['Board', 'My work', 'Notes', 'Inbox', 'More']);
+  });
+});
+
 // Keep the destinations type exercised so a renamed id fails typecheck here, not only in the store.
 const _all: readonly BarDestination[] = ['board', 'my-work', 'notes', 'inbox', 'list', 'calendar', 'timeline', 'backlog', 'drafts', 'members'];
 void _all;
@@ -502,21 +510,21 @@ describe('23.044 the top nav and the bar light My work and Members the same way'
   const topLink = (name: string): HTMLElement =>
     screen.getAllByRole('link', { name }).find((a) => !phoneNav().contains(a)) as HTMLElement;
 
-  it('23.044 /my-work/x lights My work in BOTH, /w/<id>/members/x lights Members in the top nav; a lookalike lights neither; /w/<id> lights nothing in the bar', async () => {
+  it('23.044 /my-work/x lights My work in the bar (the top nav carries it only above the bar width, 11.250), /w/<id>/members/x lights Members in the top nav; a lookalike lights neither; /w/<id> lights nothing in the bar', async () => {
     await renderBoth('/my-work/x');
-    expect(lit(topLink('My work'))).toBe(true);
+    // My work moved to the corner beside Notes (2026-12-11), which the bar replaces at phone width: ONE My work link, the bar's.
+    expect(screen.getAllByRole('link', { name: 'My work' })).toHaveLength(1);
     expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(true);
     expect(lit(topLink('Members'))).toBe(false);
 
     cleanup();
     await renderBoth(`/w/${WS}/members/x`);
     expect(lit(topLink('Members'))).toBe(true);
-    expect(lit(topLink('My work'))).toBe(false);
+    expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(false);
 
     // CONTROL (same `it`): a lookalike segment lights neither surface …
     cleanup();
     await renderBoth('/my-workshop');
-    expect(lit(topLink('My work'))).toBe(false);
     expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(false);
     cleanup();
     await renderBoth(`/w/${WS}/membersx`);

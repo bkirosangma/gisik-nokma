@@ -60,6 +60,13 @@ export type CreateTicketFlowProps = {
    * initialSelection`. See that prop's own docblock.
    */
   initialSelection?: { workflowId: string; stateId: string };
+  /** See `NewTicketDialogProps.defaultAssigneeId` — this flow only passes it through. */
+  defaultAssigneeId?: string;
+  /**
+   * Draws no "Create ticket" trigger of its own: the host opens the dialog (My work's board columns, spec R3) and a
+   * second visible button would be a control that does not belong to any column. Absent: the trigger renders.
+   */
+  hideTrigger?: boolean;
   onCreated: (ticketId: string) => void;
   /**
    * Smoothness T7 (spec S5, audit SM-03) — the create is shown BEFORE the server answers. When given, the flow
@@ -210,6 +217,8 @@ export function CreateTicketFlow({
   assignOutsider,
   workflowStates,
   initialSelection,
+  defaultAssigneeId,
+  hideTrigger = false,
   onCreated,
   onPending,
   onRefused,
@@ -596,16 +605,18 @@ export function CreateTicketFlow({
 
   return (
     <>
-      <Button
-        variant="primary"
-        onClick={() => {
-          setRestoreDraft(undefined);
-          setDialogOpen(true);
-        }}
-      >
-        <PlusIcon />
-        Create ticket
-      </Button>
+      {hideTrigger ? null : (
+        <Button
+          variant="primary"
+          onClick={() => {
+            setRestoreDraft(undefined);
+            setDialogOpen(true);
+          }}
+        >
+          <PlusIcon />
+          Create ticket
+        </Button>
+      )}
       <NewTicketDialog
         /**
          * ⚠ ONE MODAL AT A TIME (E2-34, 2026-09-21).
@@ -642,6 +653,7 @@ export function CreateTicketFlow({
         {...(lookupPerson === undefined ? {} : { lookupPerson })}
         workflowStates={workflowStates}
         initialSelection={initialSelection}
+        {...(defaultAssigneeId === undefined ? {} : { defaultAssigneeId })}
         stateRefusal={stateRefusal}
         restoreDraft={restoreDraft}
         onCreate={(draft) => {
