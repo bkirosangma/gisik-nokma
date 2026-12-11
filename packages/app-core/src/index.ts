@@ -7,6 +7,7 @@ export type {
   DecideResult,
   NoteListFilter,
   PreviewDecideResult,
+  PublishFlowResult,
   ServerStreamFrame,
   Unsubscribe,
 } from './data-source.js';

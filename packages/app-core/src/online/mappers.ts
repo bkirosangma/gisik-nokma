@@ -71,7 +71,7 @@ import type {
 // What a roster JOIN's value is built with. A REAL runtime import, unlike the
 // two type-only ones below: this module is what resolves an actor id to
 // something printable, and the rule for that is `memberLabel`'s.
-import type { DecideRefusalRead } from '../data-source.js';
+import type { DecideRefusalRead, PublishFlowResult } from '../data-source.js';
 import { memberLabel } from '../member-label.js';
 // The list entry union lives with the component that renders it; see the note
 // on the same import in `../data-source.ts`. Type-only, so no runtime edge.
@@ -3344,4 +3344,34 @@ export function mapDecideRefusal(status: number, body: unknown): DecideRefusalRe
   const reason = record['reason'] ?? record['message'];
   if (typeof rule !== 'string' || typeof reason !== 'string') return null;
   return { ok: false, rule, reason };
+}
+
+/** Drafts R49: `200 { results: [{ ticketId, key }] }` in the order given. A body without `results` is an error here, never "nothing published". */
+export function mapPublishSuccess(raw: unknown): PublishFlowResult {
+  const body = asRecord(raw, 'publish response');
+  const results = asArray(body['results'], 'publish response.results');
+  return {
+    ok: true,
+    published: results.map((row, index) => {
+      const record = asRecord(row, `publish response.results[${index}]`);
+      return {
+        ticketId: asString(record['ticketId'], `publish response.results[${index}].ticketId`),
+        key: asString(record['key'], `publish response.results[${index}].key`),
+      };
+    }),
+  };
+}
+
+/** Drafts R49: `409 { rule: 'draft.publish-refused', ticketId, cause: { rule, reason } }`, or `null` when the body is some other refusal. */
+export function mapPublishRefusal(body: unknown): PublishFlowResult | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const record = body as Record<string, unknown>;
+  if (record['rule'] !== 'draft.publish-refused') return null;
+  const cause = typeof record['cause'] === 'object' && record['cause'] !== null ? (record['cause'] as Record<string, unknown>) : {};
+  return {
+    ok: false,
+    ticketId: typeof record['ticketId'] === 'string' ? record['ticketId'] : null,
+    rule: typeof cause['rule'] === 'string' ? cause['rule'] : 'draft.publish-refused',
+    reason: typeof cause['reason'] === 'string' && cause['reason'] !== '' ? cause['reason'] : 'The server refused it.',
+  };
 }

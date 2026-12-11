@@ -4,7 +4,8 @@ import { vi } from 'vitest';
 import type { FlowRead } from '@gisik-nokma/domain';
 import { engineFromInstance } from '@gisik-nokma/flow-graph';
 import type { PanelDeps } from '../../src/workflow-graph/panel-deps.js';
-import type { ActionResult, InspectorActions } from '../../src/workflow-graph/inspector-actions.js';
+import type { FlowActions } from '../../src/workflow-graph/flow-actions.js';
+import type { ActionResult } from '../../src/workflow-graph/inspector-actions.js';
 import { WorkflowView, type WorkflowViewProps } from '../../src/workflow-graph/workflow-view.js';
 
 type Ctor = new () => { layout(graph: never): Promise<unknown> };
@@ -33,8 +34,17 @@ export function fakeDeps(width = 1000): FakeDeps {
 const done = async (): Promise<ActionResult> => ({ ok: true });
 
 /** Every write answers done; a test overrides the one it is about. */
-export function fakeActions(over: Partial<InspectorActions> = {}): InspectorActions {
-  return { setWaitForAll: vi.fn(done), setReworkEstimate: vi.fn(done), relabel: vi.fn(done), removeLink: vi.fn(done), ...over };
+export function fakeActions(over: Partial<FlowActions> = {}): FlowActions {
+  return {
+    setWaitForAll: vi.fn(done),
+    setReworkEstimate: vi.fn(done),
+    relabel: vi.fn(done),
+    removeLink: vi.fn(done),
+    createStep: vi.fn(done),
+    addLink: vi.fn(done),
+    publishFlow: vi.fn(async () => ({ ok: true as const, published: 1 })),
+    ...over,
+  };
 }
 
 export function mountView(read: FlowRead | null, over: Partial<WorkflowViewProps> = {}, deps: FakeDeps = fakeDeps()) {

@@ -67,6 +67,7 @@ function fakeDataSource(overrides: Partial<DataSource['query']> = {}) {
       getFlow: unstubbed('getFlow'),
       previewDecide: unstubbed('previewDecide'),
       decide: unstubbed('decide'),
+      publishFlow: unstubbed('publishFlow'),
       getHome: unstubbed('getHome'),
       getPreferences: unstubbed('getPreferences'),
       putPreferences: unstubbed('putPreferences'),

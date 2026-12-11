@@ -266,6 +266,11 @@ export type DecideRefusalRead = { ok: false; rule: string; reason: string };
 export type PreviewDecideResult = { ok: true; plan: DecidePlanRead } | DecideRefusalRead;
 export type DecideResult = { ok: true; filed: string[]; pass: number; revised: DecideRevisionRead | null } | DecideRefusalRead;
 
+/** Drafts R49: the drafts published in the order given, or the refusal that stopped the batch (nothing published). */
+export type PublishFlowResult =
+  | { ok: true; published: Array<{ ticketId: string; key: string }> }
+  | { ok: false; ticketId: string | null; rule: string; reason: string };
+
 export type DataSourceQuery = {
   getMyWorkspaces(): Promise<WorkspaceRef[]>;
   /**
@@ -489,6 +494,12 @@ export type DataSourceQuery = {
    * counts and other people's notes it does not hold either, and a partial flow would be drawn as if it were whole.
    */
   getFlow(workspaceId: string, ticketId: string): Promise<FlowRead>;
+  /**
+   * Publish a flow's drafts in the order given, all or none (Drafts R47 to R49). Online: `POST /v1/workspaces/:ws/drafts/publish`.
+   * A refusal the route words (`409 draft.publish-refused`) is an ANSWER here, `{ ok: false }`, because the caller shows it; every
+   * other failure throws. Replica: rejects with `ReplicaGapError` (publishing is one atomic server transaction).
+   */
+  publishFlow(workspaceId: string, ticketIds: string[]): Promise<PublishFlowResult>;
   /**
    * What choosing `request.outcome` for a Decision would move, for the signed-in viewer (Workflow graph, PS-6). Online: `POST …/tickets/:id/decide`
    * with `dryRun: true`. A refusal the route words is an ANSWER (`ok: false`); every other failure throws. Replica: rejects with `ReplicaGapError`.
