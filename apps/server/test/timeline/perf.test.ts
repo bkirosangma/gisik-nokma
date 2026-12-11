@@ -315,8 +315,10 @@ describe('29.290–29.293 the Timeline reads meet their bars at the floor size',
       const total: number[] = [];
       const sql: number[] = [];
       let statements = 0;
+      let lastCalls: Array<{ text: string; values: unknown[]; ms: number }> = [];
       for (let round = 0; round < 20; round += 1) {
         const log: number[] = [];
+        const calls: Array<{ text: string; values: unknown[]; ms: number }> = [];
         const recording = new Proxy(db.pool, {
           get(target, prop, receiver) {
             if (prop !== 'query') return Reflect.get(target, prop, receiver);
@@ -324,6 +326,7 @@ describe('29.290–29.293 the Timeline reads meet their bars at the floor size',
               const t = performance.now();
               const r = await (target.query as (t: string, v: unknown[]) => Promise<unknown>)(text, values);
               log.push(performance.now() - t);
+              calls.push({ text, values, ms: performance.now() - t });
               return r;
             };
           },
@@ -333,6 +336,16 @@ describe('29.290–29.293 the Timeline reads meet their bars at the floor size',
         total.push(performance.now() - t0);
         sql.push(log.reduce((n, x) => n + x, 0));
         statements = log.length;
+        lastCalls = calls;
+      }
+      // Report only: the two statements that cost most in the last round, under EXPLAIN (ANALYZE, BUFFERS) with their own values.
+      const shapeOf = (text: string): string => text.replace(/\s+/g, ' ').slice(0, 48);
+      const dearest = [...lastCalls].sort((a, b) => b.ms - a.ms).slice(0, 2);
+      console.log(`timeline-perf-profile: readFlowView ${role} statements by shape: ${[...new Set(lastCalls.map((c) => shapeOf(c.text)))].map((shape) => `${lastCalls.filter((c) => shapeOf(c.text) === shape).length}x [${shape}]`).join('; ')}`);
+      for (const call of dearest) {
+        const plan = await db.pool.query<{ 'QUERY PLAN': string }>(`EXPLAIN (ANALYZE, BUFFERS) ${call.text}`, call.values);
+        console.log(`timeline-perf-explain: readFlowView ${role} [${shapeOf(call.text)}] ${call.ms.toFixed(1)} ms`);
+        for (const row of plan.rows) console.log(`timeline-perf-explain:   ${row['QUERY PLAN']}`);
       }
       console.log(`timeline-perf-profile: readFlowView ${role} medians over 20: total ${median(total).toFixed(1)} ms, SQL ${median(sql).toFixed(1)} ms in ${statements} statements, the rest ${(median(total) - median(sql)).toFixed(1)} ms`);
       expect(statements).toBeGreaterThan(0);
