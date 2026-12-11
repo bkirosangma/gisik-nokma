@@ -111,4 +111,9 @@ The global page `/my-work` (`apps/web/app/my-work/page.tsx`, its `layout.tsx` ti
 - ✅ **30.082 — choosing List shows today's list and is remembered per browser; a remount opens List; storage that throws falls back to the Board** (`my-work-board-page.test.tsx`)
 - ✅ **30.083 — "+ Create ticket" in a column opens the dialog on that project, workflow and state with the signed-in person as assignee; Backlog and a non-creatable Done have no +** (`my-work-board-page.test.tsx`)
 - ✅ **30.084 — creating from My work files the ticket assigned to the signed-in person in the clicked state.** Kills: create from My work without self-assign. (`my-work-board-page.test.tsx`)
+- ✅ **30.086 — ten projects load with at most four `getBoard` reads in flight (`MY_WORK_BOARD_MAX_READS`), and every block still loads.** Kills: unbounded fan-out. (`my-work-board.test.tsx`)
+- ✅ **30.087 — a second render paints the columns on its first frame: the board read carries the project board's own `board:<projectId>` cache key** (`my-work-board.test.tsx`)
+- ✅ **30.088 — a project the viewer cannot read (404) says "<project> could not be loaded. Reload to try again.", never the wire string** (`my-work-board.test.tsx`)
+- ✅ **30.089 — two projects on different workflows each show their own workflow chip and states in order.** Kills: another project's states. (`my-work-board.test.tsx`)
+- ✅ **30.090 — after creating from a column the reads are re-asked and the new card appears in that column** (`my-work-board-page.test.tsx`)
 - 🟡 **30.085 — the board at 360, 390, 768 and 1440 px in a real browser (no page overflow, the 44 px targets, light and dark)** — not measured here: no headed browser pass in this lane; owner or reviewer to paint it.

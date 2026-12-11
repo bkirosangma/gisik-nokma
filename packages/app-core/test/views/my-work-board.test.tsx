@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MyWorkBoard, type MyWorkBoardCreate } from '../../src/index.js';
+import { MyWorkBoard, MY_WORK_BOARD_MAX_READS, type MyWorkBoardCreate } from '../../src/index.js';
+import { HttpError } from '../../src/online/http.js';
 import type { AttentionItem, BoardView, WorkItem } from '../../src/view-types.js';
 import type { WorkspaceGroup } from '../../src/views/my-work-global.js';
 import { createFakeDataSource } from '../helpers/fake-data-source.js';
@@ -163,5 +164,88 @@ describe('My work board (R3)', () => {
     mount([item('01J9THIDDEN000000000000000', 'Hidden epic', 'doing', 'Doing')]);
     const doing = within(await screen.findByRole('region', { name: 'Doing' }));
     await waitFor(() => expect(doing.getByText('Hidden epic')).toBeInTheDocument());
+  });
+
+  it('30.086 ten projects: no more than the cap of getBoard reads are ever in flight, and every block still loads (kills: unbounded fan-out)', async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `01J9PBULK${String(i).padStart(17, '0')}`);
+    let inFlight = 0;
+    let peak = 0;
+    const calls: string[] = [];
+    const source = createFakeDataSource({
+      getBoard: async (projectId) => {
+        calls.push(projectId);
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return { ...BOARD, projectId };
+      },
+    });
+    const groups: WorkspaceGroup<WorkItem>[] = [
+      {
+        workspaceId: WS,
+        workspaceName: 'Alpha Works',
+        projects: ids.map((id, i) => ({ projectId: id, projectName: `Project ${i}`, items: [item(`01J9TBULK${String(i).padStart(17, '0')}`, `Ticket ${i}`, 'todo', 'To do', { projectId: id })] })),
+      },
+    ];
+    render(<MyWorkBoard dataSource={source} groups={groups} attention={[]} onOpenTicket={() => {}} projectHref={() => '#'} />);
+    await waitFor(() => expect(screen.getAllByText(/^Ticket \d$/)).toHaveLength(10));
+    expect(calls).toHaveLength(10);
+    expect(peak).toBeLessThanOrEqual(MY_WORK_BOARD_MAX_READS);
+    expect(peak).toBeGreaterThan(1);
+  });
+
+  it('30.087 a second render paints from the read cache on its first frame (the board read carries a cacheKey)', async () => {
+    const id = '01J9PCACHE00000000000000000';
+    const source = createFakeDataSource({ getBoard: async () => ({ ...BOARD, projectId: id }) });
+    const groups = [{ workspaceId: WS, workspaceName: 'Alpha Works', projects: [{ projectId: id, projectName: 'Cached', items: [item(MINE, 'Tag the scans', 'todo', 'To do', { projectId: id })] }] }];
+    const props = { dataSource: source, groups, attention: [], onOpenTicket: () => {}, projectHref: () => '#' };
+    const first = render(<MyWorkBoard {...props} />);
+    await screen.findByText('Workflow: Software delivery');
+    first.unmount();
+    render(<MyWorkBoard {...props} />);
+    // No await: the columns are there on the very first frame.
+    expect(screen.getByText('Workflow: Software delivery')).toBeInTheDocument();
+  });
+
+  it('30.088 a project the viewer cannot read (404) says the product\'s refusal sentence, never the wire string', async () => {
+    const id = '01J9PGONE000000000000000000';
+    const source = createFakeDataSource({ getBoard: async () => Promise.reject(new HttpError(404, `/v1/projects/${id}/board`)) });
+    const groups = [{ workspaceId: WS, workspaceName: 'Alpha Works', projects: [{ projectId: id, projectName: 'Secret garden', items: [item(MINE, 'Tag the scans', 'todo', 'To do', { projectId: id })] }] }];
+    render(<MyWorkBoard dataSource={source} groups={groups} attention={[]} onOpenTicket={() => {}} projectHref={() => '#'} />);
+    expect(await screen.findByText('Secret garden could not be loaded. Reload to try again.')).toBeInTheDocument();
+    expect(screen.queryByText(/v1\/projects|HTTP|404/)).toBeNull();
+  });
+
+  it('30.089 two projects on different workflows: each block shows ITS workflow chip and ITS states in order (kills: another project\'s states)', async () => {
+    const A = '01J9PKANBAN0000000000000000';
+    const B = '01J9PFIVE00000000000000000';
+    const cols = (names: string[]): Column[] => names.map((n) => column(n.toLowerCase().replace(/ /g, '-'), n, 'open', true));
+    const boards: Record<string, BoardView> = {
+      [A]: { projectId: A, groups: [{ workflowId: 'wf-kanban', workflowVersion: 1, workflowName: 'Simple kanban', columns: cols(['To do', 'Doing', 'Done']) }] },
+      [B]: { projectId: B, groups: [{ workflowId: 'wf-five', workflowVersion: 1, workflowName: 'Five steps', columns: cols(['Idea', 'Spec', 'Build', 'Review', 'Shipped']) }] },
+    };
+    const source = createFakeDataSource({ getBoard: async (projectId) => boards[projectId]! });
+    const tk = (id: string, state: string, name: string, project: string) => item(id, `T ${id.slice(-2)}`, state, name, { projectId: project });
+    const groups: WorkspaceGroup<WorkItem>[] = [
+      {
+        workspaceId: WS,
+        workspaceName: 'Alpha Works',
+        projects: [
+          { projectId: A, projectName: 'Kanban project', items: [tk('01J9TKANBAN00000000000000A1'.slice(0, 26), 'to-do', 'To do', A)] },
+          { projectId: B, projectName: 'Five project', items: [tk('01J9TFIVE0000000000000000B2'.slice(0, 26), 'idea', 'Idea', B)] },
+        ],
+      },
+    ];
+    render(<MyWorkBoard dataSource={source} groups={groups} attention={[]} onOpenTicket={() => {}} projectHref={() => '#'} />);
+    const blockA = await screen.findByRole('group', { name: 'Kanban project project' });
+    const blockB = screen.getByRole('group', { name: 'Five project project' });
+    await within(blockA).findByText('Workflow: Simple kanban');
+    await within(blockB).findByText('Workflow: Five steps');
+    const states = (block: HTMLElement) => within(block).getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    expect(states(blockA)).toEqual(['To do', 'Doing', 'Done']);
+    expect(states(blockB)).toEqual(['Idea', 'Spec', 'Build', 'Review', 'Shipped']);
+    expect(within(blockA).queryByText('Workflow: Five steps')).toBeNull();
+    void act;
   });
 });

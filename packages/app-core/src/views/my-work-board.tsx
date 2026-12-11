@@ -33,6 +33,25 @@ export type MyWorkBoardProps = {
   today?: string;
 };
 
+/**
+ * At most this many project-board reads are in flight at once. A viewer with work in thirty projects would otherwise open
+ * thirty full-board reads together, on every open and every stream refetch; the rest wait their turn (FIX 1, 2026-12-11).
+ */
+export const MY_WORK_BOARD_MAX_READS = 4;
+let boardReadsInFlight = 0;
+const boardReadQueue: Array<() => void> = [];
+async function boundedBoardRead<T>(read: () => Promise<T>): Promise<T> {
+  if (boardReadsInFlight >= MY_WORK_BOARD_MAX_READS) await new Promise<void>((resolve) => boardReadQueue.push(resolve));
+  else boardReadsInFlight += 1;
+  try {
+    return await read();
+  } finally {
+    const next = boardReadQueue.shift();
+    if (next === undefined) boardReadsInFlight -= 1;
+    else next();
+  }
+}
+
 const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
 /** The strongest attention kind per ticket id, keyed by workspace and ticket so two workspaces never share a flag. */
@@ -147,7 +166,10 @@ function ProjectBlock({
   today: string | undefined;
   href: string;
 }) {
-  const board = useLiveQuery(dataSource, workspaceId, `${projectId}:my-work-board`, () => dataSource.query.getBoard(projectId));
+  // `board:<projectId>` is the project board's own cache key (`useBoard`): a second render, or the project page, reuses the answer.
+  const board = useLiveQuery(dataSource, workspaceId, `${projectId}:my-work-board`, () => boundedBoardRead(() => dataSource.query.getBoard(projectId)), {
+    cacheKey: `board:${projectId}`,
+  });
   const placed = useMemo(() => (board.data === null ? null : place(board.data.groups, items)), [board.data, items]);
   const cardOf = useMemo(() => {
     const cards = new Map<string, BoardCard>();
@@ -169,7 +191,10 @@ function ProjectBlock({
         </a>
       </div>
       {board.error !== null ? (
-        <p role="status" className="gn-my-work__empty">{`This project's columns could not be loaded. ${board.error}`}</p>
+        // The product's read-refusal wording (`shellRefusalCopy`); the wire string is not shown.
+        <p role="status" className="gn-shell__refusal">
+          <span className="gn-shell__refusal-what">{`${projectName} could not be loaded. Reload to try again.`}</span>
+        </p>
       ) : placed === null ? (
         <p role="status" className="gn-my-work__empty">Loading this project's columns…</p>
       ) : (

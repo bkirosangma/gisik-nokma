@@ -93,11 +93,12 @@ const MINE: WorkItem = {
 };
 const VIEW: MyWorkView = { assigned: [MINE], inTransit: [], contested: [], shared: [] };
 
-function mount(ingested: SubmittedEvent[] = []) {
+function mount(ingested: SubmittedEvent[] = [], afterCreate?: WorkItem) {
+  let created = false;
   const services = stubServices({
     getMyWorkspaces: async () => [ALPHA],
     getAttention: async () => [],
-    getMyWork: async () => VIEW,
+    getMyWork: async () => (created && afterCreate !== undefined ? { ...VIEW, assigned: [...VIEW.assigned, afterCreate] } : VIEW),
     getMyWorkPreferences: async () => ({ show: ['created', 'assigned'], grouping: 'workspace-project' }),
     putMyWorkPreferences: async (doc) => doc,
     getBoard: async () => BOARD,
@@ -112,6 +113,7 @@ function mount(ingested: SubmittedEvent[] = []) {
   });
   services.dataSource.ingest = async (events) => {
     ingested.push(...events);
+    created = true;
     return events.map((event) => ({ status: 'committed' as const, eventId: event.id, seq: 1, serverTime: '2026-12-11T09:00:00.000Z' }));
   };
   services.cache = createClientStateCache();
@@ -190,5 +192,20 @@ describe('My work page: Board | List', () => {
     await waitFor(() => expect(ingested.length).toBeGreaterThan(0));
     const created = ingested.find((event) => event.type === 'ticket.created');
     expect(created?.payload).toMatchObject({ title: 'Tag the scans', assigneeId: ME, projectId: P1 });
+  });
+
+  it('30.090 after creating from a column the board re-asks its reads and the new card appears in that column', async () => {
+    const user = userEvent.setup();
+    const fresh: WorkItem = { ...MINE, ticketId: '01J9TNEWCARD0000000000000A', title: 'Tag the scans', stateId: 'doing', stateName: 'Doing', stateCategory: 'active' };
+    mount([], fresh);
+    const band = await screen.findByRole('region', { name: 'Alpha Works workspace' });
+    await within(band).findByText('Workflow: Errand');
+    const doing = within(band).getByRole('region', { name: 'Doing' });
+    expect(within(doing).queryByText('Tag the scans')).toBeNull();
+    await user.click(within(doing).getByRole('button', { name: 'Create ticket in Doing' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Title'), 'Tag the scans');
+    await user.click(within(dialog).getByRole('button', { name: 'Create ticket' }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Doing' })).getByText('Tag the scans')).toBeInTheDocument());
   });
 });
