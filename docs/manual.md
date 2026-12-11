@@ -327,9 +327,10 @@ inside the window.
   makes no project: the window says why and keeps what you typed. Pressing **Create** again then makes the
   one project, never a second one and never a second group.
 - **Create ticket** — in a project, near the top by the view tabs, and on a project's empty Board, where the
-  banner's **Create ticket** carries the plus sign too, and inside an empty column on the Board (that one is
-  a plainer button under a plus sign, and says **Create ticket** too; its full name for a screen
-  reader adds the column's state). The window is described in §5.
+  banner's **Create ticket** carries the plus sign too, and at the bottom of every Board column that can take a
+  new ticket, whether or not the column already holds tickets (that one is
+  a plainer button with a plus sign, and says **Create ticket** too; its full name for a screen reader adds
+  the column's state). The window is described in §5.
 
 If the door refuses what you asked for — a prefix someone already uses, say — the reason is written
 inside the window and the window stays open, so nothing you typed is lost.
@@ -532,8 +533,8 @@ settings are kept for about a month in case they come back.
 ### Adding a ticket
 
 1. Open the project you want the ticket in.
-2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** in an
-   empty column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
+2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** at the bottom
+   of a column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
 3. A small window opens with these things:
    - **Title** — what the ticket is. "Fix Mrs. Patel's leaking pipe."
    - **Starts in the backlog?** — a switch, remembered from your last answer. On means the ticket waits,
