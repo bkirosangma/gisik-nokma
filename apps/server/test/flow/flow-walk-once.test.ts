@@ -30,6 +30,7 @@ let w: TWorkspace;
 let big: { root: string; ids: string[]; hole: string; deleted: string; draft: string };
 let deepRoot = '';
 let exactRoot = '';
+let longRoot = '';
 const workspaceId = (): string => w.workspaceId;
 
 beforeAll(async () => {
@@ -90,6 +91,15 @@ beforeAll(async () => {
     const id = newUlid();
     ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Exact ${i}`, estimate: 1 }), as(before, 'ticket.link_added', { kind: 'leads_to', targetId: id }));
     before = id;
+  }
+  // A 46-ticket chain, seeded at its FIRST ticket: 45 links, past the component read's bound (FLOW_MAX_RINGS + 1 = 31 links).
+  longRoot = newUlid();
+  ev.push(as(longRoot, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: 'Long 0', estimate: 1 }));
+  let tail = longRoot;
+  for (let i = 1; i <= 45; i += 1) {
+    const id = newUlid();
+    ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Long ${i}`, estimate: 1 }), as(tail, 'ticket.link_added', { kind: 'leads_to', targetId: id }));
+    tail = id;
   }
   await applyCommitted(db.pool, ev);
   // bo's own DRAFT, linked INTO the flow from chain 5 node 4 (a leads_to the draft's author alone can walk to).
@@ -187,5 +197,26 @@ describe('29.292 the flow walk resolves the viewer once, not once per ring', () 
     expect(member.statements).toBe(STATEMENTS);
     expect(owner.statements).toBe(member.statements);
     expect((await viewAs(bo, deepRoot)).statements).toBe(member.statements);
+  });
+
+  it('29.292 the link-only component read stops at link distance FLOW_MAX_RINGS + 1: a 46-ticket chain yields 32 ids, not 46; control: the read still serves 31 tickets truncated', async () => {
+    const seen: Array<{ text: string; values: unknown[] }> = [];
+    const spy = new Proxy(db.pool, {
+      get(target, prop, receiver) {
+        if (prop !== 'query') return Reflect.get(target, prop, receiver) as unknown;
+        return (text: string, values?: unknown[]) => {
+          if (typeof text === 'string' && text.includes('WITH RECURSIVE comp')) seen.push({ text, values: values ?? [] });
+          return (target.query as (t: string, v?: unknown[]) => Promise<unknown>)(text, values);
+        };
+      },
+    }) as unknown as Queryable;
+    const read = (await walkFlow(spy, ARGS(longRoot, ama))).read;
+    expect([read.reached, read.truncated]).toEqual([FLOW_MAX_RINGS + 1, true]);
+    expect(seen).toHaveLength(1);
+    const plan = await db.pool.query<{ 'QUERY PLAN': string }>(`EXPLAIN (ANALYZE, TIMING OFF) ${seen[0]!.text}`, seen[0]!.values);
+    const lines = plan.rows.map((r) => r['QUERY PLAN']);
+    const at = lines.findIndex((l) => l.includes('CTE comp'));
+    const rows = /Recursive Union.*actual rows=(\d+)/.exec(lines[at + 1] ?? '')?.[1];
+    expect(Number(rows)).toBe(FLOW_MAX_RINGS + 2); // depth 0..31: the 32 tickets within 31 links of the seed
   });
 });
