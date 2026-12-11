@@ -79,7 +79,7 @@ export function HomeScreen() {
           </section>
         ) : null}
         {resolved.status === 'ready' ? (
-          <HomeBody key={resolved.workspace.id} workspaceId={resolved.workspace.id} expired={expired} onError={setHomeError} />
+          <HomeBody key={resolved.workspace.id} workspaceId={resolved.workspace.id} roster={workspaces ?? []} expired={expired} onError={setHomeError} />
         ) : null}
       </div>
     </main>
@@ -101,16 +101,20 @@ const HomeTimelineLazy = dynamic(() => import('./home-timeline.js').then((m) => 
  * site, so a lit number never leaks from one workspace to the next. Its read error goes UP (`onError`): `HomeScreen` owns the expired-session
  * check and passes back `expired` so a 401 shows the notice and not "Couldn't load the numbers."
  *
- * The stored scope can only be repaired against the roster, so it is read when the roster arrives. Until then the default (the current workspace, Me)
- * is used and NOTHING is written: writing it would overwrite the person's stored two-workspace scope with the default. Storage is written only by the
+ * The stored scope can only be repaired against a roster: the shared read's when it has answered, else the one `HomeScreen` read to pick the workspace
+ * (27.719). The default (the current workspace, Me) is only what is used with NO roster, and NOTHING is written then: writing it would overwrite
+ * the person's stored two-workspace scope with the default. Storage is written only by the
  * person's own change (29.335, D-W4-24).
  */
 function HomeBody({
   workspaceId,
+  roster,
   expired,
   onError,
 }: {
   workspaceId: string;
+  /** The roster `HomeScreen` read to pick the workspace: the scope's repair never waits for the shared read. */
+  roster: readonly WorkspaceRef[];
   expired: boolean;
   onError: (error: string | null) => void;
 }) {
@@ -120,7 +124,12 @@ function HomeBody({
   const today = useIstToday();
   const { scope: graphScope, guests, error: scopeError } = useGraphScope();
   const { rows } = useMyWorkspaces(); // `rows`: null until the roster is known
-  const workspaces = useMemo(() => (rows === null ? null : rows.filter((w) => !w.archived)), [rows]);
+  // The roster this Home KNOWS: the shared read's, else the one `HomeScreen` read to resolve its workspace. The shared read is
+  // null before it answers and after a refused refetch; a scope repaired against nothing falls to the default, so the six numbers would be asked for
+  // the default scope and then again for the stored one (a blank between), or for a scope nobody picked after a transient refusal. The graph's own
+  // refusal (`scopeError`) still shows in the graph's place.
+  const settledRows = rows ?? roster;
+  const workspaces = useMemo(() => (settledRows === null ? null : settledRows.filter((w) => !w.archived)), [settledRows]);
   const router = useRouter();
   const [chosen, setChosen] = useState<HomeScope | null>(null);
   const stored = useMemo(() => (workspaces === null ? null : readScope(workspaceId, workspaces)), [workspaces, workspaceId]);
