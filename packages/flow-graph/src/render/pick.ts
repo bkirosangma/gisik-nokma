@@ -30,9 +30,20 @@ export function pickAt(scene: Scene, world: Point, handleFor: string | null, zoo
     const slop = Math.max(0, (TAP_TARGET / Math.max(zoom, 0.01) - HANDLE) / 2);
     if (drawn !== undefined && inside(world, handleRect(drawn.rect, scene.orientation), slop)) return { kind: 'add', id: handleFor };
   }
-  for (const note of scene.notes) if (inside(world, note.rect)) return { kind: 'note', id: note.id, ticketId: note.ticketId, more: note.more };
+  const asPick = (note: Scene['notes'][number]): Pick => ({ kind: 'note', id: note.id, ticketId: note.ticketId, more: note.more });
+  for (const note of scene.notes) if (inside(world, note.rect)) return asPick(note);
   for (const drawn of scene.nodes) if (inside(world, drawn.rect)) return { kind: 'node', id: drawn.node.id };
-  return null;
+  // A note block is 40 px tall: on screen it is hit across at least TAP_TARGET too. The slop only reaches what no block or card covers,
+  // and the NEAREST block wins, so the 8 px gap between two blocks is shared, not stolen.
+  let best: { note: Scene['notes'][number]; gap: number } | null = null;
+  for (const note of scene.notes) {
+    const slopX = Math.max(0, (TAP_TARGET / Math.max(zoom, 0.01) - note.rect.width) / 2);
+    const slopY = Math.max(0, (TAP_TARGET / Math.max(zoom, 0.01) - note.rect.height) / 2);
+    if (!inside(world, { x: note.rect.x - slopX, y: note.rect.y - slopY, width: note.rect.width + 2 * slopX, height: note.rect.height + 2 * slopY })) continue;
+    const gap = Math.hypot(Math.max(note.rect.x - world.x, 0, world.x - note.rect.x - note.rect.width), Math.max(note.rect.y - world.y, 0, world.y - note.rect.y - note.rect.height));
+    if (best === null || gap < best.gap) best = { note, gap };
+  }
+  return best === null ? null : asPick(best.note);
 }
 
 /** The node whose drawn shape is under a WORLD point, other than `except`: where a link dragged from the "+" handle would land. */

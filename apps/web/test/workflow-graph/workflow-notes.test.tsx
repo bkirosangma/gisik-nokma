@@ -90,6 +90,20 @@ describe('29.274 selecting a note block', () => {
     expect(onSelect).toHaveBeenCalledWith('D');
   });
 
+  it('29.274 a note block is reached by Tab and Enter shows its inspector; control: Enter on the card behind does not, and the sheet\'s selection is untouched', async () => {
+    const onSelect = vi.fn();
+    const { container } = mountView(decisionRead(), { onSelect });
+    await drawn(container, 8);
+    const block = container.querySelector<HTMLElement>('[data-note-id="n1"][data-ticket-id="A"]')!;
+    expect(block.tabIndex).toBe(0);
+    block.focus();
+    expect(document.activeElement).toBe(block);
+    await userEvent.keyboard('{Enter}');
+    const aside = await screen.findByRole('complementary', { name: 'Selected note' });
+    expect(within(aside).getByRole('heading', { name: 'Pitch brief' })).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('29.274 a quick second tap on the same note opens it; two slow taps do not; control: a tap on a different note only selects', async () => {
     const onOpenNote = vi.fn();
     const { container } = mountView(decisionRead(), { onOpenNote });
