@@ -65,7 +65,7 @@ describe('29.387 publish_flow', () => {
   });
 
   it('29.387 more than 200 drafts are refused up front, preview or not, with nothing sent; control: exactly 200 publish in ONE request', async () => {
-    const many = (n: number) => flowWire([flowNode(N), ...Array.from({ length: n }, (_, i) => draft(ulid(`M${i}`), `Draft ${i + 1}`))]);
+    const many = (n: number) => flowWire([flowNode(N), ...Array.from({ length: n }, (_, i) => draft(ulid(`M${String(i).padStart(3, "0")}`), `Draft ${i + 1}`))]);
     const big = fakeFlow({ [FLOW]: many(241) }, { posts: { [PUB]: keys([]) } });
     const sentence = 'This flow has 241 drafts; publish_flow publishes at most 200 at once (it never splits a publish). Publish it in parts from the app.';
     await expect(run(big, { confirm: true })).rejects.toThrow(sentence);
