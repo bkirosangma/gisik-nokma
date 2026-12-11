@@ -1,4 +1,4 @@
-import type { FlowAutoMoveRead, FlowEdgeRead, FlowNodeRead, FlowRead } from '@gisik-nokma/domain';
+import type { FlowAutoMoveRead, FlowEdgeRead, FlowNodeRead, FlowRead, StateCategory } from '@gisik-nokma/domain';
 import { nodeLabel } from './flow-sentences.js';
 
 /** A ticket named in a sentence or a row: its key (or "Draft") and its title. */
@@ -21,7 +21,7 @@ export type InspectorModel = {
   typeLabel: 'Decision' | null;
   title: string;
   draft: boolean;
-  state: { name: string; category: 'open' | 'active' | 'terminal' };
+  state: { name: string; category: StateCategory };
   assignee: string | null;
   /** "2 Oct": the IST day. */
   due: string | null;
