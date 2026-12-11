@@ -13,10 +13,12 @@ import { FlowInspector } from './flow-inspector.js';
 import { FlowList } from './flow-list.js';
 import { LinkLabelDialog } from './link-label-dialog.js';
 import { NewStepForm } from './new-step-form.js';
+import { NoteInspector, noteFocusHolds, type NoteFocus } from './note-inspector.js';
 import type { PanelDeps } from './panel-deps.js';
 import { PublishFlowBanner } from './publish-banner.js';
 import { useContainerOrientation } from './use-container-orientation.js';
 import { useScene } from './use-scene.js';
+import { useShowNotes } from './use-show-notes.js';
 
 export type WorkflowViewProps = GraphSlotProps & {
   /** `null` while loading or after a failure. */
@@ -26,7 +28,12 @@ export type WorkflowViewProps = GraphSlotProps & {
   deps: PanelDeps;
   /** Every write the view can make. */
   actions: FlowActions;
+  /** Leaves the sheet for a note's own page. "Open note" is always drawn; the host must pass `onOpenNote`; unset, it does nothing (planner ruling 2026-10-04: T10-Q2). */
+  onOpenNote?: (noteId: string) => void;
 };
+
+/** A second tap on the same note block within this many milliseconds opens it (the stage's own double tap is for tickets). */
+const NOTE_DOUBLE_MS = 400;
 
 /**
  * The Workflow view, as a function of its props (the panel feeds it a live read; a test feeds it a fixed one).
@@ -34,30 +41,53 @@ export type WorkflowViewProps = GraphSlotProps & {
  * the sheet is open on is the selected one (SH-5), so it wears the ring.
  */
 export function WorkflowView(props: WorkflowViewProps) {
-  const { read, error, onRetry, deps, actions, selected, onSelect, onOpenTicket, onShowLinks } = props;
+  const { read, error, onRetry, deps, actions, selected, onSelect, onOpenTicket, onOpenNote, onShowLinks } = props;
   const rootRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<FlowCanvasHandle>(null);
   const orientation = useContainerOrientation(rootRef, deps.measureWidth);
   const phone = orientation === 'portrait';
-  const options = useMemo(() => (orientation === null ? null : { phone, orientation, showNotes: false }), [orientation, phone]);
+  const [showNotes, setShowNotes] = useShowNotes();
+  const options = useMemo(() => (orientation === null ? null : { phone, orientation, showNotes }), [orientation, phone, showNotes]);
   const scene = useScene(read, options, deps);
 
   const shown = read === null ? null : selected !== null && read.nodes.some((n) => n.id === selected) ? selected : read.rootId;
   const open = useCallback((id: string) => onOpenTicket?.(id), [onOpenTicket]);
+  // WG-7: a note block is selected here, in the view; the sheet's shared selection stays a ticket (D-W3-16).
+  const [noteFocus, setNoteFocus] = useState<NoteFocus | null>(null);
+  const lastNoteTap = useRef<{ id: string; at: number } | null>(null);
   const pick = useCallback(
     (hit: StagePick | null) => {
-      if (hit === null) onSelect(null);
-      else if (hit.kind === 'node') onSelect(hit.id);
+      if (hit === null || hit.kind === 'node') {
+        setNoteFocus(null);
+        lastNoteTap.current = null;
+        onSelect(hit === null ? null : hit.id);
+        return;
+      }
+      if (hit.kind !== 'note') return;
+      if (hit.more !== null) {
+        // planner ruling 2026-10-04: T10-Q1 — "+N notes" opens the ticket's Notes (spec WG-7): Details, scrolled to that ticket's Notes section; another ticket is opened there.
+        setNoteFocus(null);
+        lastNoteTap.current = null;
+        onShowLinks({ section: 'notes', ticketId: hit.ticketId });
+        if (hit.ticketId !== props.ticketId) onOpenTicket?.(hit.ticketId);
+        return;
+      }
+      const again = lastNoteTap.current?.id === hit.id && Date.now() - lastNoteTap.current.at < NOTE_DOUBLE_MS;
+      lastNoteTap.current = again ? null : { id: hit.id, at: Date.now() };
+      if (again) onOpenNote?.(hit.id);
+      else setNoteFocus({ kind: 'note', id: hit.id });
     },
-    [onSelect],
+    [onSelect, onOpenNote, onShowLinks, onOpenTicket, props.ticketId],
   );
   const fromList = useCallback(
     (id: string) => {
+      setNoteFocus(null);
       onSelect(id);
       canvasRef.current?.focusNode(id);
     },
     [onSelect],
   );
+  const showingNote = read !== null && showNotes && noteFocus !== null && noteFocusHolds(read, noteFocus) ? noteFocus : null;
 
   // Creating steps and links (CR-1, WG-4). `adding` is the source of the open form; `linking` is a drag out of a Decision awaiting its name.
   const [adding, setAdding] = useState<string | null>(null);
@@ -96,7 +126,7 @@ export function WorkflowView(props: WorkflowViewProps) {
       ) : null}
       {read !== null ? (
         <>
-          <FlowHeader read={read} showNotes={false} onShowNeighbours={onShowLinks} />
+          <FlowHeader read={read} showNotes={showNotes} onShowNotes={setShowNotes} onShowNeighbours={onShowLinks} />
           <PublishFlowBanner read={read} onPublish={publish} />
           {summary !== null && summary.tickets === 1 && read.edges.length === 0 ? <p className="gn-wf__empty">{FLOW_EMPTY_COPY}</p> : null}
           <div className="gn-wf__body">
@@ -113,7 +143,15 @@ export function WorkflowView(props: WorkflowViewProps) {
                 {...(phone ? {} : { onLink: link })}
               />
             </div>
-            {shown === null ? null : (
+            {showingNote !== null ? (
+              <NoteInspector
+                read={read}
+                focus={showingNote}
+                placement={phone ? 'card' : 'side'}
+                onSelectTicket={fromList}
+                onOpenNote={(id) => onOpenNote?.(id)}
+              />
+            ) : shown === null ? null : (
               <FlowInspector read={read} selectedId={shown} actions={actions} placement={phone ? 'card' : 'side'} onSelect={fromList} onOpen={open} onAddStep={addStep} />
             )}
           </div>

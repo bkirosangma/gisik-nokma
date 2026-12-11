@@ -6,6 +6,7 @@ import { useAppServices } from '../providers.js';
 import { createRuntime } from './runtime.js';
 import { useFlow } from './use-flow.js';
 import { useFlowActions } from './use-flow-actions.js';
+import { useOpenNote } from './use-open-note.js';
 import { WorkflowView } from './workflow-view.js';
 
 /**
@@ -16,7 +17,8 @@ export function WorkflowPanel(props: GraphSlotProps) {
   const { dataSource } = useAppServices();
   const { read, error, reload } = useFlow(dataSource, props.workspaceId, props.ticketId);
   const actions = useFlowActions(read, props.workspaceId);
+  const openNote = useOpenNote();
   const runtime = useMemo(() => createRuntime(), []);
   useEffect(() => () => runtime.dispose(), [runtime]);
-  return <WorkflowView {...props} read={read} error={error} onRetry={reload} deps={runtime} actions={actions} />;
+  return <WorkflowView {...props} read={read} error={error} onRetry={reload} deps={runtime} actions={actions} onOpenNote={openNote} />;
 }

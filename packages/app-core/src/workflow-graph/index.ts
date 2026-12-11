@@ -57,3 +57,15 @@ export {
   type StepProblems,
   type StepValue,
 } from './step-events.js';
+// planner ruling 2026-10-04: T10-Q1 — no `moreNotesHeading` / `ticketNotesOf`: the "+N notes" block opens the ticket's Notes
+export {
+  NOTE_ATTACHED_HEADING,
+  noteInspectorOf,
+  OPEN_NOTE_LABEL,
+  parseShowNotes,
+  SHOW_NOTES_KEY,
+  SHOW_NOTES_LABEL,
+  showNotesValue,
+  type NoteInspector,
+  type NoteTicketRef,
+} from './notes-model.js';
