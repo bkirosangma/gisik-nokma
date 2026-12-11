@@ -254,6 +254,8 @@ export type TicketSheetProps = {
   knowledgeGraphSlot?: GraphSlotComponent;
   /** The Workflow view of the Graph tab (Workflow and Timeline graphs, Part 3). A slot like `editorSlot`: app-core never imports the renderer. */
   workflowGraphSlot?: GraphSlotComponent;
+  /** The Timeline view of the Graph tab (Part 4 T5). Unlike Knowledge it is kept for a draft: a draft's author sees it in their own flow. */
+  timelineGraphSlot?: GraphSlotComponent;
   uploadEvidence?: (file: File) => Promise<{ attachmentId: string }>;
   /**
    * The ticket's files — what `DataSourceQuery.getTicketAttachments` reads.
@@ -762,6 +764,7 @@ export function TicketSheet({
   editorSlot,
   knowledgeGraphSlot,
   workflowGraphSlot,
+  timelineGraphSlot,
   uploadEvidence,
   attachments,
   attachmentsUnavailable,
@@ -1031,13 +1034,14 @@ export function TicketSheet({
   // so a publish does not bring History back unasked.
   const readIsDraft = read.data?.draft === true;
   /**
-   * WTG3 T6: the views of the Graph tab, built once (Part 4 adds `timeline` here and nothing else). The Knowledge view is
+   * WTG3 T6: the views of the Graph tab, built once (Part 4 T5 added `timeline`). The Knowledge view is
    * left out for a draft: a draft is not in the Knowledge Graph (drafts spec, the Knowledge Graph row: "no"; the Workflow
    * and Timeline graphs are where a draft appears, to its author). The Graph tab is then there only when a view remains.
    */
   const graphSlots: GraphSlots = {
     ...(knowledgeGraphSlot === undefined || readIsDraft ? {} : { knowledge: knowledgeGraphSlot }),
     ...(workflowGraphSlot === undefined ? {} : { workflow: workflowGraphSlot }),
+    ...(timelineGraphSlot === undefined ? {} : { timeline: timelineGraphSlot }),
   };
   const hasGraph = availableGraphViews(graphSlots).length > 0;
   const tab = (readIsDraft && tabChosen === 'history') || (tabChosen === 'graph' && !hasGraph) ? 'details' : tabChosen;
@@ -1046,6 +1050,30 @@ export function TicketSheet({
   }, [readIsDraft, tabChosen]);
   /** The node the Graph tab's views share (D-W3-16): the sheet holds it, so a switch of view does not lose it. */
   const [graphSelected, setGraphSelected] = useState<string | null>(null);
+  /**
+   * The Timeline tray's `Add dates` / `Add an estimate` (29.322). This ticket's own field: the sheet returns to Details and, once that tab is
+   * drawn, focuses the input. Another ticket of the flow has no field in THIS sheet, so its own sheet opens (`onOpenTicket`).
+   */
+  const wantedField = useRef<'dates' | 'estimate' | null>(null);
+  const [fieldAsk, setFieldAsk] = useState(0);
+  const openGraphField = (id: string, field: 'dates' | 'estimate'): void => {
+    if (id !== ticketId) {
+      onOpenTicket?.(id);
+      return;
+    }
+    wantedField.current = field;
+    setTab('details');
+    setFieldAsk((n) => n + 1);
+  };
+  useEffect(() => {
+    if (wantedField.current === null || tab !== 'details') return;
+    const cls = wantedField.current === 'dates' ? 'gn-ticket-sheet__start-input' : 'gn-ticket-sheet__estimate-input';
+    const input = document.querySelector<HTMLElement>(`.${cls}`);
+    if (input === null) return;
+    wantedField.current = null;
+    input.focus();
+    input.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldAsk, tab]);
   /** The Discard confirm's counts, read when Discard is pressed (decision 9); `null` while the confirm is closed. */
   const [discardAsk, setDiscardAsk] = useState<DiscardCounts | null>(null);
   /** A draft action's answer that is not a server refusal: the unreached sentence, the unread counts, a queued publish. */
@@ -3996,7 +4024,7 @@ export function TicketSheet({
           the same change.
 
           Spec C §1: a FOURTH tab when the host passes a graph view (`knowledgeGraphSlot`, and since WTG3 T6
-          `workflowGraphSlot`); it is named `Graph` because it holds the views behind an inner switch (29.256; it was
+          `workflowGraphSlot`, and since WTG4 T5 `timelineGraphSlot`); it is named `Graph` because it holds the views behind an inner switch (29.256; it was
           `Knowledge Graph` while the Knowledge view was its only one). 16.81 counts both mounts (three without a view,
           four with one, 27.341).
 
@@ -4949,6 +4977,7 @@ export function TicketSheet({
           onSelect={setGraphSelected}
           onOpenTicket={onOpenTicket}
           onShowLinks={() => setTab('details')}
+          onOpenField={openGraphField}
         />
       ) : tab === 'attachments' ? (
         <div className="gn-ticket-sheet__attachments">

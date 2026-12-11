@@ -10132,6 +10132,48 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-edges [data-kind='blocks'] .gn-tlg-edge { stroke-dasharray: 4 3; }
 .gn-tlg-edge-label { font-size: 11px; fill: var(--gn-text-muted); }
 /* WTG4 T2 end */
+/* WTG4 T5: the sheet's Timeline view (WTG Part 4 T5; `packages/app-core/src/timeline-graph/{timeline-graph,toolbar,legend,tray}.tsx`;
+   cases 29.318 to 29.325). NEW classes only: T2's block above owns the bars, the diamond, the today line, the canvas and the edges.
+   The shell is a column: toolbar and legend (fixed), the panel (T2's scroller, `flex: 1 1 0` so it takes what is left under them, with a
+   320 px floor), and the tray at the foot OUTSIDE the scroller. The legend's swatches wear the bars' own fills and `textInverted`, the
+   binding 29.319 measures, so a swatch is a bar. No colour is declared here: every one is a role already in CONTRAST_PAIRS. */
+.gn-tlg { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 320px; min-width: 0; }
+.gn-tlg--loading { min-height: 320px; }
+.gn-tlg-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 0; color: var(--gn-text); }
+.gn-tlg-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.gn-tlg-links { margin-left: auto; font-size: 12px; color: var(--gn-text-muted); white-space: nowrap; }
+.gn-tlg-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; cursor: pointer; }
+.gn-tlg-switch:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; border-radius: 6px; }
+.gn-tlg-switch-track { position: relative; width: 30px; height: 18px; flex: none; box-sizing: border-box; border: 1.5px solid var(--gn-border-strong); border-radius: 9px; background: var(--gn-surface); }
+.gn-tlg-switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--gn-text-muted); }
+/* On: the in-progress category fill under an inverted knob at the other end (both declared pairs, 29.319), so the position says it as well as the colour. */
+.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track { background: var(--gn-category-active); border-color: var(--gn-category-active); }
+.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track::after { left: 14px; background: var(--gn-text-inverted); }
+.gn-tlg-legend { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 0 6px; list-style: none; font-size: 12px; color: var(--gn-text-muted); }
+.gn-tlg-swatch { display: inline-flex; width: 18px; height: 14px; margin-right: 6px; align-items: center; justify-content: center; border-radius: 3px; box-sizing: border-box; font-size: 10px; vertical-align: middle; }
+.gn-tlg-swatch[data-style='done'] { background: var(--gn-category-terminal); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='active'] { background: var(--gn-category-active); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='planned'] { background: var(--gn-category-open); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='wait'] { border: 1.5px solid var(--gn-border-strong); }
+.gn-tlg-panel { flex: 1 1 0; min-height: 320px; background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-card); }
+/* In the sheet's Graph tab the column has no height of its own to share, so the panel claims a share of the viewport (floor 320 px). */
+.gn-ticket-sheet__graph .gn-tlg-panel { min-height: clamp(320px, 60vh, 640px); }
+.gn-tlg-panel:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-tlg-bar[data-draft='true'] { border: 1px dashed var(--gn-text-inverted); }
+.gn-tlg-mark { margin-right: 2px; }
+/* The pin that does not fit inside a short bar follows the key, which sits 4 px past the end and is KEY_PX (64) wide. */
+.gn-tlg-pin[data-at='after-key'] { position: absolute; left: calc(100% + 72px); margin-left: 0; color: var(--gn-text); }
+/* A phone: a bar's title wraps in up to three lines, then an ellipsis (29.323). */
+.gn-tlg[data-orientation='portrait'] .gn-tlg-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; }
+.gn-tlg-arrowhead { fill: var(--gn-text-muted); }
+.gn-tlg-tray { flex: 0 0 auto; max-height: 40%; overflow: auto; border-top: 1px solid var(--gn-border); padding-top: 6px; }
+.gn-tlg-tray-head { margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; }
+button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
+.gn-tlg-tray-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gn-tlg-tray-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--gn-text); }
+.gn-tlg-tray-key { font-weight: 600; }
+.gn-tlg-tray-reached { color: var(--gn-text-muted); font-size: 12px; }
+/* WTG4 T5 end */
 
 /* ── DRAFTS (drafts plan, Task 8) ──
    The "draft colour" is the neutral outline: a dashed edge says "not yet", with no hue of its own, so a draft never
@@ -10595,6 +10637,130 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 /* WTG3 T6: the Graph tab's body and its view switch. Before the placeholder block, which stays last (25.019). */
 .gn-ticket-sheet__graph { display: flex; flex-direction: column; gap: 0.75rem; min-height: 26rem; }
 .gn-ticket-sheet__graph > [role='tablist'] { align-self: flex-start; }
+
+/* WTG3 T5: the Workflow graph's stage (packages/flow-graph, FlowStage). */
+.gn-flow {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 20rem;
+  overflow: hidden;
+  background: var(--gn-flow-canvas);
+  border-radius: var(--gn-radius-card);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline: none;
+}
+.gn-flow:active { cursor: grabbing; }
+.gn-flow:focus-visible { box-shadow: inset 0 0 0 2px var(--gn-focus-ring); }
+.gn-flow__layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.gn-flow__edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.gn-flow__nodes { position: absolute; left: 0; top: 0; }
+
+.gn-flow-node,
+.gn-flow-note,
+.gn-flow-pill,
+.gn-flow-edge-label,
+.gn-flow__add { position: absolute; left: 0; top: 0; box-sizing: border-box; }
+.gn-flow__layer--glide .gn-flow-node,
+.gn-flow__layer--glide .gn-flow-note,
+.gn-flow__layer--glide .gn-flow-pill,
+.gn-flow__layer--glide .gn-flow-edge-label { transition: transform 240ms var(--gn-motion-ease-out); }
+.gn-flow__enter { animation: gn-flow-enter 240ms var(--gn-motion-ease-out) both; }
+@keyframes gn-flow-enter { from { opacity: 0; } to { opacity: 1; } }
+
+.gn-flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--gn-text);
+  background: var(--gn-surface-raised);
+  border-radius: var(--gn-radius-card);
+  box-shadow: var(--gn-shadow-lift);
+}
+.gn-flow-node[aria-current='true'] { box-shadow: 0 0 0 2px var(--gn-focus-ring), var(--gn-shadow-lift); }
+.gn-flow-node[data-link-target='true'] { box-shadow: 0 0 0 2px var(--gn-flow-edge), var(--gn-shadow-lift); }
+.gn-flow-node--flash { animation: gn-flow-flash 1200ms var(--gn-motion-ease-out) both; }
+@keyframes gn-flow-flash { from { box-shadow: 0 0 0 5px var(--gn-focus-ring), var(--gn-shadow-lift); } to { box-shadow: 0 0 0 0 transparent, var(--gn-shadow-lift); } }
+.gn-flow-node[data-draft='true'] { padding: 6.5px 8.5px; border: 1.5px dashed var(--gn-flow-note-line); }
+.gn-flow-node[data-not-taken='true'] {
+  padding: 6.5px 8.5px;
+  background: var(--gn-flow-not-taken-fill);
+  border: 1.5px dashed var(--gn-flow-not-taken-line);
+  box-shadow: none;
+}
+.gn-flow-node[data-shape='decision'] { align-items: center; justify-content: center; padding: 0 30px; text-align: center; background: transparent; box-shadow: none; border: 0; }
+.gn-flow-node[data-shape='decision'][aria-current='true'] { box-shadow: none; }
+.gn-flow-node__diamond { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gn-flow-node__diamond polygon { fill: var(--gn-surface-raised); stroke: var(--gn-flow-edge-muted); stroke-width: 1.5; stroke-linejoin: round; }
+.gn-flow-node[data-shape='decision'][aria-current='true'] .gn-flow-node__diamond polygon { stroke: var(--gn-focus-ring); stroke-width: 2.5; }
+.gn-flow-node[data-shape='decision'][data-not-taken='true'] .gn-flow-node__diamond polygon { fill: var(--gn-flow-not-taken-fill); stroke: var(--gn-flow-not-taken-line); stroke-dasharray: 5 4; }
+.gn-flow-node__head,
+.gn-flow-node__title,
+.gn-flow-node__outcome { position: relative; }
+.gn-flow-node__head { display: flex; align-items: center; gap: 6px; width: 100%; font-size: 11px; line-height: 14px; color: var(--gn-text-muted); }
+.gn-flow-node[data-shape='decision'] .gn-flow-node__head { justify-content: center; }
+.gn-flow-node__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gn-category-open); }
+.gn-flow-node[data-category='active'] .gn-flow-node__dot { background: var(--gn-category-active); }
+.gn-flow-node[data-category='terminal'] .gn-flow-node__dot { background: var(--gn-category-terminal); }
+.gn-flow-node__status { white-space: nowrap; }
+.gn-flow-node__key { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gn-flow-node[data-shape='decision'] .gn-flow-node__key { margin-left: 0; }
+.gn-flow-node__wait { color: var(--gn-text-muted); }
+.gn-flow-node__who { flex: none; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: var(--gn-surface-track); color: var(--gn-text); font-size: 10px; line-height: 18px; text-align: center; }
+.gn-flow-node__title { display: flex; flex-direction: column; font-size: 13px; line-height: 16px; font-weight: 600; }
+.gn-flow-node__line { display: block; white-space: nowrap; }
+.gn-flow-node__chips { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.gn-flow-node__outcome { padding: 1px 8px; border-radius: 9px; background: var(--gn-surface-track); font-size: 11px; line-height: 16px; color: var(--gn-text); white-space: nowrap; }
+
+.gn-flow-edge { fill: none; stroke: var(--gn-flow-edge); stroke-width: 2; stroke-linejoin: round; }
+.gn-flow-edge--blocks { stroke: var(--gn-flow-edge-muted); stroke-width: 1.6; stroke-dasharray: 6 5; }
+.gn-flow-edge--muted { stroke: var(--gn-flow-edge-muted); }
+/* "Not chosen": the declared muted line plus a dash (two cues, no opacity: 40% of flowEdge fell under 3:1). */
+.gn-flow-edge--unchosen { stroke: var(--gn-flow-edge-muted); stroke-dasharray: 3 4; }
+.gn-flow__arrow { fill: var(--gn-flow-edge); }
+.gn-flow-edge-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--gn-surface-raised);
+  box-shadow: var(--gn-shadow-lift);
+  color: var(--gn-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gn-flow-edge-label[data-muted='true'] { color: var(--gn-text-muted); }
+.gn-flow-edge-label[data-kind='blocks'] { color: var(--gn-text-muted); font-weight: 500; }
+.gn-flow-pill { display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--gn-surface-track); color: var(--gn-text-muted); font-size: 11px; font-weight: 700; }
+
+.gn-flow-note { display: flex; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden; cursor: pointer; background: var(--gn-flow-note-fill); border-radius: 8px; box-shadow: var(--gn-shadow-lift); color: var(--gn-text); font-size: 12px; line-height: 15px; }
+.gn-flow-note__glyph { flex: none; width: 9px; height: 12px; border: 1.5px solid var(--gn-flow-note-line); border-radius: 2px; }
+.gn-flow-note__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gn-flow-note[data-more='true'] { color: var(--gn-text-muted); }
+.gn-flow-note-line { fill: none; stroke: var(--gn-flow-note-line); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+
+.gn-flow__add { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gn-accent); color: var(--gn-accent-text); font-weight: 700; line-height: 1; cursor: crosshair; }
+.gn-flow__add[hidden] { display: none; }
+/* The drawn disc is 22px; the pad makes the tap area 44px at 1:1 (23.090's pattern). FlowStage's picks add the zoom-aware slop. */
+.gn-flow__add::before { content: ''; position: absolute; inset: -11px; }
+.gn-flow-rubber { fill: none; stroke: var(--gn-flow-edge); stroke-width: 2; stroke-dasharray: 4 4; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) {
+  .gn-flow__layer--glide .gn-flow-node,
+  .gn-flow__layer--glide .gn-flow-note,
+  .gn-flow__layer--glide .gn-flow-pill,
+  .gn-flow__layer--glide .gn-flow-edge-label { transition: none; }
+  .gn-flow__enter,
+  .gn-flow-node--flash { animation: none; }
+}
+
 
 /* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
    Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.

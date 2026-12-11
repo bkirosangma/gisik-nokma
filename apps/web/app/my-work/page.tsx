@@ -23,6 +23,7 @@ import {
 import { TicketEditorSlot, uploadAttachmentHttp } from '../../src/editor-slot.js';
 import { TicketGraphTab } from '../../src/knowledge-graph/ticket-graph-tab.js';
 import { TicketWorkflowTab } from '../../src/workflow-graph/ticket-workflow-tab.js';
+import { TicketTimelineTab } from '../../src/timeline-graph/ticket-timeline-tab.js';
 import { AppNav } from '../../src/app-nav.js';
 import { MyWorkPageShell } from '../../src/skeletons/page-shells.js';
 import { ShellRefusal } from '../../src/shell-refusal.js';
@@ -490,6 +491,7 @@ function MyWorkSheet({
       knowledgeGraphSlot={TicketGraphTab}
       // Workflow graph, Part 3: the Graph tab's Workflow view
       workflowGraphSlot={TicketWorkflowTab}
+      timelineGraphSlot={TicketTimelineTab}
       queryTickets={buildProjectPageQueryTickets(dataSource, workspaceId, projectId)}
       resolveTicketHref={ticketRefHrefIn(workspaceId)}
       workspaceName={workspaceName}
