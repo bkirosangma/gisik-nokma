@@ -10132,6 +10132,48 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-edges [data-kind='blocks'] .gn-tlg-edge { stroke-dasharray: 4 3; }
 .gn-tlg-edge-label { font-size: 11px; fill: var(--gn-text-muted); }
 /* WTG4 T2 end */
+/* WTG4 T5: the sheet's Timeline view (WTG Part 4 T5; `packages/app-core/src/timeline-graph/{timeline-graph,toolbar,legend,tray}.tsx`;
+   cases 29.318 to 29.325). NEW classes only: T2's block above owns the bars, the diamond, the today line, the canvas and the edges.
+   The shell is a column: toolbar and legend (fixed), the panel (T2's scroller, `flex: 1 1 0` so it takes what is left under them, with a
+   320 px floor), and the tray at the foot OUTSIDE the scroller. The legend's swatches wear the bars' own fills and `textInverted`, the
+   binding 29.319 measures, so a swatch is a bar. No colour is declared here: every one is a role already in CONTRAST_PAIRS. */
+.gn-tlg { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 320px; min-width: 0; }
+.gn-tlg--loading { min-height: 320px; }
+.gn-tlg-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 0; color: var(--gn-text); }
+.gn-tlg-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.gn-tlg-links { margin-left: auto; font-size: 12px; color: var(--gn-text-muted); white-space: nowrap; }
+.gn-tlg-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; cursor: pointer; }
+.gn-tlg-switch:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; border-radius: 6px; }
+.gn-tlg-switch-track { position: relative; width: 30px; height: 18px; flex: none; box-sizing: border-box; border: 1.5px solid var(--gn-border-strong); border-radius: 9px; background: var(--gn-surface); }
+.gn-tlg-switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--gn-text-muted); }
+/* On: the in-progress category fill under an inverted knob at the other end (both declared pairs, 29.319), so the position says it as well as the colour. */
+.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track { background: var(--gn-category-active); border-color: var(--gn-category-active); }
+.gn-tlg-switch[aria-checked='true'] .gn-tlg-switch-track::after { left: 14px; background: var(--gn-text-inverted); }
+.gn-tlg-legend { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 0 6px; list-style: none; font-size: 12px; color: var(--gn-text-muted); }
+.gn-tlg-swatch { display: inline-flex; width: 18px; height: 14px; margin-right: 6px; align-items: center; justify-content: center; border-radius: 3px; box-sizing: border-box; font-size: 10px; vertical-align: middle; }
+.gn-tlg-swatch[data-style='done'] { background: var(--gn-category-terminal); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='active'] { background: var(--gn-category-active); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='planned'] { background: var(--gn-category-open); color: var(--gn-text-inverted); }
+.gn-tlg-swatch[data-style='wait'] { border: 1.5px solid var(--gn-border-strong); }
+.gn-tlg-panel { flex: 1 1 0; min-height: 320px; background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-card); }
+/* In the sheet's Graph tab the column has no height of its own to share, so the panel claims a share of the viewport (floor 320 px). */
+.gn-ticket-sheet__graph .gn-tlg-panel { min-height: clamp(320px, 60vh, 640px); }
+.gn-tlg-panel:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-tlg-bar[data-draft='true'] { border: 1px dashed var(--gn-text-inverted); }
+.gn-tlg-mark { margin-right: 2px; }
+/* The pin that does not fit inside a short bar follows the key, which sits 4 px past the end and is KEY_PX (64) wide. */
+.gn-tlg-pin[data-at='after-key'] { position: absolute; left: calc(100% + 72px); margin-left: 0; color: var(--gn-text); }
+/* A phone: a bar's title wraps in up to three lines, then an ellipsis (29.323). */
+.gn-tlg[data-orientation='portrait'] .gn-tlg-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; }
+.gn-tlg-arrowhead { fill: var(--gn-text-muted); }
+.gn-tlg-tray { flex: 0 0 auto; max-height: 40%; overflow: auto; border-top: 1px solid var(--gn-border); padding-top: 6px; }
+.gn-tlg-tray-head { margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--gn-text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; }
+button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
+.gn-tlg-tray-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gn-tlg-tray-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--gn-text); }
+.gn-tlg-tray-key { font-weight: 600; }
+.gn-tlg-tray-reached { color: var(--gn-text-muted); font-size: 12px; }
+/* WTG4 T5 end */
 
 /* ── DRAFTS (drafts plan, Task 8) ──
    The "draft colour" is the neutral outline: a dashed edge says "not yet", with no hue of its own, so a draft never
