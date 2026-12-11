@@ -171,6 +171,7 @@ export const SWEEP: Record<string, SweepEntry> = {
       post: async (_p: string, body: unknown) => ((body as { dryRun?: boolean }).dryRun === true ? { plan: { moves: [], hiddenMoves: false, started: [], blocked: null } } : { filed: ['ticket.decided'], pass: 1, revised: null }),
     },
   },
+  publish_flow: { args: { workspaceId: 'w', ticketId: 't' }, session: { get: async () => ({ flowId: 'f', truncated: false, start: [], end: [], nodes: [], edges: [], autoMoves: [], draftCount: 0 }) } },
   // flow end
   // graph begin (KG-D T2, T6)
   graph_neighbours: {

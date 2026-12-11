@@ -12140,6 +12140,16 @@ export const HELP_CONTENT: HelpContent = [
                   [
                     {
                       "kind": "bold",
+                      "text": "Flows and timelines."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Connect tickets with \"leads to\" arrows (with a label such as \"Yes\" or \"No\"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
                       "text": "Notes."
                     },
                     {
