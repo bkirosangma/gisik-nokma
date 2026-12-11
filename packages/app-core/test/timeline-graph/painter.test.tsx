@@ -58,7 +58,7 @@ describe('29.303 TimelinePainter', () => {
   it('29.303 a bar or a diamond whose ticket changed repaints in place (the primitives are memoised): new text and style, same DOM node; control: an unchanged bar keeps its node and text', () => {
     const before: Draw[] = [
       { ...bar(0, 0), long: true, title: 'Old title' }, { ...bar(1, 120), long: true, title: 'Kept title' },
-      { kind: 'diamond', id: 'd2', ticketId: 't2', z: 1, b: { x0: 300, x1: 328, y0: 0, y1: 28 }, style: 'planned', key: 'GN-2', title: 'D', mark: null, revised: false, pin: null, draft: false, ariaLabel: 'GN-2 D' },
+      { kind: 'diamond', id: 'd2', ticketId: 't2', z: 1, b: { x0: 300, x1: 328, y0: 0, y1: 28 }, style: 'planned', key: 'GN-2', title: 'D', mark: null, revised: null, pin: null, draft: false, ariaLabel: 'GN-2 D' },
     ];
     const view = { x0: 0, x1: 400, y0: 0, y1: 40 };
     const { container, rerender } = render(<TimelinePainter draws={before} index={new DrawIndex(before)} overscan={0} width={400} height={40} view={view} />);
@@ -66,14 +66,14 @@ describe('29.303 TimelinePainter', () => {
     const [b0, b1, d2] = [el('b0'), el('b1'), el('d2')];
     expect([d2.dataset['style'], d2.textContent]).toEqual(['planned', '']);
     // a new object for each changed ticket only, as a scene rebuild makes
-    const after: Draw[] = [{ ...(before[0] as DrawBar), title: 'New title', style: 'active', mark: 'active' }, before[1] as DrawBar, { ...(before[2] as DrawDiamond), style: 'done', mark: 'done', revised: true }];
+    const after: Draw[] = [{ ...(before[0] as DrawBar), title: 'New title', style: 'active', mark: 'active' }, before[1] as DrawBar, { ...(before[2] as DrawDiamond), style: 'done', mark: 'done', revised: 'Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04' }];
     rerender(<TimelinePainter draws={after} index={new DrawIndex(after)} overscan={0} width={400} height={40} view={view} />);
     expect([el('b0'), el('b0').querySelector('.gn-tlg-title')?.textContent, el('b0').dataset['style'], el('b0').querySelector('.gn-tlg-mark')?.textContent]).toEqual([b0, 'New title', 'active', '▶']);
     expect([el('b1'), el('b1').querySelector('.gn-tlg-title')?.textContent]).toEqual([b1, 'Kept title']);
     expect([el('d2'), el('d2').dataset['style'], el('d2').textContent]).toEqual([d2, 'done', '✓revised']);
   });
   it('29.303 a TICKET id selects that ticket\'s bars and diamond (Home selects tickets); control: the other ticket stays unpressed', () => {
-    const two: Draw[] = [bar(0, 0), bar(1, 120), { kind: 'diamond', id: 'd1', ticketId: 't1', z: 1, b: { x0: 240, x1: 268, y0: 0, y1: 28 }, style: 'done', key: 'GN-1', title: 'D', mark: null, revised: false, pin: null, draft: false, ariaLabel: 'GN-1 D' }];
+    const two: Draw[] = [bar(0, 0), bar(1, 120), { kind: 'diamond', id: 'd1', ticketId: 't1', z: 1, b: { x0: 240, x1: 268, y0: 0, y1: 28 }, style: 'done', key: 'GN-1', title: 'D', mark: null, revised: null, pin: null, draft: false, ariaLabel: 'GN-1 D' }];
     const { container } = render(<TimelinePainter draws={two} index={new DrawIndex(two)} overscan={0} width={400} height={40} view={{ x0: 0, x1: 400, y0: 0, y1: 40 }} selectedId="t1" />);
     const pressed = (id: string) => container.querySelector(`[data-draw-id="${id}"]`)?.getAttribute('aria-pressed');
     expect([pressed('b1'), pressed('d1')]).toEqual(['true', 'true']);
@@ -81,7 +81,7 @@ describe('29.303 TimelinePainter', () => {
   });
   it('29.303 a diamond picks its TICKET and is selected by its own draw id too; control: the bar of the same ticket is not', () => {
     const onPick = vi.fn();
-    const two: Draw[] = [bar(1, 0), { kind: 'diamond', id: 'd1', ticketId: 't1', z: 1, b: { x0: 240, x1: 268, y0: 0, y1: 28 }, style: 'done', key: 'GN-1', title: 'D', mark: null, revised: false, pin: null, draft: false, ariaLabel: 'GN-1 D' }];
+    const two: Draw[] = [bar(1, 0), { kind: 'diamond', id: 'd1', ticketId: 't1', z: 1, b: { x0: 240, x1: 268, y0: 0, y1: 28 }, style: 'done', key: 'GN-1', title: 'D', mark: null, revised: null, pin: null, draft: false, ariaLabel: 'GN-1 D' }];
     const { container } = render(<TimelinePainter draws={two} index={new DrawIndex(two)} overscan={0} width={400} height={40} view={{ x0: 0, x1: 400, y0: 0, y1: 40 }} selectedId="d1" onPick={onPick} />);
     const d1 = container.querySelector('[data-draw-id="d1"]') as HTMLElement;
     expect([d1.getAttribute('aria-pressed'), container.querySelector('[data-draw-id="b1"]')?.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
@@ -93,8 +93,8 @@ describe('29.303 TimelinePainter', () => {
       { ...bar(0, 0), key: 'GN-7', mark: 'done', long: true, title: 'Ship the thing', chip: 'Not taken (pass 2)', pin: { notes: 2, attachments: 1 }, pinAt: 'inside' },
       { ...bar(1, 200), b: { x0: 200, x1: 248, y0: 40, y1: 68 }, style: 'active', draft: true, key: null, mark: 'active', keyOutside: true, dim: true, passRank: 2, pin: { notes: 0, attachments: 3 }, pinAt: 'after-key' },
       { ...bar(2, 400), style: 'planned', mark: null, title: 'Short one' },
-      { kind: 'diamond', id: 'd3', ticketId: 't3', z: 1, b: { x0: 600, x1: 628, y0: 0, y1: 28 }, style: 'done', key: 'GN-3', title: 'Decide', mark: 'done', revised: true, pin: null, draft: false, ariaLabel: 'GN-3 Decide' },
-      { kind: 'diamond', id: 'd4', ticketId: 't4', z: 1, b: { x0: 700, x1: 728, y0: 0, y1: 28 }, style: 'planned', key: 'GN-4', title: 'Decide again', mark: 'active', revised: false, pin: null, draft: false, ariaLabel: 'GN-4 Decide again' },
+      { kind: 'diamond', id: 'd3', ticketId: 't3', z: 1, b: { x0: 600, x1: 628, y0: 0, y1: 28 }, style: 'done', key: 'GN-3', title: 'Decide', mark: 'done', revised: 'Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04', pin: null, draft: false, ariaLabel: 'GN-3 Decide' },
+      { kind: 'diamond', id: 'd4', ticketId: 't4', z: 1, b: { x0: 700, x1: 728, y0: 0, y1: 28 }, style: 'planned', key: 'GN-4', title: 'Decide again', mark: 'active', revised: null, pin: null, draft: false, ariaLabel: 'GN-4 Decide again' },
       { kind: 'edge', id: 'e1', z: 0, b: { x0: 96, x1: 200, y0: 0, y1: 68 }, from: 't0', to: 't1', d: 'M96 14 H150 V54 H200', label: { x: 150, y: 10, text: 'Needs rework' }, edgeKind: 'leads_to', loop: false, taken: null, dim: true },
       { kind: 'edge', id: 'e2', z: 0, b: { x0: 248, x1: 400, y0: 0, y1: 68 }, from: 't1', to: 't2', d: 'M248 54 C300 0, 350 0, 400 14', label: null, edgeKind: 'blocks', loop: true, taken: true },
       { kind: 'heading', id: 'h1', z: 0, b: { x0: 0, x1: 900, y0: 80, y1: 114 }, text: 'Project One', sticky: true },
@@ -121,6 +121,7 @@ describe('29.303 TimelinePainter', () => {
     expect([text('b1', 'gn-tlg-key'), text('b1', 'gn-tlg-mark'), el('b1').dataset['draft'], el('b1').querySelector('.gn-tlg-key')?.getAttribute('data-outside')]).toEqual(['Draft', '▶', 'true', 'true']);
     // control: a short bar shows its key and nothing else
     expect([text('b2', 'gn-tlg-key'), text('b2', 'gn-tlg-title'), text('b2', 'gn-tlg-chip'), text('b2', 'gn-tlg-mark'), el('b2').querySelector('.gn-tlg-pin')]).toEqual(['GN-2', null, null, null, null]);
+    expect(container.querySelector('[data-draw-id="d3"] .gn-tlg-revised')?.getAttribute('title')).toBe('Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04'); // 29.333
     expect([text('d3', 'gn-tlg-revised'), text('d3', 'gn-tlg-mark'), text('d4', 'gn-tlg-revised'), text('d4', 'gn-tlg-mark')]).toEqual(['revised', '✓', null, '▶']);
     expect([el('h1').textContent, el('s1').textContent, el('td').textContent, el('c1').dataset['dashed'], el('w1').className]).toEqual(['Project One', 'Pruned', 'Today', 'true', 'gn-tlg-weekend']);
     expect(container.querySelectorAll('svg.gn-tlg-edges')).toHaveLength(1);
@@ -150,5 +151,21 @@ describe('29.303 TimelinePainter', () => {
     const rules = block.replace(/\/\*[\s\S]*?\*\//g, ''); // declarations only: the block's own docblock names what it avoids
     expect(rules).not.toMatch(/opacity|touch-action:\s*none/);
     expect(rules).toContain('.gn-tlg-edge-label {'); // control: the slice runs to the block's last rule, so the scan saw every rule
+  });
+
+  it('29.334 the pin is a titled span, not a button and not focusable; 29.331 a stub is a button with its tooltip and a key-and-chip label after it; a Not-taken bar carries its style and tooltip', () => {
+    const pinned: DrawBar = { ...bar(0, 0), pin: { notes: 2, attachments: 1 }, pinAt: 'inside', style: 'notTaken', mark: null, chip: 'Not taken (pass 2)', tooltip: 'GN-0 Bar 0, 1 Oct to 2 Oct, Not taken (pass 2)' };
+    const stub: Draw = { kind: 'stub', id: 's1', ticketId: 't9', z: 3, b: { x0: 300, x1: 306, y0: 2, y1: 26 }, key: 'GN-9', title: 'Brief', chip: 'Not taken', tooltip: 'GN-9 Brief: Not taken, 25 Sep', ariaLabel: 'GN-9 Brief: Not taken, 25 Sep' };
+    const scene: Draw[] = [pinned, stub];
+    const onPick = vi.fn();
+    const { container } = render(<TimelinePainter draws={scene} index={new DrawIndex(scene)} overscan={0} width={900} height={100} view={{ x0: 0, x1: 900, y0: 0, y1: 100 }} onPick={onPick} />);
+    const pin = container.querySelector('.gn-tlg-pin') as HTMLElement;
+    expect([pin.tagName, pin.getAttribute('title'), pin.hasAttribute('tabindex'), pin.closest('button')?.getAttribute('data-draw-id')]).toEqual(['SPAN', '2 notes, 1 attachment', false, 'b0']);
+    const b0 = container.querySelector('[data-draw-id="b0"]') as HTMLElement;
+    expect([b0.dataset['style'], b0.getAttribute('title')]).toEqual(['notTaken', 'GN-0 Bar 0, 1 Oct to 2 Oct, Not taken (pass 2)']);
+    const st = container.querySelector('[data-draw-id="s1"]') as HTMLElement;
+    expect([st.tagName, st.getAttribute('title'), container.querySelector('.gn-tlg-stub-label')?.textContent]).toEqual(['BUTTON', 'GN-9 Brief: Not taken, 25 Sep', 'GN-9 Not taken']);
+    fireEvent.click(st);
+    expect(onPick).toHaveBeenCalledWith('t9');
   });
 });

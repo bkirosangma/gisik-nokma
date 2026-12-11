@@ -41,6 +41,19 @@ describe('29.324 toolbar and legend copy', () => {
     rerender(<TimelineLegend waitsForAll />);
     expect([...container.querySelectorAll('li')].map((l) => l.textContent).at(-1)).toBe('Waits for all incoming');
   });
+  it('29.331 the legend lists each Not-taken row only with its flag; control: both false is exactly the 29.324 rows', () => {
+    const rows = (nt: { worked: boolean; stub: boolean }) => {
+      const { container, unmount } = render(<TimelineLegend waitsForAll={false} notTaken={nt} />);
+      const out = [...container.querySelectorAll('li')].map((l) => l.textContent);
+      unmount();
+      return out;
+    };
+    const base = ['✓Done (actual dates)', '▶In progress (actual start)', 'Not started (planned dates)'];
+    expect(rows({ worked: false, stub: false })).toEqual(base);
+    expect(rows({ worked: true, stub: false })).toEqual([...base, 'Not taken, after its work']);
+    expect(rows({ worked: false, stub: true })).toEqual([...base, 'Not taken, never started']);
+    expect(rows({ worked: true, stub: true })).toEqual([...base, 'Not taken, after its work', 'Not taken, never started']);
+  });
   it('29.324 nothing in the toolbar, legend or tray is named Earlier, Later, Previous or Next (control: the same scan reads Today and Timeline zoom)', () => {
     const { container } = render(
       <div>

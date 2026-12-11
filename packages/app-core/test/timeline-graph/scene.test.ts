@@ -7,7 +7,7 @@ import { greedy, straight } from './helpers/greedy.js';
 
 const TODAY = '2026-10-03';
 const O: SceneOptions = { today: TODAY, originDay: '2026-09-28', spanDays: 60, ppd: 24, orientation: 'landscape', plannedVsActual: false, lanes: [{ id: 'flow', heading: null }], selectedId: null, edges: 'all', lit: null };
-const ent = (id: string, segs: [string, string, 'actual' | 'planned', number?][], over: Partial<SceneEntry> = {}): SceneEntry => ({
+const ent = (id: string, segs: [string, string, 'actual' | 'planned' | 'stub' | 'ghost', number?][], over: Partial<SceneEntry> = {}): SceneEntry => ({
   id, key: `GN-${id}`, title: `Title ${id}`, draft: false, kind: 'ticket', lane: 'flow',
   segments: segs.map(([start, end, type, pass]) => ({ start, end, type, pass: pass ?? 1 })), pin: { notes: 0, attachments: 0 }, resolution: null, category: 'open', flowId: null, ...over,
 });
@@ -150,5 +150,118 @@ describe('29.323 phones', () => {
     const s = buildScene([long, next], [], { ...O, orientation: 'portrait' }, greedy, straight);
     // greedy packs by the spans it is given: A reaches ceil(64 / 24) - 1 = 2 days past its start, so N cannot share A's column
     expect(bar(s, 'N').b.x0).not.toBe(bar(s, 'A').b.x0);
+  });
+});
+
+describe('29.327 / 29.328 periods and passes', () => {
+  const reopened = ent('R', [['2026-10-01', '2026-10-02', 'actual', 1], ['2026-10-06', '2026-10-08', 'actual', 2]], { category: 'active' });
+  it('29.327 one row, a dashed connector at mid-height across the gap, labels with the pass suffix; control: one period, no connector', () => {
+    const s = buildScene([reopened], [], { ...O, today: '2026-10-08' }, greedy, straight);
+    const bars = s.draws.filter((d) => d.kind === 'bar') as DrawBar[];
+    expect(bars.map((b) => b.key)).toEqual(['GN-R', 'GN-R ↺2']);
+    expect(new Set(bars.map((b) => b.b.y0)).size).toBe(1);
+    const c = s.draws.find((d) => d.kind === 'connector') as Extract<(typeof s.draws)[number], { kind: 'connector' }>;
+    expect(c.b.x0).toBe((bars[0] as DrawBar).b.x1);
+    expect(c.b.x1).toBe((bars[1] as DrawBar).b.x0);
+    expect(c.b.y0).toBe((bars[0] as DrawBar).b.y0 + 14);
+    expect(c.dashed).toBe(true);
+    const one = buildScene([ent('O', [['2026-10-01', '2026-10-02', 'actual']])], [], O, greedy, straight);
+    expect(one.draws.some((d) => d.kind === 'connector')).toBe(false);
+  });
+  it('29.328 a planned segment does not join the connector chain (only work periods)', () => {
+    const e = ent('P', [['2026-10-01', '2026-10-02', 'actual', 1], ['2026-10-10', '2026-10-12', 'planned', 2]]);
+    const s = buildScene([e], [], O, greedy, straight);
+    expect(s.draws.some((d) => d.kind === 'connector')).toBe(false);
+    expect((s.draws.filter((d) => d.kind === 'bar') as DrawBar[]).map((b) => [b.key, b.style])).toEqual([['GN-P', 'done'], ['GN-P ↺2', 'planned']]);
+  });
+  it('29.329 with the toggle ON each pass\'s planned outline carries its pass rank, behind the actual bars; OFF only the current pass\'s plan draws', () => {
+    const e = ent('Q', [['2026-09-29', '2026-09-30', 'actual', 1], ['2026-09-28', '2026-09-29', 'planned', 1], ['2026-10-05', '2026-10-06', 'planned', 2], ['2026-10-12', '2026-10-13', 'planned', 3]]);
+    const on = buildScene([e], [], { ...O, plannedVsActual: true }, greedy, straight).draws.filter((d) => d.kind === 'bar') as DrawBar[];
+    expect(on.filter((b) => b.style === 'planned').map((b) => b.passRank)).toEqual([0, 1, 2]);
+    const maxPlanned = Math.max(...on.filter((b) => b.style === 'planned').map((b) => b.z));
+    expect(on.find((b) => b.style === 'done')?.z).toBeGreaterThan(maxPlanned);
+    const off = buildScene([e], [], O, greedy, straight).draws.filter((d) => d.kind === 'bar') as DrawBar[];
+    expect(off.filter((b) => b.style === 'planned').map((b) => b.pass)).toEqual([2, 3]);
+  });
+  it('29.329 the "+N earlier" summary draws as a bar chipped with the count, no pass suffix', () => {
+    const base = ent('E', [['2026-09-28', '2026-09-30', 'actual', 0], ['2026-10-01', '2026-10-02', 'actual', 3]]);
+    const e = { ...base, segments: base.segments.map((s, i) => (i === 0 ? { ...s, earlier: 2 } : s)) };
+    const bars = buildScene([e], [], O, greedy, straight).draws.filter((d) => d.kind === 'bar') as DrawBar[];
+    expect(bars.map((b) => [b.key, b.chip])).toEqual([['GN-E', '+2 earlier'], ['GN-E ↺3', null]]);
+  });
+});
+describe('29.330 diamonds per closed period', () => {
+  it('29.330 two closed periods: two diamonds, the second ↺2; the revised mark on the last only; an open one is ▶ at today', () => {
+    const d = ent('D', [['2026-10-01', '2026-10-01', 'actual', 1], ['2026-10-06', '2026-10-06', 'actual', 2]], { kind: 'decision', category: 'terminal' });
+    const ds = buildScene([d], [], O, greedy, straight).draws.filter((x) => x.kind === 'diamond') as DrawDiamond[];
+    expect(ds).toHaveLength(2);
+    expect(ds[1]?.key).toBe('GN-D ↺2');
+    expect(ds.map((x) => x.revised)).toEqual([null, null]); // 29.333: no revision, no mark
+    const rev = buildScene([{ ...d, revised: 'Decision revised: Yes → No' }], [], O, greedy, straight).draws.filter((x) => x.kind === 'diamond') as DrawDiamond[];
+    expect(rev.map((x) => x.revised)).toEqual([null, 'Decision revised: Yes → No']);
+    const openScene = buildScene([ent('E', [['2026-10-01', '2026-10-03', 'actual']], { kind: 'decision', category: 'active' })], [], O, greedy, straight);
+    const open = openScene.draws.find((x) => x.kind === 'diamond') as DrawDiamond;
+    expect(open.mark).toBe('active');
+    expect((open.b.x0 + open.b.x1) / 2).toBe(openScene.todayPx + O.ppd / 2);
+  });
+});
+describe('29.331 Not taken', () => {
+  const nt = { kind: 'not-taken' as const, decisionTicketId: 'D', outcome: 'No', pass: 2 };
+  it('29.331 worked: notTaken style, chip and tooltip, in a row; never started: a 6 px stub that holds its day; control: no resolution, done style, no chip', () => {
+    const worked = ent('W', [['2026-10-01', '2026-10-02', 'actual', 1]], { resolution: nt, category: 'terminal' });
+    const stubbed = ent('S', [['2026-10-02', '2026-10-02', 'stub', 2]], { resolution: nt, category: 'terminal' });
+    const rival = ent('R', [['2026-10-02', '2026-10-03', 'planned']]);
+    const s = buildScene([worked, stubbed, rival], [], O, greedy, straight);
+    const b = bar(s, 'W');
+    expect([b.style, b.chip, b.mark]).toEqual(['notTaken', 'Not taken (pass 2)', null]);
+    expect(b.tooltip).toBe('GN-W Title W, 1 Oct to 2 Oct, Not taken (pass 2)');
+    expect(s.rowOf.has('W')).toBe(true);
+    const stub = s.draws.find((d) => d.kind === 'stub') as Extract<(typeof s.draws)[number], { kind: 'stub' }>;
+    expect(stub.b.x1 - stub.b.x0).toBe(6);
+    expect(stub.tooltip).toBe('GN-S Title S: Not taken, 2 Oct');
+    expect(s.rowOf.get('S')).not.toBe(s.rowOf.get('R'));
+    const free = bar(buildScene([ent('F', [['2026-10-01', '2026-10-02', 'actual']], { category: 'terminal' })], [], O, greedy, straight), 'F');
+    expect([free.style, free.chip, free.tooltip ?? null]).toEqual(['done', null, null]);
+  });
+  it('29.331 with the toggle ON a pruned never-started ticket shows its ghost instead of the stub, and no live row moves', () => {
+    const pruned = ent('P', [['2026-10-02', '2026-10-02', 'stub', 1], ['2026-10-05', '2026-10-06', 'ghost', 1]], { resolution: { ...nt, pass: 1 } });
+    const live = ent('L', [['2026-10-05', '2026-10-07', 'planned']]);
+    const off = buildScene([live, pruned], [], { ...O, plannedVsActual: false }, greedy, straight);
+    const on = buildScene([live, pruned], [], { ...O, plannedVsActual: true }, greedy, straight);
+    expect(off.draws.some((d) => d.kind === 'stub')).toBe(true);
+    expect(on.draws.some((d) => d.kind === 'stub')).toBe(false);
+    expect(bar(on, 'P').tooltip).toBe('Not taken');
+    expect([...on.rowOf]).toEqual([...off.rowOf]);
+  });
+});
+describe('29.332 ghosts', () => {
+  const live = ent('L', [['2026-10-05', '2026-10-07', 'planned']]);
+  const pruned = ent('P', [['2026-10-05', '2026-10-07', 'ghost']], { resolution: { kind: 'not-taken', decisionTicketId: 'D', outcome: 'No', pass: 1 } });
+  it('29.332 the strip only with the toggle ON; no live row moves; ghosts have no anchors and take no live row; control: a lane without ghosts has no strip', () => {
+    const off = buildScene([live, pruned], [], { ...O, plannedVsActual: false }, greedy, straight);
+    const on = buildScene([live, pruned], [], { ...O, plannedVsActual: true }, greedy, straight);
+    expect(off.draws.some((d) => d.kind === 'strip')).toBe(false);
+    const strip = on.draws.find((d) => d.kind === 'strip') as Extract<(typeof on.draws)[number], { kind: 'strip' }>;
+    expect(strip.text).toBe('Pruned');
+    expect([...on.rowOf]).toEqual([...off.rowOf]);
+    const ghost = on.draws.find((d) => d.kind === 'bar' && d.style === 'ghost') as DrawBar;
+    expect(ghost.chip).toBe('pruned');
+    expect(ghost.b.y0).toBeGreaterThan(strip.b.y0);
+    expect(on.anchors.has('P')).toBe(false);
+    expect([off.rowOf.has('P'), on.rowOf.has('P')]).toEqual([false, false]);
+    const clean = buildScene([live], [], { ...O, plannedVsActual: true }, greedy, straight);
+    expect(clean.draws.some((d) => d.kind === 'strip')).toBe(false);
+  });
+});
+describe('29.334 the pin', () => {
+  it('29.334 inside on a wide bar, after the key (+14) on a short one, text and a11y; control: no counts, no pin', () => {
+    const wide = ent('W', [['2026-10-05', '2026-10-09', 'planned']], { pin: { notes: 2, attachments: 1 } });
+    const short = ent('S', [['2026-10-12', '2026-10-12', 'planned']], { pin: { notes: 1, attachments: 0 } });
+    const none = ent('N', [['2026-10-12', '2026-10-13', 'planned']]);
+    const s = buildScene([wide, short, none], [], O, greedy, straight);
+    expect([bar(s, 'W').pinAt, bar(s, 'S').pinAt, bar(s, 'N').pin]).toEqual(['inside', 'after-key', null]);
+    expect(bar(s, 'S').labelPx).toBe(78);
+    expect(bar(s, 'W').ariaLabel).toContain('2 notes, 1 attachment');
+    expect(bar(s, 'S').ariaLabel).toContain('1 note');
   });
 });

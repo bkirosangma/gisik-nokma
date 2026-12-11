@@ -18,7 +18,11 @@ export const TIMELINE_PAGE_SIZE = 200;
 /** `stub`: a never-started Not-taken ticket's close day (TG-10, D-W4-11). */
 export type TimelineSegmentType = 'actual' | 'planned' | 'ghost' | 'stub';
 /** Inclusive IST days (`YYYY-MM-DD`). `pass` is the ticket's round when the work or plan belongs to it. */
-export type TimelineSegment = { start: string; end: string; pass: number; type: TimelineSegmentType };
+export type TimelineSegment = {
+  start: string; end: string; pass: number; type: TimelineSegmentType;
+  /** Only on the `+N earlier` summary of a ticket with more than 8 passes (`pass: 0`): how many older passes it stands for (TG-9). */
+  earlier?: number;
+};
 /** D-W4-2: counts, not a boolean (TG-11's tooltip is "2 notes, 1 attachment"). */
 export type TimelinePin = { notes: number; attachments: number };
 /**
