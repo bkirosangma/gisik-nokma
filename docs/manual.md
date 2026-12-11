@@ -98,7 +98,7 @@ you start*, item 1.
 
 ### Staying signed in, and signing out
 
-You stay signed in. You will not do this every morning.
+You stay signed in for 15 days, and each day you use the program starts the count again. You will not do this every morning.
 
 When it does eventually run out, you will not get a blank page or a confusing error. The page tells
 you your session has ended and takes you to sign in — and once you have, it puts you back on the page

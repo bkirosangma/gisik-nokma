@@ -1050,6 +1050,18 @@ export function TicketSheet({
   }, [readIsDraft, tabChosen]);
   /** The node the Graph tab's views share (D-W3-16): the sheet holds it, so a switch of view does not lose it. */
   const [graphSelected, setGraphSelected] = useState<string | null>(null);
+  // planner ruling 2026-10-04: T10-Q1. A graph view asked for a ticket's Notes ("+N notes", spec WG-7). The request names the
+  // ticket, so another ticket's request waits for that ticket's sheet (the tab and this state survive the `?ticket=` swap)
+  // and it is spent once scrolled. No dependency list: the section exists only once the read has drawn Details.
+  const notesRef = useRef<HTMLElement>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (notesFor === null || notesFor !== ticketId || tab !== 'details') return;
+    const section = notesRef.current;
+    if (section === null) return;
+    section.scrollIntoView?.({ block: 'start' }); // the reveal `note-document.tsx` uses
+    setNotesFor(null);
+  });
   /**
    * The Timeline tray's `Add dates` / `Add an estimate` (29.322). This ticket's own field: the sheet returns to Details and, once that tab is
    * drawn, focuses the input. Another ticket of the flow has no field in THIS sheet, so its own sheet opens (`onOpenTicket`).
@@ -4837,6 +4849,7 @@ export function TicketSheet({
                 })}
           />
           <TicketNotesSection
+            sectionRef={notesRef}
             dataSource={dataSource}
             workspaceId={workspaceId}
             ticketId={ticketId}
@@ -4976,7 +4989,11 @@ export function TicketSheet({
           selected={graphSelected}
           onSelect={setGraphSelected}
           onOpenTicket={onOpenTicket}
-          onShowLinks={() => setTab('details')}
+          onShowLinks={(open) => {
+            setTab('details');
+            // planner ruling 2026-10-04: T10-Q1. `open` may be a click event from a plain button; only `{ section: 'notes' }` scrolls.
+            if (open?.section === 'notes') setNotesFor(open.ticketId ?? ticketId);
+          }}
           onOpenField={openGraphField}
         />
       ) : tab === 'attachments' ? (

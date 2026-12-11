@@ -111,6 +111,9 @@ export function createFakeDataSource(
     previewDecide: async () => {
       throw new Error('fake-data-source: previewDecide is not stubbed');
     },
+    publishFlow: async () => {
+      throw new Error('fake-data-source: publishFlow is not stubbed');
+    },
     decide: async () => {
       throw new Error('fake-data-source: decide is not stubbed');
     },

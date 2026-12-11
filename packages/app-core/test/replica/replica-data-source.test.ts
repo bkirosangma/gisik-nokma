@@ -542,6 +542,8 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       // Added by the Workflow graph (Part 3 T3, case 29.245), directly under `getAttention` because REPLICA_GAPS gained
       // the key there: a flow is a walk over tickets, a roster, attachment counts and notes this device does not hold.
       ['getFlow', () => ds.query.getFlow(WS, newUlid())],
+      // Added by the Workflow graph (Part 3 T9, case 29.269): publishing is one atomic server transaction.
+      ['publishFlow', () => ds.query.publishFlow(WS, [newUlid()])],
       ['previewDecide', () => ds.query.previewDecide(WS, newUlid(), { outcome: 'Yes' })],
       ['decide', () => ds.query.decide(WS, newUlid(), { outcome: 'Yes' })],
       // Added by Knowledge Graph E Task 3 (case 27.633), directly under `getAttention`: the position `REPLICA_GAPS`

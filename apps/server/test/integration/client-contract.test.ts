@@ -1913,6 +1913,45 @@ describe('POST /v1/workspaces/:ws/tickets/:id/decide vs previewDecide and decide
   });
 });
 
+describe('POST /v1/workspaces/:ws/drafts/publish vs publishFlow', () => {
+  /**
+   * 29.269 — AGREEMENT, executed through the REAL transport (`createOnlineDataSource` over `app.inject`): two real drafts publish
+   * parent first and the mapped result is the route's body; a child listed before its unpublished parent is a refusal that names
+   * it, as data, and publishes nothing.
+   */
+  const injectFetch = (headers: { authorization: string }): FetchLike =>
+    (async (input: string, init?: RequestInit) => {
+      const rawBody = init?.body;
+      const res = await app.inject({
+        method: (init?.method ?? 'GET') as 'GET' | 'POST',
+        url: input,
+        headers: typeof rawBody === 'string' ? { ...headers, 'content-type': 'application/json' } : headers,
+        ...(typeof rawBody === 'string' ? { payload: rawBody } : {}),
+      });
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => res.json() as unknown } as Response;
+    }) as FetchLike;
+
+  it('29.269 the real route and the real door agree: parent-first publishes, a child before its parent is refused as data and nothing publishes', async () => {
+    const draft = async (title: string, parentId: string | null, typeId = 'task'): Promise<string> => {
+      const id = newUlid();
+      await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id }, type: 'ticket.created', payload: { typeId, projectId, parentId, title, start: 'backlog', draft: true }, actorId: owner.userId });
+      return id;
+    };
+    const parent = await draft('Parent draft', null);
+    const child = await draft('Child draft', parent, 'sub-task');
+    const ds = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(owner.headers) }).query;
+    const refused = await ds.publishFlow(workspaceId, [child, parent]);
+    expect(refused).toMatchObject({ ok: false, ticketId: child, rule: 'draft.parent-unpublished' });
+    const res = await app.inject({ method: 'POST', url: `/v1/workspaces/${workspaceId}/drafts/publish`, headers: { ...owner.headers, 'content-type': 'application/json' }, payload: JSON.stringify({ ticketIds: [parent, child] }) });
+    expect(res.statusCode, res.body).toBe(200);
+    // the first call published nothing, so the same ids are still drafts and the ordered call is the one that publishes them
+    const body = res.json() as { results: Array<{ ticketId: string; key: string }> };
+    expect(body.results.map((r) => r.ticketId)).toEqual([parent, child]);
+    const again = await ds.publishFlow(workspaceId, [parent]);
+    expect(again).toMatchObject({ ok: false });
+  });
+});
+
 describe('GET /v1/contests vs the two contested refusals', () => {
   /**
    * 7.208 — the SHIPPED contested read, measured against what the client would

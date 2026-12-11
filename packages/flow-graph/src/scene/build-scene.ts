@@ -1,8 +1,9 @@
-import { decisionBlock, ticketBlock, type TextMeasure, type TicketBlock } from '../layout/measure.js';
+import { BLOCK, decisionBlock, ticketBlock, type TextMeasure, type TicketBlock } from '../layout/measure.js';
 import { GAP } from '../layout/graph-input.js';
-import type { FlowLayout, LayoutEdge, LayoutInput, LayoutNode, LayoutOptions, Rect } from '../types.js';
+import { NOTE_GAP, type FlowLayout, type LayoutEdge, type LayoutInput, type LayoutNode, type LayoutOptions, type Point, type Rect } from '../types.js';
 import { roundedPath, routeBetween } from './geometry.js';
-import type { DrawnEdge, DrawnNode, DrawnPill, Scene, SceneEdge, SceneInput, SceneNode } from './types.js';
+import { NOTE_INDENT, noteStackOf, planNoteBlocks } from './notes.js';
+import type { DrawnEdge, DrawnNode, DrawnNote, DrawnPill, NoteConnector, Scene, SceneEdge, SceneInput, SceneNode } from './types.js';
 
 export type SceneContext = { measure: TextMeasure; labelSize: LayoutOptions['labelSize'] };
 
@@ -18,11 +19,12 @@ function blockOf(node: SceneNode, phone: boolean, measure: TextMeasure): TicketB
   return node.shape === 'decision' ? decisionBlock(node.title, measure) : ticketBlock(node.title, phone, measure);
 }
 
-/** The layout's input: measured sizes (never a constant, WG-9) and ONLY the `leads_to` edges. Note stacks are reserved from T9 on. */
+/** The layout's input: measured sizes (never a constant, WG-9), note stacks reserved, and ONLY the `leads_to` edges. */
 export function layoutInputOf(input: SceneInput, ctx: SceneContext): LayoutInput {
   const nodes: LayoutNode[] = input.nodes.map((node) => {
     const block = blockOf(node, input.phone, ctx.measure);
-    return { id: node.id, shape: node.shape, width: block.width, height: block.height };
+    const stack = noteStackOf(planNoteBlocks(node.notes, input.phone, ctx.measure));
+    return { id: node.id, shape: node.shape, width: block.width, height: block.height, ...(stack === null ? {} : { notes: stack }) };
   });
   const edges: LayoutEdge[] = input.edges
     .filter((e) => e.kind === 'leads_to')
@@ -38,9 +40,12 @@ function pillRects(rect: Rect): { start: Rect; end: Rect } {
 }
 
 export function buildScene(input: SceneInput, layout: FlowLayout, ctx: SceneContext): Scene {
+  const landscape = input.orientation === 'landscape';
   const placed = new Map(layout.nodes.map((n) => [n.id, n]));
   const nodes: DrawnNode[] = [];
   const pills: DrawnPill[] = [];
+  const notes: DrawnNote[] = [];
+  const connectors: NoteConnector[] = [];
 
   for (const node of input.nodes) {
     const box = placed.get(node.id);
@@ -51,6 +56,30 @@ export function buildScene(input: SceneInput, layout: FlowLayout, ctx: SceneCont
     const { start, end } = pillRects(rect);
     if (node.start) pills.push({ kind: 'start', nodeId: node.id, rect: start });
     if (node.end) pills.push({ kind: 'end', nodeId: node.id, rect: end });
+
+    const plans = planNoteBlocks(node.notes, input.phone, ctx.measure);
+    if (plans.length === 0) continue;
+    const trunkX = landscape ? rect.x + NOTE_INDENT / 2 : rect.x + rect.width + NOTE_GAP + NOTE_INDENT / 2;
+    let cursor = landscape ? rect.y + rect.height + NOTE_GAP : box.y;
+    const mids: number[] = [];
+    for (const plan of plans) {
+      const x = landscape ? rect.x + NOTE_INDENT : rect.x + rect.width + NOTE_GAP + NOTE_INDENT;
+      const noteRect: Rect = { x, y: cursor, width: BLOCK.noteWidth, height: plan.height };
+      notes.push({ id: plan.id, ticketId: node.id, rect: noteRect, lines: plan.lines, more: plan.more });
+      mids.push(cursor + plan.height / 2);
+      cursor += plan.height + NOTE_GAP;
+    }
+    // The dotted tree: a stem from the shape, a trunk, and a stub to each block. No arrowhead, no label.
+    const stemFrom: Point = landscape ? { x: trunkX, y: rect.y + rect.height } : { x: rect.x + rect.width, y: rect.y + 12 };
+    const trunkTop: Point = landscape ? stemFrom : { x: trunkX, y: stemFrom.y };
+    const points: Point[] = [stemFrom];
+    if (!landscape) points.push(trunkTop);
+    points.push({ x: trunkX, y: mids[mids.length - 1]! });
+    connectors.push({ ticketId: node.id, points });
+    plans.forEach((plan, i) => {
+      const noteX = landscape ? rect.x + NOTE_INDENT : rect.x + rect.width + NOTE_GAP + NOTE_INDENT;
+      connectors.push({ ticketId: `${node.id}:${plan.id}`, points: [{ x: trunkX, y: mids[i]! }, { x: noteX, y: mids[i]! }] });
+    });
   }
 
   const shapes = new Map(nodes.map((n) => [n.node.id, n.rect]));
@@ -75,8 +104,8 @@ export function buildScene(input: SceneInput, layout: FlowLayout, ctx: SceneCont
     }
   }
 
-  const all: Rect[] = [...nodes.map((n) => n.box), ...pills.map((p) => p.rect)];
+  const all: Rect[] = [...nodes.map((n) => n.box), ...pills.map((p) => p.rect), ...notes.map((n) => n.rect)];
   const width = Math.max(layout.width, ...all.map((r) => r.x + r.width + GAP.padding), ...edges.flatMap((e) => e.points.map((p) => p.x + GAP.padding)));
   const height = Math.max(layout.height, ...all.map((r) => r.y + r.height + GAP.padding), ...edges.flatMap((e) => e.points.map((p) => p.y + GAP.padding)));
-  return { width, height, orientation: input.orientation, nodes, pills, edges, notes: [], connectors: [] };
+  return { width, height, orientation: input.orientation, nodes, pills, edges, notes, connectors };
 }

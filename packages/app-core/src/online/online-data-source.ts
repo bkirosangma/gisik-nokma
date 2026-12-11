@@ -52,6 +52,8 @@ import {
   mapTicketComments,
   mapTicketLinks,
   mapTicketRead,
+  mapPublishRefusal,
+  mapPublishSuccess,
   mapTicketTypes,
   mapWorkflowDef,
   mapWorkspaceRefs,
@@ -676,6 +678,18 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
       const raw = await http.get(path);
       if (raw === null) throw new HttpError(404, path);
       return mapFlow(raw);
+    },
+
+    publishFlow: async (workspaceId, ticketIds) => {
+      try {
+        return mapPublishSuccess(await http.post(`/v1/workspaces/${workspaceId}/drafts/publish`, { ticketIds }));
+      } catch (cause) {
+        if (cause instanceof HttpError && cause.status === 409) {
+          const refusal = mapPublishRefusal(cause.body);
+          if (refusal !== null) return refusal;
+        }
+        throw cause;
+      }
     },
 
     /**

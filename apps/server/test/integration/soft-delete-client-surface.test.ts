@@ -522,6 +522,7 @@ type AbsenceDecision =
   | 'getFlow'
   | 'previewDecide'
   | 'decide'
+  | 'publishFlow'
   | 'getWorkspaceSettings'
   | 'getPreferences'
   | 'putPreferences'
@@ -724,6 +725,7 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
   },
   previewDecide: { verdict: 'excluded', carries: false, why: 'A dry-run POST, declared so the table stays total over the union. It names an id that exists nowhere, so its answer (a decision that is gone) is the same before and after a delete.' },
   decide: { verdict: 'excluded', carries: false, why: 'A WRITE, declared rather than skipped. It names an id that exists nowhere, so it files nothing and its answer is the same before and after a delete.' },
+  publishFlow: { verdict: 'excluded', carries: false, why: 'A WRITE, declared rather than skipped so the table stays total over the union. It is called with an id that exists nowhere, so it publishes nothing and its answer is the same before and after a delete.' },
   getWorkspaceSettings: { verdict: 'excluded', carries: false },
   getPreferences: { verdict: 'excluded', carries: false },
   putPreferences: {
@@ -888,6 +890,7 @@ function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unk
     getFlow: () => ds.getFlow(workspaceId, childId),
     previewDecide: async () => ds.previewDecide(workspaceId, '01J9GNODECIDE000000000000X', { outcome: 'Yes' }),
     decide: async () => ds.decide(workspaceId, '01J9GNODECIDE000000000000X', { outcome: 'Yes' }),
+    publishFlow: async () => ds.publishFlow(workspaceId, ['01J9G7D7AFT000000000000000']),
     getWorkspaceSettings: () => ds.getWorkspaceSettings(workspaceId),
     getPreferences: () => ds.getPreferences(workspaceId),
     putPreferences: async () => ds.putPreferences(workspaceId, await ds.getPreferences(workspaceId)),
@@ -996,8 +999,8 @@ it('TYPE TRIPWIRE: every member of DataSourceQuery is enumerated, or tsc refuses
   // `getTicketLinks`; 29 until Knowledge Graph B Task 3 added `getLinkedFrom`; 30 until Knowledge Graph E
   // Task 3 added `getHome`; 31 until drafts T8 added `getMyDrafts`; 32 until the Workflow graph (Part 3 T3) added
   // `getFlow`; 33 until my-work-global T3 added the user-level `getMyWorkPreferences` / `putMyWorkPreferences`
-  // pair (35), and Knowledge Graph D Task 8 the four concept reads (39), and Task 9 `getItemConcepts` (40); 44 after WTG Part 4 T4 added `getTimelineIndex`, `getTimelineChunk`, `getTimelineTray` and `getHomeSummary` (29.308); 46 after WTG Part 3 T11 added `previewDecide` and `decide` (29.279).
-  expect(MEMBERS).toHaveLength(46);
+  // pair (35), and Knowledge Graph D Task 8 the four concept reads (39), and Task 9 `getItemConcepts` (40); 44 after WTG Part 4 T4 added `getTimelineIndex`, `getTimelineChunk`, `getTimelineTray` and `getHomeSummary` (29.308); 46 after WTG Part 3 T11 added `previewDecide` and `decide` (29.279); 47 after T9 added `publishFlow` (29.269).
+  expect(MEMBERS).toHaveLength(47);
   // A control on the control: a table where nothing carries would make the
   // positive pass below vacuous and the negative pass unfalsifiable.
   expect(CARRIERS.length).toBeGreaterThanOrEqual(7);

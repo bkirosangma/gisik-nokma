@@ -47,3 +47,5 @@ Headless numbers are a floor (LOCAL, Chromium 151 headless, Apple M2 Pro, macOS 
 | 29.118 (after the lift, tip `33e81e634`, load1 3.5-4.1) | `view`, 2,000 tickets | headless desktop, median of 3 | 118 | 25.8 ms | 9.4 ms | 14.8 ms (Today) | 400 bars |
 | 29.016 and 29.118, headed desktop | `view`, 2,000 tickets | pending: the owner | | | | | |
 | 29.016 and 29.118, phone | `view`, 2,000 tickets | pending: the owner | | | | | |
+
+The 25.8 ms worst frame in the 29.118 row is the continuous view's band refresh (one React commit of about 120 mounted and 120 dropped bars, 22-28 ms traced), seen only under CPU contention: three runs at load1 about 5 gave worst 10.4 ms, and a 4x throttle gives about 82 ms with or without `startTransition`. Mounting the band incrementally is the case-preserving cut and is the owner's decision (29.043 pins the band's width and trigger). See case 29.118.
