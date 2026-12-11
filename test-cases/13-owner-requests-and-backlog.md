@@ -3600,8 +3600,8 @@ is the section immediately above and is not this one). Branch `task/starting-sta
   `creatable: true` against `body.columns[1]` `creatable: false`, independent of `blocked` (a workflow
   setting can forbid creation in a non-terminal state too, so the two flags are asserted as independent
   axes rather than one standing in for the other). The SERVER half of the same fact is asserted separately
-  against a real published workflow (`todo`/`doing`/`waiting` — open or active, `creatable: true` — against
-  the terminal `done`, `creatable: false`): `readBoard`'s column loop reads `isCreatableState(def, state.
+  against a real published workflow (`todo`/`doing`/`waiting` and the terminal `done`, all `creatable: true` since
+  born finished, case 29.460): `readBoard`'s column loop reads `isCreatableState(def, state.
   id)`, and `appendStragglerColumns` — no published definition to read the flag off — is always `false`,
   mirroring `blocked`'s own straggler convention. Mutation-witnessed twice: the mapper's `asBoolean` call
   loosened to `record['creatable'] === true` reddens `expected [Function] to throw an error` (the REFUSAL

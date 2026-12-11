@@ -429,6 +429,21 @@ describe('28.176 draft history copy', () => {
   });
 });
 
+describe('29.469 a ticket created in a named status reads where it was born', () => {
+  const typeName = (id: string): string => (id === 'task' ? 'Task' : id);
+  const stateName = (id: string): string => (id === 'done' ? 'Done' : id);
+  const created = (payload: Record<string, unknown>): TicketHistoryEvent => ({ ...eventOf('ticket.created'), payload });
+  it('29.469 "Created as Task in Done", one sentence and no "Moved to"; CONTROL: no stateId reads the old sentence', () => {
+    expect(describeEvent(created({ typeId: 'task', stateId: 'done' }), { typeName, stateName })).toBe('Created as Task in Done');
+    expect(describeEvent(created({ typeId: 'task', stateId: 'done' }), { typeName, stateName })).not.toContain('Moved to');
+    expect(describeEvent(created({ typeId: 'task' }), { typeName, stateName })).toBe('Created as Task');
+  });
+  it('29.469 a state the resolver does not know reads its id; a draft never names a state', () => {
+    expect(describeEvent(created({ typeId: 'task', stateId: 'gone' }), { typeName })).toBe('Created as Task in gone');
+    expect(describeEvent(created({ typeId: 'task', draft: true }), { typeName, stateName })).toBe('Drafted as Task');
+  });
+});
+
 describe('29.137 ticket.decided in History', () => {
   it('29.137 Decided, revised and cleared read as sentences; an empty or unreadable payload falls back to the wire name', () => {
     const said = (payload: Record<string, unknown>) => describeEvent({ ...eventOf('ticket.decided'), payload });

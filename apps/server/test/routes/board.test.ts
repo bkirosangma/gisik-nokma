@@ -182,11 +182,9 @@ describe('GET /v1/projects/:projectId/board — the columns', () => {
       { workflowId: 'wf-errands', workflowName: 'Errands', workflowVersion: 1, stateId: 'todo', name: 'To do', category: 'open', blocked: false, creatable: true },
       { workflowId: 'wf-errands', workflowName: 'Errands', workflowVersion: 1, stateId: 'doing', name: 'Doing', category: 'active', blocked: false, creatable: true },
       { workflowId: 'wf-errands', workflowName: 'Errands', workflowVersion: 1, stateId: 'waiting', name: 'Waiting on counterparty', category: 'active', blocked: true, creatable: true },
-      // 13.1434's server half — `isCreatableState` reads TERMINAL off the
-      // definition, independent of `blocked`, which the three rows above
-      // hold constant at every other value: `false` here is the one thing
-      // that changes when the category does.
-      { workflowId: 'wf-errands', workflowName: 'Errands', workflowVersion: 1, stateId: 'done', name: 'Done', category: 'terminal', blocked: false, creatable: false },
+      // 13.1434's server half — `isCreatableState` reads the flag off the definition. A TERMINAL state is creatable since
+      // the owner's born-finished ruling (2026-12-11, 29.460): only Backlog and a `creatable: false` state answer false.
+      { workflowId: 'wf-errands', workflowName: 'Errands', workflowVersion: 1, stateId: 'done', name: 'Done', category: 'terminal', blocked: false, creatable: true },
     ]);
   });
 

@@ -302,11 +302,11 @@ describe('12.172-12.177 the ruling P30 contract: one interface, two implementati
     const columns = board.groups.flatMap((group) => group.columns);
     const byState = new Map(columns.map((column) => [column.stateId, column.creatable]));
     // `wfV1` (this file's own fixture, above): three non-terminal states —
-    // creatable regardless of `blocked` — and one terminal state — not.
+    // creatable regardless of `blocked` — and one terminal state, creatable since born finished (29.460).
     expect(byState.get('todo')).toBe(true);
     expect(byState.get('doing')).toBe(true);
     expect(byState.get('waiting')).toBe(true);
-    expect(byState.get('done')).toBe(false);
+    expect(byState.get('done')).toBe(true);
   });
 
   it('12.176 a rule violation refuses instantly with the named rule, RETURNS a real IngestResult, and queues nothing', async () => {

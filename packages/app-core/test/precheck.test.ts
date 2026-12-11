@@ -1154,18 +1154,47 @@ describe('4.63 ticket.created starting status: the precheck agrees with the engi
     });
   }
 
-  it('both refuse a terminal starting status, with the identical literal reason', async () => {
+  it('29.467 both ACCEPT a terminal starting status (born finished); the preview does not refuse it', async () => {
     const submitted = createWithState('done');
-    expect(await evaluateEvent(completeForPrecheck(submitted), engineCtx())).toEqual({
-      refused: true,
-      rule: 'workflow.state-not-creatable',
-      reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+    expect(await evaluateEvent(completeForPrecheck(submitted), engineCtx())).toEqual({ refused: false });
+    expect(await precheckEvent(submitted, clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+  });
+
+  it('29.467 both refuse a Decision born finished, with the identical literal reason; control: born open both accept', async () => {
+    const decision = (stateId: string): SubmittedEvent => make({
+      workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type: 'ticket.created',
+      payload: { typeId: 'decision', projectId: PROJECT, parentId: null, title: 'Which way', stateId },
     });
-    expect(await precheckEvent(submitted, clientCache(), { workflowId: 'wf-errand' })).toEqual({
-      kind: 'refused',
-      rule: 'workflow.state-not-creatable',
-      reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+    const reason = 'A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.';
+    const decisionType: TicketTypeDef = { ...TASK_TYPE, id: 'decision', name: 'Decision' };
+    const ctx: EngineContext = { ...engineCtx(), getTicketTypeDef: async () => decisionType };
+    expect(await evaluateEvent(completeForPrecheck(decision('done')), ctx)).toEqual({ refused: true, rule: 'decision.not-born-finished', reason });
+    expect(await precheckEvent(decision('done'), clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'refused', rule: 'decision.not-born-finished', reason });
+    expect(await evaluateEvent(completeForPrecheck(decision('doing')), ctx)).toEqual({ refused: false });
+    expect(await precheckEvent(decision('doing'), clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+  });
+
+  it('29.467 both refuse a finish that carries rules from the start, with the identical literal reason', async () => {
+    const ruled: WorkflowDef = { ...WF_WITH_ARCHIVED, transitions: [{ from: WF_WITH_ARCHIVED.initialStateId, to: 'done', rules: [{ kind: 'require-comment' }] }] };
+    const submitted = createWithState('done');
+    const ctx: EngineContext = { ...engineCtx(), getWorkflowDef: async () => ruled };
+    const cache = createClientStateCache();
+    cache.upsertWorkflowDef(ruled);
+    const initialName = ruled.states.find((st) => st.id === ruled.initialStateId)?.name;
+    const reason = `Tickets cannot be created in "Done", because moving a ticket there has rules to follow. Create it in "${initialName}" and move it.`;
+    expect(await evaluateEvent(completeForPrecheck(submitted), ctx)).toEqual({ refused: true, rule: 'workflow.born-finished-has-rules', reason });
+    expect(await precheckEvent(submitted, cache, { workflowId: 'wf-errand' })).toEqual({ kind: 'refused', rule: 'workflow.born-finished-has-rules', reason });
+  });
+
+  it('29.467 a born-finished child under a FINISHED cached parent is not sent to the reopen offer; a live child still is', async () => {
+    const cache = clientCache();
+    cache.upsertTicket(ticketStateSeed({ id: PARENT, stateId: 'done', stateCategory: 'terminal' }));
+    const child = (stateId: string): SubmittedEvent => make({
+      workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type: 'ticket.created',
+      payload: { typeId: 'task', projectId: PROJECT, parentId: PARENT, title: 'Follow-up', stateId },
     });
+    expect(await precheckEvent(child('done'), cache, { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+    expect(await precheckEvent(child('doing'), cache, { workflowId: 'wf-errand' })).toMatchObject({ kind: 'refused', rule: 'hierarchy.parent-terminal' });
   });
 
   it('both refuse a creatable:false starting status, with the identical literal reason', async () => {

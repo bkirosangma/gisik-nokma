@@ -162,9 +162,10 @@ export async function readBoard(
         blocked: state.blocked === true,
         // THE ONE HELPER, USED EVERYWHERE (starting-status design, 2026-09-23):
         // `isCreatableState` is asked here rather than re-reading `state.creatable`
-        // directly, because a state can also be uncreatable by CATEGORY (terminal)
-        // or by ID (the universal Backlog never reaches this loop, but the helper's
-        // rule is asked uniformly rather than re-decided at each site).
+        // directly, because a state can also be uncreatable by ID (the universal
+        // Backlog never reaches this loop, but the helper's rule is asked uniformly
+        // rather than re-decided at each site). A terminal state is creatable (born
+        // finished, owner ruling 2026-12-11).
         creatable: isCreatableState(def, state.id),
         cards: columnCards,
       });

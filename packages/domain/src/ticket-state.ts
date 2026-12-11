@@ -229,8 +229,9 @@ export function applyTicketEvent(
     if (!category) {
       throw new Error(`applyTicketEvent: workflow "${wf.id}" has no state "${bornIn}"`);
     }
-    // WP-1: a ticket born in an active state starts its first period at its creation.
-    const born = foldWorkPeriods([], { toStateId: bornIn, toCategory: category, at: env.serverTime, wasTerminal: false, round: 1 });
+    // WP-1: a ticket born in an active state starts its first period at its creation. A ticket born FINISHED (owner ruling
+    // 2026-12-11) never started: it gets NO period (a transition into Done would record a zero-length one), so `actual` is null.
+    const born = category === 'terminal' ? [] : foldWorkPeriods([], { toStateId: bornIn, toCategory: category, at: env.serverTime, wasTerminal: false, round: 1 });
     return {
       kind: 'ticket',
       id: env.entity.id,

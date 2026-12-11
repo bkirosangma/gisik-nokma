@@ -1,5 +1,7 @@
 import {
+  REFUSALS,
   REFUSAL_RULES,
+  bornFinishedRulesRefusal,
   branchesOf,
   decisionOutcomeRequired,
   evaluateEvent,
@@ -10,8 +12,10 @@ import {
 import {
   BACKLOG_STATE_ID,
   DECISION_TYPE_ID,
+  bornFinishedBlock,
   isCreatableState,
   label,
+  stateCategoryOf,
   statesWithBacklog,
   ticketClosedPayload,
   ticketCreatedPayload,
@@ -192,6 +196,10 @@ export async function precheckEvent(
     // even asks whether there is a parent.
     const stateRefusal = precheckCreatableState(submitted, cache, deps.workflowId);
     if (stateRefusal !== null) return stateRefusal;
+    // Born finished (owner ruling 2026-12-11): a finished child under a finished parent reopens nothing, so the engine
+    // does not ask the reopen question and neither does the preview. It cannot be said to PASS (the engine reads a
+    // type store this cache lacks), so the answer is the same not-evaluated an ordinary create gets without a parent.
+    if (isBornFinished(submitted, cache, deps.workflowId)) return notEvaluated();
     return precheckParentTerminal(submitted, cache);
   }
   if (submitted.type === 'ticket.reparented') {
@@ -418,7 +426,7 @@ function precheckCreatableState(
   if (workflowId === undefined) return null;
   const def = cache.getWorkflowDef(workflowId);
   if (def === undefined) return null;
-  if (isCreatableState(def, parsed.data.stateId)) return null;
+  if (isCreatableState(def, parsed.data.stateId)) return precheckBornFinished(def, parsed.data.stateId, parsed.data.typeId);
   return {
     kind: 'refused',
     rule: 'workflow.state-not-creatable',
@@ -427,6 +435,32 @@ function precheckCreatableState(
     // unknown id's own quoting cannot drift between the engine and this preview.
     reason: workflowStateNotCreatableRefusal(label(def, parsed.data.stateId)),
   };
+}
+
+/**
+ * The two things that stop a ticket being born finished (owner ruling 2026-12-11), from the SAME `bornFinishedBlock` and
+ * sentences `checks/hierarchy.ts` uses, so the preview and the engine cannot drift: a Decision, and a finish whose edge from
+ * the start carries authored rules. `null` for a state that is not terminal or a birth nothing blocks.
+ */
+function precheckBornFinished(def: WorkflowDef, stateId: string, typeId: string): PrecheckResult | null {
+  const block = bornFinishedBlock(def, stateId, typeId);
+  if (block === 'decision') return { kind: 'refused', rule: 'decision.not-born-finished', reason: REFUSALS['decision.not-born-finished'] };
+  if (block === 'rules') {
+    return {
+      kind: 'refused',
+      rule: 'workflow.born-finished-has-rules',
+      reason: bornFinishedRulesRefusal(label(def, stateId), label(def, def.initialStateId)),
+    };
+  }
+  return null;
+}
+
+/** Does this `ticket.created` name a terminal starting status in a cached workflow? (A born-finished ticket is not live work.) */
+function isBornFinished(submitted: SubmittedEvent, cache: ClientStateCache, workflowId: string | undefined): boolean {
+  const parsed = ticketCreatedPayload.safeParse(submitted.payload);
+  if (!parsed.success || parsed.data.stateId === undefined || workflowId === undefined) return false;
+  const def = cache.getWorkflowDef(workflowId);
+  return def !== undefined && stateCategoryOf(def, parsed.data.stateId) === 'terminal';
 }
 
 /**
