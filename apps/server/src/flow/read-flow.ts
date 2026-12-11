@@ -72,21 +72,22 @@ export async function walkFlow(db: Queryable, args: FlowReadArgs): Promise<FlowW
   const admitted = `((${LIVE_TICKET_WHERE} AND ${seeable}) OR ${own})`;
   const seed = params.add(seedId);
   // `comp` stops at link distance FLOW_MAX_RINGS + 1: the old walk went at most that many rings through ADMITTED tickets, and a
-  // path through admitted tickets is never shorter than the link path, so nothing it reached is lost. `prev` only stops a step
-  // straight back (a cycle is bounded by `depth`). Depth bounds length, NOT width: a star of N tickets is still O(N) rows, and the
+  // path through admitted tickets is never shorter than the link path, so nothing it reached is lost. `UNION` dedupes on (id, depth), so
+  // the CTE holds at most N * (FLOW_MAX_RINGS + 2) rows and `depth` is what stops a cycle (a `prev` column would keep one row per
+  // distinct predecessor: a 30-clique ~27k rows). Depth bounds length, NOT width: a star of N tickets is still O(N) rows, and the
   // codebase has no statement_timeout pattern for reads, so a very wide component's cost stays linear in its size.
   const { rows: admittedRows } = await db.query<{ ticket_id: string }>(
-    `WITH RECURSIVE comp(ticket_id, depth, prev) AS (
-       SELECT ${seed}::text, 0, NULL::text
+    `WITH RECURSIVE comp(ticket_id, depth) AS (
+       SELECT ${seed}::text, 0
        UNION
-       SELECT nb.ticket_id, c.depth + 1, c.ticket_id FROM comp c CROSS JOIN LATERAL (
+       SELECT nb.ticket_id, c.depth + 1 FROM comp c CROSS JOIN LATERAL (
          SELECT l.target_id AS ticket_id FROM proj_ticket_links l
           WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.source_id = c.ticket_id
          UNION ALL
          SELECT l.source_id FROM proj_ticket_links l
           WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.target_id = c.ticket_id
        ) nb
-       WHERE c.depth < ${FLOW_MAX_RINGS + 1} AND nb.ticket_id IS DISTINCT FROM c.prev
+       WHERE c.depth < ${FLOW_MAX_RINGS + 1}
      )
      SELECT t.ticket_id
        FROM proj_tickets t

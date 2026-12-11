@@ -31,6 +31,7 @@ let big: { root: string; ids: string[]; hole: string; deleted: string; draft: st
 let deepRoot = '';
 let exactRoot = '';
 let longRoot = '';
+let cliqueRoot = '';
 const workspaceId = (): string => w.workspaceId;
 
 beforeAll(async () => {
@@ -101,6 +102,11 @@ beforeAll(async () => {
     ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Long ${i}`, estimate: 1 }), as(tail, 'ticket.link_added', { kind: 'leads_to', targetId: id }));
     tail = id;
   }
+  // A 30-ticket clique: every pair linked once (435 links). Its component read must stay at N * (depth + 1) rows.
+  const clique = Array.from({ length: 30 }, () => newUlid());
+  cliqueRoot = clique[0] as string;
+  clique.forEach((id, i) => ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Clique ${i}`, estimate: 1 })));
+  clique.forEach((from, i) => clique.slice(i + 1).forEach((to) => ev.push(as(from, 'ticket.link_added', { kind: 'leads_to', targetId: to }))));
   await applyCommitted(db.pool, ev);
   // bo's own DRAFT, linked INTO the flow from chain 5 node 4 (a leads_to the draft's author alone can walk to).
   const draft = await seedDraft(db.pool, { authorId: bo, workspaceId: w.workspaceId, projectId: w.p1, title: 'Bo draft' });
@@ -199,7 +205,8 @@ describe('29.292 the flow walk resolves the viewer once, not once per ring', () 
     expect((await viewAs(bo, deepRoot)).statements).toBe(member.statements);
   });
 
-  it('29.292 the link-only component read stops at link distance FLOW_MAX_RINGS + 1: a 46-ticket chain yields 32 ids, not 46; control: the read still serves 31 tickets truncated', async () => {
+  /** The rows the component CTE holds for a read of `seedId` as the owner, from EXPLAIN (ANALYZE) of the very statement `walkFlow` issues. */
+  async function componentRows(seedId: string): Promise<number> {
     const seen: Array<{ text: string; values: unknown[] }> = [];
     const spy = new Proxy(db.pool, {
       get(target, prop, receiver) {
@@ -210,13 +217,33 @@ describe('29.292 the flow walk resolves the viewer once, not once per ring', () 
         };
       },
     }) as unknown as Queryable;
-    const read = (await walkFlow(spy, ARGS(longRoot, ama))).read;
-    expect([read.reached, read.truncated]).toEqual([FLOW_MAX_RINGS + 1, true]);
+    await walkFlow(spy, ARGS(seedId, ama));
     expect(seen).toHaveLength(1);
-    const plan = await db.pool.query<{ 'QUERY PLAN': string }>(`EXPLAIN (ANALYZE, TIMING OFF) ${seen[0]!.text}`, seen[0]!.values);
-    const lines = plan.rows.map((r) => r['QUERY PLAN']);
-    const at = lines.findIndex((l) => l.includes('CTE comp'));
-    const rows = /Recursive Union.*actual rows=(\d+)/.exec(lines[at + 1] ?? '')?.[1];
-    expect(Number(rows)).toBe(FLOW_MAX_RINGS + 2); // depth 0..31: the 32 tickets within 31 links of the seed
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL statement_timeout = 15000'); // a component read with no depth bound loops: fail, do not hang
+      const plan = await client.query<{ 'QUERY PLAN': string }>(`EXPLAIN (ANALYZE, TIMING OFF) ${seen[0]!.text}`, seen[0]!.values);
+      const lines = plan.rows.map((r) => r['QUERY PLAN']);
+      const at = lines.findIndex((l) => l.includes('CTE comp'));
+      return Number(/Recursive Union.*actual rows=(\d+)/.exec(lines[at + 1] ?? '')?.[1]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  }
+
+  it('29.292 the link-only component read stops at link distance FLOW_MAX_RINGS + 1: a 46-ticket chain holds the rows within 31 links of its end, not 46 tickets deep; control: the read still serves 31 tickets truncated', async () => {
+    const read = (await walkFlow(db.pool, ARGS(longRoot, ama))).read;
+    expect([read.reached, read.truncated]).toEqual([FLOW_MAX_RINGS + 1, true]);
+    // (id, depth) rows: the ticket k links out is reached at depth k, k + 2, ... up to FLOW_MAX_RINGS + 1.
+    let expected = 0;
+    for (let k = 0; k <= FLOW_MAX_RINGS + 1; k += 1) expected += Math.floor((FLOW_MAX_RINGS + 1 - k) / 2) + 1;
+    expect(await componentRows(longRoot)).toBe(expected);
+  });
+
+  it('29.292 the component read dedupes on (ticket, depth): a 30-ticket clique holds at most 30 * (FLOW_MAX_RINGS + 2) rows (a predecessor column kept ~27,000)', async () => {
+    expect(await componentRows(cliqueRoot)).toBeLessThanOrEqual(30 * (FLOW_MAX_RINGS + 2));
+    expect((await walkFlow(db.pool, ARGS(cliqueRoot, ama))).read.reached).toBe(30); // control: the whole clique is read
   });
 });
