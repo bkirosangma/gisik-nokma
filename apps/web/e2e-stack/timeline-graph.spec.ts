@@ -97,7 +97,23 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   // A touch drag moves the panel only if the panel has room to scroll. Wait for the portrait axis to be taller than the panel (the index and the
   // first window arrive after the bar does) and say how tall it is when it is not: CI run 48851756223 got pointercancel on the scroller and no scroll.
   const room = (): Promise<number> => page.evaluate(() => { const p = document.querySelector('.gn-tlg-panel'); return p === null ? -1 : p.scrollHeight - p.clientHeight; });
-  await expect.poll(room, { message: 'the portrait panel has vertical room to scroll', timeout: 15_000 }).toBeGreaterThan(100);
+  const chain = (): Promise<string> =>
+    page.evaluate(() => {
+      const out: string[] = [];
+      for (let el: Element | null = document.querySelector('.gn-tlg-panel'); el !== null && out.length < 9; el = el.parentElement) {
+        const h = el as HTMLElement;
+        const cs = getComputedStyle(h);
+        out.push(`${h.tagName.toLowerCase()}.${String(h.className).split(' ').slice(0, 2).join('.')} client ${h.clientHeight} scroll ${h.scrollHeight} h ${cs.height} flex ${cs.flex} ov ${cs.overflowY}`);
+      }
+      const canvas = document.querySelector('.gn-tlg-canvas') as HTMLElement | null;
+      out.push(`canvas ${canvas?.style.height ?? 'none'} bars ${document.querySelectorAll('.gn-tlg-bar').length} sheetBody ${document.querySelector('.gn-sheet__body')?.scrollTop ?? -1}`);
+      return out.join(' | ');
+    });
+  try {
+    await expect.poll(room, { timeout: 15_000 }).toBeGreaterThan(100);
+  } catch (error) {
+    throw new Error(`the portrait panel has no vertical room to scroll: ${await chain()} (${(error as Error).message.split('\n')[0]})`);
+  }
   const beforeDrag = await read(); // after the poll: the axis may have scrolled itself to today meanwhile
   const saw = await dragUp(page, cdp, { x, y: y0 }) + ` room ${await room()} top ${(await read()).top}`;
   const after = await read();

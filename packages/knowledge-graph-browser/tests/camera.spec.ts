@@ -190,6 +190,8 @@ test('27.281 the glide: a new centre tweens the items while the frame (the norma
     const n0 = p.normalise({ x: 100, y: 100 });
     const start = p.positions();
     const frames: Record<string, { x: number; y: number }>[] = [];
+    const times: number[] = [];
+    const tCall = performance.now();
     await k.setCenter('note:n7');
     // every frame of the glide, until the positions hold for 3 frames (SwiftShader paints 4 to 9 frames in 340 ms, so a
     // count over a fixed window measures the machine, not the glide)
@@ -199,6 +201,7 @@ test('27.281 the glide: a new centre tweens the items while the frame (the norma
       const tick = () => {
         const at = p.positions(), key = JSON.stringify(at);
         frames.push(at);
+        times.push(performance.now());
         same = key === last ? same + 1 : 0;
         last = key;
         if (same < 3 && performance.now() - t0 < 3000) requestAnimationFrame(tick);
@@ -206,7 +209,10 @@ test('27.281 the glide: a new centre tweens the items while the frame (the norma
       };
       requestAnimationFrame(tick);
     });
-    return { n0, n1: p.normalise({ x: 100, y: 100 }), start, frames, end: p.positions() };
+    // the longest gap between painted frames inside the glide's 320 ms (counted from the call): a glide cannot show an intermediate frame to a page that painted none inside it
+    const inside = [tCall, ...times.filter((x) => x - tCall <= 400)];
+    const maxGap = Math.max(...inside.slice(1).map((x, j) => x - inside[j]!));
+    return { n0, n1: p.normalise({ x: 100, y: 100 }), start, frames, end: p.positions(), maxGap };
   }, target);
   expect(Math.abs(r.n1.x - r.n0.x)).toBeLessThan(1e-9);
   expect(Math.abs(r.n1.y - r.n0.y)).toBeLessThan(1e-9);
@@ -223,7 +229,13 @@ test('27.281 the glide: a new centre tweens the items while the frame (the norma
   const along = (p: { x: number; y: number }) => ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len);
   const off = (p: { x: number; y: number }) => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / len;
   const mid = r.frames.filter((f) => f[moved] && along(f[moved]!) > 0.001 && along(f[moved]!) < 0.999 && off(f[moved]!) < 1e-6 * len);
-  expect(mid.length).toBeGreaterThanOrEqual(1);
+  if (r.maxGap <= 120) {
+    expect(mid.length).toBeGreaterThanOrEqual(1);
+  } else {
+    // CI run 48862540893: frames 200+ ms apart (SwiftShader, 2 to 4 cores) put none inside the 320 ms glide, so every observed frame is the start or
+    // the end. The leg above (the kept items never move, the moved one ends elsewhere) still ran; the tween itself needs a frame cadence under 120 ms.
+    test.info().annotations.push({ type: 'slow frames', description: `longest gap ${Math.round(r.maxGap)} ms inside the glide; no intermediate frame to look for` });
+  }
   // the frame is the config's own box, not the stage: with `autoRescale: false` and no custom box, Sigma frames by the
   // stage size, which holds still above, so only a resize can tell the two apart
   await page.setViewportSize({ width: 1000, height: 720 });
