@@ -98,19 +98,15 @@ afterEach(() => {
 });
 
 describe('29.335 the stored scope waits for the roster, and only the person writes it', () => {
-  it('29.335 with the roster loading the default scope is used and storage is never written; when the roster arrives the stored two-workspace scope is what the bar and the next request use; control: the person\'s own change writes once', async () => {
+  it('29.335 AMENDED (27.719): with the shared roster read still loading, the stored two-workspace scope is repaired against the roster Home\'s own read returned and is what the bar and the first request use (never the default first and the stored one after); storage is never written; control: the person\'s own change writes once', async () => {
     store(TWO);
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const view = setup({ rows: null });
     await waitFor(() => expect(view.getHomeSummary).toHaveBeenCalled());
-    expect(view.getHomeSummary.mock.calls[0]?.[0]).toMatchObject({ workspaceIds: ['ws_a'], mine: true });
+    await flush();
+    expect(view.getHomeSummary.mock.calls.map(([s]) => s)).toEqual([{ workspaceIds: ['ws_a', 'ws_b'], projectIds: [], mine: false }]);
     expect(scopeWrites(setItem)).toBe(0);
-    expect(window.localStorage.getItem(SCOPE_KEY)).toBe(JSON.stringify(TWO)); // the stored scope survived the wait
-
-    h.rows = [A, B];
-    view.rerender(view.tree());
-    await waitFor(() => expect(view.getHomeSummary.mock.calls.some(([s]) => s.workspaceIds.length === 2)).toBe(true));
-    expect(view.getHomeSummary.mock.calls[view.getHomeSummary.mock.calls.length - 1]?.[0]).toMatchObject({ workspaceIds: ['ws_a', 'ws_b'], mine: false });
+    expect(window.localStorage.getItem(SCOPE_KEY)).toBe(JSON.stringify(TWO)); // the stored scope survived
     expect(within(screen.getByRole('group', { name: 'Home scope' })).getByRole('button', { name: /Workspaces/ }).textContent).toContain('All');
     expect(scopeWrites(setItem)).toBe(0);
 

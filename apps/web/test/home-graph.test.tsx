@@ -61,6 +61,8 @@ import { highlightNote } from '../src/home/home-highlight-note.js';
 import { HomeScreen } from '../src/home/home-screen.js';
 import { clearLastWorkspaceCache } from '../src/use-last-workspace.js';
 import { clearWorkspaceNameCache } from '../src/use-workspace-name.js';
+import { clearMyWorkspacesCache } from '../src/use-my-workspaces.js';
+import { bumpProjectsVersion } from '../src/projects-version.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, '..');
@@ -88,6 +90,8 @@ function home(workspaceId: string, over: { counts?: Partial<HomeResponse['counts
  * "This workspace", which is Everyone over ONE workspace (29.306: the one-workspace Everyone summary equals spec E's home), so the helper stores that
  * scope unless a case says `start: 'me'`. The scope's own default is 29.335's.
  */
+/** Every scope `getHomeSummary` was asked for, in order (27.719). */
+const summaryScopes: Array<{ workspaceIds: readonly string[]; mine: boolean }> = [];
 function renderHome(
   workspaceId: string,
   answer: () => HomeResponse | null | Promise<HomeResponse | null> = () => home(workspaceId),
@@ -96,7 +100,8 @@ function renderHome(
 ) {
   window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: [workspaceId], projectIds: [], start, view: 'knowledge' }));
   const services = stubServices(
-    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHomeSummary: async () => {
+    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHomeSummary: async (scope: { workspaceIds: readonly string[]; mine: boolean }) => {
+        summaryScopes.push({ workspaceIds: [...scope.workspaceIds], mine: scope.mine });
         const a = await answer();
         return a === null ? null : summaryOf(a);
       },
@@ -147,7 +152,13 @@ function last(): KnowledgeGraphProps {
   if (props === undefined) throw new Error('the graph never mounted');
   return props;
 }
-const mounted = () => screen.findByTestId('kg-probe');
+// The graph AND the numbers: the numbers wait for the roster that repairs the stored scope (27.719), so a case that presses a tile right after the
+// graph mounts must wait for the tiles too (the sync `tile()` after a bare graph wait was a race the sibling cases' stale roster hid).
+const mounted = async () => {
+  const probe = await screen.findByTestId('kg-probe');
+  await waitFor(() => expect(document.querySelector('button.gn-home__number')).not.toBeNull());
+  return probe;
+};
 const tile = (name: string) => screen.getByRole('button', { name });
 const pressedStates = () => [...document.querySelectorAll('button.gn-home__number')].map((b) => b.getAttribute('aria-pressed'));
 const noteText = () => document.querySelector('.gn-home__note-text')?.textContent;
@@ -169,6 +180,8 @@ beforeEach(() => {
   window.localStorage.clear();
   clearLastWorkspaceCache();
   clearWorkspaceNameCache();
+  clearMyWorkspacesCache(); // the shared roster is module state: a row a sibling case left would be this case's stale-while-revalidate answer (27.719)
+  summaryScopes.length = 0;
   resetLastKnownUser();
   media.phone = false;
   media.listeners.clear();
@@ -295,6 +308,56 @@ describe('27.646 Home mounts the view in its configuration, the hops following t
     expect(screen.queryByText("Couldn't load your workspaces.")).toBeNull();
     expect(document.querySelector('.gn-home__graph-placeholder')).toBeNull();
     expect(screen.queryByTestId('kg-probe')).toBeNull();
+  });
+});
+
+describe('27.719 a roster refetch that fails keeps the chosen scope', () => {
+  it('27.719 a project write re-reads the roster and the read is refused: the stored two-workspace scope, the numbers and the graph stay; control: the numbers are never asked again for the default scope', async () => {
+    const roster = [workspace('ws_719a'), workspace('ws_719b', { name: 'Garo Hills' })];
+    let refuse = false;
+    renderHome('ws_719a', () => home('ws_719a'), async () => {
+      if (refuse) throw new Error('HTTP 500 for /v1/me/workspaces');
+      return roster;
+    });
+    window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: ['ws_719a', 'ws_719b'], projectIds: [], start: 'everyone', view: 'knowledge' }));
+    await mounted();
+    await screen.findByRole('button', { name: '2 Past due' });
+    // Precondition: the stored scope was repaired against the roster, so the numbers were asked for both workspaces.
+    await waitFor(() => expect(summaryScopes[summaryScopes.length - 1]).toEqual({ workspaceIds: ['ws_719a', 'ws_719b'], mine: false }));
+    // A write bumps the projects version: the shared roster is read again, and that read is refused (its rows drop to null).
+    refuse = true;
+    const asked = summaryScopes.length;
+    act(() => bumpProjectsVersion());
+    await new Promise((r) => setTimeout(r, 100)); // the refusal lands and any scope change reaches the summary read
+    expect(summaryScopes.slice(asked)).toEqual([]);
+    expect(screen.getByRole('button', { name: '2 Past due' })).toBeInTheDocument();
+    expect(screen.getByTestId('kg-probe')).toBeInTheDocument();
+  });
+});
+
+describe('27.719 the stored scope is repaired against the roster Home already read', () => {
+  it('27.719 first load with a stored two-workspace scope: the numbers are asked for that scope only, never first for the default and then again (a blank between); control: with the shared roster read refused, the same stored scope stands and the numbers still read', async () => {
+    const roster = [workspace('ws_719c'), workspace('ws_719d', { name: 'Garo Hills' })];
+    renderHome('ws_719c', () => home('ws_719c'), async () => roster);
+    window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: ['ws_719c', 'ws_719d'], projectIds: [], start: 'everyone', view: 'knowledge' }));
+    await screen.findByRole('button', { name: '2 Past due' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(summaryScopes).toEqual([{ workspaceIds: ['ws_719c', 'ws_719d'], mine: false }]);
+    cleanup();
+    clearMyWorkspacesCache();
+    window.localStorage.clear();
+    clearLastWorkspaceCache(); // the first half's fallback record would let the nav's read take call #1 (the note above 27.646)
+    clearWorkspaceNameCache();
+    summaryScopes.length = 0;
+    let n = 0;
+    renderHome('ws_719e', () => home('ws_719e'), async () => {
+      n += 1;
+      if (n === 1) return [workspace('ws_719e')];
+      throw new Error('HTTP 500 for /v1/me/workspaces');
+    });
+    await screen.findByRole('button', { name: '2 Past due' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(summaryScopes).toEqual([{ workspaceIds: ['ws_719e'], mine: false }]);
   });
 });
 
