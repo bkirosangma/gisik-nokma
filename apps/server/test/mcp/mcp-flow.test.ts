@@ -295,7 +295,7 @@ describe('29.387 29.388 29.389 publish_flow and rule D2 through the hosted door'
   });
 
   it('29.388 rule D2: every write is the caller\'s with origin mcp, the flow\'s moves are the flow actor\'s, and each can be undone', async () => {
-    const w = await buildDoorWorld(db, '3802');
+    const w = await buildDoorWorld(db, '3802', { settler: true });
     const decision = await mk(w, w.owner, 'Client decides', { typeId: 'decision' });
     const yes = await mk(w, w.owner, 'Pitch');
     const no = await mk(w, w.owner, 'Rework');
