@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { inspectorOf, labelProblem, LABEL_PROBLEM_COPY, parseEstimate, type InspectorModel, type LinkRow } from '@gisik-nokma/app-core/workflow-graph';
 import type { FlowRead } from '@gisik-nokma/domain';
 import { Button, Switch, Toast } from '@gisik-nokma/ui';
@@ -209,7 +209,10 @@ function RenameRow({ row, others, decision, onCancel, onSave }: { row: LinkRow; 
       return;
     }
     setProblem(null);
-    await onSave(text.trim() === '' ? null : text.trim());
+    const next = text.trim() === '' ? null : text.trim();
+    // An unchanged name writes nothing (a relabel is a remove and an add, two History entries for no change).
+    if (next === row.label) onCancel();
+    else await onSave(next);
   };
   return (
     <form
@@ -234,6 +237,8 @@ function RenameRow({ row, others, decision, onCancel, onSave }: { row: LinkRow; 
 function ReworkEstimate({ value, onSave }: { value: number | null; onSave: (days: number | null) => Promise<boolean> }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const [problem, setProblem] = useState<string | null>(null);
+  // The last value sent: `value` lags the debounced read, so Enter then blur would otherwise file the same claim twice.
+  const sent = useRef(value);
   const commit = (): void => {
     const parsed = parseEstimate(text);
     if (!parsed.ok) {
@@ -241,7 +246,15 @@ function ReworkEstimate({ value, onSave }: { value: number | null; onSave: (days
       return;
     }
     setProblem(null);
-    if (parsed.value !== value) void onSave(parsed.value);
+    if (parsed.value === sent.current) return;
+    const before = sent.current;
+    sent.current = parsed.value;
+    void onSave(parsed.value).then((ok) => {
+      if (ok) return;
+      // Refused: the field goes back to what the read has, as the switch does.
+      sent.current = before;
+      setText(before === null ? '' : String(before));
+    });
   };
   return (
     <section className="gn-wf-inspector__section" aria-label="Rework estimate">
