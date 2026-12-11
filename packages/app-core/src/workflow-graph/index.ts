@@ -39,3 +39,21 @@ export {
   type EstimateParse,
   type LinkRef,
 } from './inspector-events.js';
+export {
+  addLinkProblem,
+  discardStepEvent,
+  EMPTY_STEP_FORM,
+  newStepEvents,
+  NEW_STEP_PRIORITY,
+  publishOrder,
+  publishRefusalText,
+  siblingLabels,
+  stepFormHelper,
+  stepFormTitle,
+  TASK_TYPE_ID,
+  validateStep,
+  type PublishRefusal,
+  type StepForm,
+  type StepProblems,
+  type StepValue,
+} from './step-events.js';

@@ -16,13 +16,15 @@ export type FlowInspectorProps = {
   placement: 'side' | 'card';
   onSelect: (id: string) => void;
   onOpen: (id: string) => void;
+  /** Where a step is added without hovering: the phone has no hover, so the inspector offers it too (WG-4). */
+  onAddStep?: (id: string) => void;
 };
 
 /**
  * The selected ticket's panel (WG-3). It shows what the read says and writes through `actions`; a refusal is a sentence under the
  * thing the person did, and the control stays as the read has it. Sections that do not apply are not drawn.
  */
-export function FlowInspector({ read, selectedId, actions, placement, onSelect, onOpen }: FlowInspectorProps) {
+export function FlowInspector({ read, selectedId, actions, placement, onSelect, onOpen, onAddStep }: FlowInspectorProps) {
   const model = inspectorOf(read, selectedId);
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ message: string; run: () => Promise<ActionResult> } | null>(null);
@@ -88,9 +90,12 @@ export function FlowInspector({ read, selectedId, actions, placement, onSelect, 
           </ul>
         </section>
       )}
-      <Button className="gn-wf-inspector__open" onClick={() => onOpen(model.id)}>
-        Open ticket
-      </Button>
+      <div className="gn-wf-inspector__buttons">
+        <Button className="gn-wf-inspector__open" onClick={() => onOpen(model.id)}>
+          Open ticket
+        </Button>
+        {onAddStep === undefined ? null : <Button onClick={() => onAddStep(model.id)}>Add next step</Button>}
+      </div>
       <Toast
         open={undo !== null}
         message={undo?.message ?? ''}

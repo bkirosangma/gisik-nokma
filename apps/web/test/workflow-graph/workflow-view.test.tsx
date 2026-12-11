@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { decisionRead, readEdge, readNode, readOf } from '@gisik-nokma/app-core/workflow-graph/testing';
@@ -27,6 +27,9 @@ describe('29.262 the Workflow view draws a flow and says it in words', () => {
     expect(rows[7]).toBe('Draft Announce the launch, after GN-168');
     // the blocks edge to a hidden ticket is neither drawn nor counted, the real one is drawn
     expect(container.querySelectorAll('path.gn-flow-edge--blocks')).toHaveLength(1);
+    expect(container.querySelectorAll('path[data-edge-id="N~C"]')).toHaveLength(0);
+    // control: the same selector finds the real blocks edge, so the empty answer above is the hole being dropped
+    expect(container.querySelectorAll('path[data-edge-id="C~F"]')).toHaveLength(1);
     // control: a read with no blocks link has no Blocks chip
     const plain = mountView(readOf([readNode('P'), readNode('Q')], [readEdge('P', 'Q')]));
     await drawn(plain.container, 2);
@@ -95,7 +98,7 @@ describe('29.262 the Workflow view draws a flow and says it in words', () => {
     expect(screen.getByText("This ticket isn't in a flow yet. Add what comes next.")).toBeInTheDocument();
     expect([...container.querySelectorAll('.gn-flow-pill')].map((p) => p.textContent).sort()).toEqual(['End', 'Start']);
     expect(screen.getByText('1 ticket in this flow')).toBeInTheDocument();
-    expect(container.querySelector('.gn-flow__add')).toBeNull();
+    expect(container.querySelector('.gn-flow__add')).not.toBeNull(); // SH-5: one "+" handle, on the only ticket
     const two = mountView(readOf([readNode('P'), readNode('Q')], [readEdge('P', 'Q')]));
     await drawn(two.container, 2);
     expect(within(two.container).queryByText("This ticket isn't in a flow yet. Add what comes next.")).toBeNull();
@@ -195,17 +198,5 @@ describe('29.262 the Workflow view draws a flow and says it in words', () => {
     queue[0]!();
     queue[1]!();
     await waitFor(() => expect(again.container.querySelectorAll('.gn-flow-node')).toHaveLength(3));
-  });
-
-  it('29.262 the "+" handle is not drawn: nothing creates steps yet, and an untouched card shows none; control: the blocks edge to a hidden ticket draws nothing', async () => {
-    const { container } = mountView(decisionRead());
-    await drawn(container, 8);
-    expect(container.querySelector('.gn-flow__add')).toBeNull();
-    expect(container.querySelectorAll('path[data-edge-id="N~C"]')).toHaveLength(0);
-    // control: the same selector finds the real blocks edge, so the empty answer above is the hole being dropped
-    expect(container.querySelectorAll('path[data-edge-id="C~F"]')).toHaveLength(1);
-    await act(async () => undefined);
-    fireEvent.pointerMove(container.querySelector('.gn-flow')!);
-    expect(container.querySelector('.gn-flow__add')).toBeNull();
   });
 });

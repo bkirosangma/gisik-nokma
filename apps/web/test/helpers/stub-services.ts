@@ -223,6 +223,7 @@ export function stubServices(
     getFlow: unstubbed('getFlow'),
     previewDecide: unstubbed('previewDecide'),
     decide: unstubbed('decide'),
+    publishFlow: unstubbed('publishFlow'),
     // UNSTUBBED, the same rule (Knowledge Graph E Task 3): six zeros would be this helper asserting the workspace is
     // empty — a claim about the world. Home renders a rejection as its own refusal, so a case that never asked for the
     // numbers is unaffected by it.

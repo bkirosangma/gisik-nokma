@@ -524,6 +524,16 @@ const FLOW_ABSENCES: readonly ReplicaAbsence[] = [
   },
 ];
 
+/** Workflow graph, Part 3 T9 (case 29.269). See `DataSourceQuery.publishFlow`. */
+const PUBLISH_FLOW_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'the drafts publish route (one atomic server transaction)',
+    because:
+      'publishing a flow is every ticket.published (and its backfill rank) of a list of drafts committed or rolled back together by the server; a device that sent them one at a time could stop halfway and leave a flow half published, which is the failure the route exists to prevent',
+    owner: 'Workflow graph plan: publish is online only; offline a single draft is published by its own event (Drafts)',
+  },
+];
+
 /** Workflow and Timeline graphs, Part 4 T4 (case 29.308). The four reads of one scope: see `DataSourceQuery.getTimelineIndex`. */
 const TIMELINE_ABSENCES: readonly ReplicaAbsence[] = [
   {
@@ -790,6 +800,7 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   getMyWork: MY_WORK_ABSENCES,
   getAttention: ATTENTION_ABSENCES,
   getFlow: FLOW_ABSENCES,
+  publishFlow: PUBLISH_FLOW_ABSENCES,
   previewDecide: DECIDE_ABSENCES,
   decide: DECIDE_ABSENCES,
   getHome: HOME_ABSENCES,
@@ -1550,6 +1561,7 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       })),
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
     getFlow: () => Promise.reject(new ReplicaGapError('getFlow', FLOW_ABSENCES)),
+    publishFlow: () => Promise.reject(new ReplicaGapError('publishFlow', PUBLISH_FLOW_ABSENCES)),
     previewDecide: () => Promise.reject(new ReplicaGapError('previewDecide', DECIDE_ABSENCES)),
     decide: () => Promise.reject(new ReplicaGapError('decide', DECIDE_ABSENCES)),
     getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
