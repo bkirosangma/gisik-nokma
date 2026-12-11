@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { decisionRead } from '@gisik-nokma/app-core/workflow-graph/testing';
@@ -60,6 +60,19 @@ describe('29.262 the panel reads the ticket\'s flow and hands it to the view', (
     await waitFor(() => expect(container.querySelectorAll('.gn-flow-node')).toHaveLength(8));
     expect(getFlow).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('29.286 the passes name the person from the workspace roster', async () => {
+    const getFlow = vi.fn(async () => decisionRead());
+    const getMembers = vi.fn(async () => [{ id: 'u1', name: 'Ama Rangsa', role: 'member' }]);
+    render(
+      <Providers services={stubServices({ getFlow, getMembers })}>
+        <WorkflowPanel {...props} selected="D" />
+      </Providers>,
+    );
+    const passes = await screen.findByLabelText('Passes');
+    await waitFor(() => expect(within(passes).getAllByRole('listitem')[0]).toHaveTextContent('Pass 1, Yes, chosen by Ama Rangsa, 25 Sep 11:40'));
+    expect(getMembers).toHaveBeenCalledWith('w1');
   });
 
   it('29.274 Open note on a selected note goes to the note\'s own page', async () => {
