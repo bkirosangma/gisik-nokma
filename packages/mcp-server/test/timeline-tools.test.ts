@@ -102,6 +102,16 @@ describe('29.382 get_timeline window, order, paging', () => {
   });
 });
 
+describe('29.329 get_timeline keeps the "+N earlier" summary', () => {
+  it('29.329 a pass-0 summary segment keeps `earlier`; control: an ordinary segment carries none', async () => {
+    const sum = { ...seg('2026-09-01', '2026-09-04', 'actual', 0), earlier: 2 };
+    const out = await run(fakeFlow({ [`${P}/index`]: index([entry(X, 'GN-1', { segments: [sum, seg('2026-10-05', '2026-10-09', 'actual', 3)] })]), [`${P}/chunk`]: { items: [], nextCursor: null } }), { workspaceId: WS, from: '2026-08-01', to: '2026-10-30' });
+    const segs = out.items.find((i) => i.id === X)?.['segments'] as Array<Record<string, unknown>>;
+    expect(segs[0]).toMatchObject({ pass: 0, earlier: 2 });
+    expect('earlier' in (segs[1] as object)).toBe(false);
+  });
+});
+
 describe('29.383 get_timeline pin, ids, tray, visibility', () => {
   it('29.383 pin counts ride each entry; an id outside the answer is null; flows keep only edges between returned entries', async () => {
     const items = [

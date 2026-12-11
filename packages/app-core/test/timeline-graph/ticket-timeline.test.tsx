@@ -26,7 +26,7 @@ function fixture(estimate = { current: 2 }) {
   const getTimelineChunk = vi.fn();
   const getTimelineTray = vi.fn();
   const source = {
-    query: { getFlow, getTimelineIndex, getTimelineChunk, getTimelineTray },
+    query: { getFlow, getMembers: vi.fn(async () => [{ id: 'u1', name: 'Ama Rangsa', email: 'ama@x.test' }]), getTimelineIndex, getTimelineChunk, getTimelineTray },
     subscribe: (ws: string, _after: number, next: (item: ClientStreamFrame) => void) => {
       const set = byWorkspace.get(ws) ?? new Set();
       set.add(next);
@@ -80,5 +80,25 @@ describe('29.326 live in the sheet', () => {
     rerender(<TicketTimeline source={f.source} workspaceId="W" ticketId="A" today={TODAY} orientation="landscape" selected="B" onSelect={() => undefined} onOpenField={() => undefined} />);
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
     expect((document.querySelector('[data-draw-id^="B:"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('29.333 the revised mark names the member from the roster', () => {
+  const decision = (by: string) => fnode('D', {
+    kind: 'decision', planned: [], periods: [{ start: '2026-10-01', end: '2026-10-01', pass: 1 }],
+    passes: [{ pass: 1, outcome: 'No', by: 'u1', at: '2026-10-01T04:00:00.000Z', revisions: [{ from: 'Yes', to: 'No', by, at: '2026-10-02T12:34:00.000Z' }] }],
+  });
+  const withDecision = (by: string): DataSource => {
+    const f = fixture();
+    (f.source.query as unknown as { getFlow: unknown }).getFlow = vi.fn(async () => fflow([decision(by)], []));
+    return f.source;
+  };
+  it('29.333 a reviser in the roster is named; control: one outside the roster leaves "by ..." out', async () => {
+    mount(withDecision('u1'), { ticketId: 'D' });
+    await waitFor(() => expect(document.querySelector('.gn-tlg-revised')?.getAttribute('title')).toBe('Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04'));
+    cleanup();
+    clearLiveQueryCache();
+    mount(withDecision('ghost'), { ticketId: 'D' });
+    await waitFor(() => expect(document.querySelector('.gn-tlg-revised')?.getAttribute('title')).toBe('Decision revised: Yes → No, 2 Oct 18:04'));
   });
 });

@@ -69,3 +69,27 @@ describe('29.322 / 29.318 fromFlowRead', () => {
     expect(m.edges).toHaveLength(1); // the edge is kept; `buildScene` skips it for want of a bar (scene.test: 29.321)
   });
 });
+
+describe('29.333 / 29.328 the revised mark and the pass tooltip come from the flow', () => {
+  const rev = (to: string, at: string) => ({ from: 'Yes', to, by: 'u1', at });
+  const pass = (n: number, outcome: string, revisions: ReturnType<typeof rev>[] = []) => ({ pass: n, outcome, by: 'u1', at: `2026-10-0${n}T04:00:00.000Z`, revisions });
+  it('29.333 an earlier pass\'s revision marks no diamond; revising the current pass gives the sentence; control: no passes none', () => {
+    const periods = [{ start: '2026-10-01', end: '2026-10-01', pass: 1 }, { start: '2026-10-04', end: '2026-10-04', pass: 2 }];
+    const earlier = fnode('D', { kind: 'decision', planned: [], periods, passes: [pass(1, 'No', [rev('No', '2026-10-02T12:34:00.000Z')]), pass(2, 'Yes')] });
+    const current = fnode('D', { kind: 'decision', planned: [], periods, passes: [pass(1, 'No'), pass(2, 'No', [rev('No', '2026-10-02T12:34:00.000Z')])] });
+    const bare = fnode('D', { kind: 'decision', planned: [], periods, passes: [] });
+    const of = (n: ReturnType<typeof fnode>, nameOf?: (id: string) => string | null) => fromFlowRead(fflow([n], []), TODAY, nameOf).entries[0]?.revised;
+    expect(of(earlier)).toBeNull();
+    expect(of(current, () => 'Ama Rangsa')).toBe('Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04');
+    expect(of(current)).toBe('Decision revised: Yes → No, 2 Oct 18:04');
+    expect(of(bare)).toBeNull();
+  });
+  it('29.328 a reopened ticket carries the per-period sentence with the Decision that reopened it; one period in round 1 carries none', () => {
+    const dec = fnode('D', { kind: 'decision', planned: [], periods: [{ start: '2026-10-05', end: '2026-10-05', pass: 1 }], passes: [{ pass: 1, outcome: 'Needs rework', by: 'u', at: '2026-10-05T12:00:00.000Z', revisions: [] }] });
+    const t = fnode('T', { planned: [], round: 2, periods: [{ start: '2026-10-02', end: '2026-10-05', pass: 1 }, { start: '2026-10-08', end: null, pass: 2 }] });
+    const once = fnode('O', { planned: [], periods: [{ start: '2026-10-02', end: '2026-10-05', pass: 1 }] });
+    const m = fromFlowRead(fflow([dec, t, once], [fedge('D', 'T', { label: 'Needs rework', loop: true, chosen: true, taken: 1, takenPasses: [1] })]), TODAY);
+    expect(m.entries.find((e) => e.id === 'T')?.tooltip).toBe('Pass 1: 2 Oct → 5 Oct. Reopened by GN-D (Needs rework), 5 Oct. Pass 2: 8 Oct →');
+    expect(m.entries.find((e) => e.id === 'O')?.tooltip).toBeNull();
+  });
+});

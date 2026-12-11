@@ -10118,6 +10118,9 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-diamond[data-style='done']::before { background: var(--gn-category-terminal); }
 .gn-tlg-diamond[data-style='active']::before { background: var(--gn-category-active); }
 .gn-tlg-diamond > .gn-tlg-mark { position: relative; }
+/* WTG4 T6 FIX 1: a Not-taken Decision is the muted ring (sunken centre, strong edge), never the open blue that reads "not started". */
+.gn-tlg-diamond[data-style='notTaken']::before { background: var(--gn-border-strong); }
+.gn-tlg-diamond[data-style='notTaken']::after { content: ''; position: absolute; inset: 3px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--gn-surface-sunken); }
 .gn-tlg-revised { position: absolute; left: calc(100% + 4px); color: var(--gn-text-muted); white-space: nowrap; }
 .gn-tlg-connector { border-top: 2px solid var(--gn-border-strong); pointer-events: none; }
 .gn-tlg-connector[data-dashed='true'] { border-top-style: dashed; }
@@ -10174,6 +10177,26 @@ button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
 .gn-tlg-tray-key { font-weight: 600; }
 .gn-tlg-tray-reached { color: var(--gn-text-muted); font-size: 12px; }
 /* WTG4 T5 end */
+/* WTG4 T6: periods, passes, Not taken, ghosts, the Pruned strip (WTG Part 4 T6; `packages/app-core/src/timeline-graph/{scene,painter}.ts(x)`;
+   cases 29.327-29.334). Muted fills keep full opacity: the text stays at --gn-text on --gn-surface-sunken (>= 4.5:1, 29.331 in tokens.test.ts). */
+.gn-tlg-bar[data-style='notTaken'] { background: var(--gn-surface-sunken); color: var(--gn-text); border: 1.3px dashed var(--gn-border-strong); }
+.gn-tlg-bar[data-style='ghost'] .gn-tlg-chip,
+.gn-tlg-bar[data-style='notTaken'] .gn-tlg-chip { border: 1px solid var(--gn-border-strong); }
+.gn-tlg-stub { position: absolute; box-sizing: border-box; width: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--gn-border-strong); cursor: pointer; }
+.gn-tlg-stub:focus-visible,
+.gn-tlg-stub[aria-pressed='true'] { outline: 2px solid var(--gn-focus-ring); outline-offset: 1px; }
+.gn-tlg-stub-label { position: absolute; font-size: 11px; line-height: 16px; color: var(--gn-text); white-space: nowrap; pointer-events: none; }
+/* A pass's planned outline differs by more than colour: solid for pass 1, dashed for 2, dotted for 3 and later. */
+.gn-tlg-bar[data-style='planned'] { border: 1px solid var(--gn-text-inverted); }
+.gn-tlg-bar[data-style='planned'][data-pass-rank='1'] { border-style: dashed; }
+.gn-tlg-bar[data-style='planned'][data-pass-rank='2'] { border-style: dotted; }
+.gn-tlg-connector { border-top: 1px dashed var(--gn-text-muted); opacity: 0.6; }
+.gn-tlg-strip { border-top: 1px solid var(--gn-border); font-weight: 600; }
+.gn-tlg-chip { margin-left: 6px; font-size: 10px; border: 1px solid var(--gn-border-strong); }
+.gn-tlg-revised { margin-left: 6px; font-size: 10px; font-weight: 600; }
+.gn-tlg-swatch[data-style='notTaken'] { background: var(--gn-surface-sunken); border: 1.3px dashed var(--gn-border-strong); }
+.gn-tlg-swatch[data-style='stub'] { width: 6px; margin: 0 9px 0 6px; background: var(--gn-border-strong); border-radius: 3px; }
+/* WTG4 T6 end */
 
 /* ── DRAFTS (drafts plan, Task 8) ──
    The "draft colour" is the neutral outline: a dashed edge says "not yet", with no hue of its own, so a draft never
