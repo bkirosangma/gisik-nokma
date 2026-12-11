@@ -13,3 +13,29 @@ export {
   ticketsInFlowLabel,
   type ListRow,
 } from './flow-sentences.js';
+export {
+  AUTO_MOVES_SHOWN,
+  autoMoveRows,
+  formatDay,
+  formatMoveTime,
+  inspectorOf,
+  loopBodyIds,
+  stateSentence,
+  type AutoMoveRow,
+  type InspectorModel,
+  type InspectorRef,
+  type LinkRow,
+} from './inspector-model.js';
+export { LABEL_MAX, LABEL_PROBLEM_COPY, labelProblem, linkEventFor, type LabelProblem, type LinkEnd } from './link-events.js';
+export {
+  ESTIMATE_MAX,
+  ESTIMATE_MIN,
+  parseEstimate,
+  relabelEvents,
+  removeLinkEvents,
+  reworkEstimateEvent,
+  restoreLinkEvents,
+  waitForAllEvent,
+  type EstimateParse,
+  type LinkRef,
+} from './inspector-events.js';

@@ -49,8 +49,8 @@ export const TOAST_DEFAULT_DURATION_MS = 15_000;
  * renders a transient message, and no toast component existed. The prototype's
  * own toast serves **66 call sites** — invites, tokens, tickets,
  * members, types — so the owner ruled it a SHARED component, and this file is
- * the shared one: **the inbox is its only caller today**, and the rest are
- * other tasks' to wire, not this one's.
+ * the shared one: **the inbox was its first caller**, and it is shared by several
+ * screens since (the Workflow inspector's link removal among them).
  *
  * ⚠ **AND THE SWEEP THAT SAID "ZERO" WAS WRONG, IN A WAY WORTH KEEPING.**
  * Its first version read *"zero `toast` hits across …"*, and independent review
