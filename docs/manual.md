@@ -2144,7 +2144,7 @@ Three things are worth knowing before you press it:
 Ask in ordinary words; it uses the same permissions you have, so each of these works only where you could
 do it yourself.
 
-- **Tickets created already finished.** Ask for a ticket "already done" and the assistant creates it in a finished
+- **Tickets created already finished.** Ask for a ticket that is already done and the assistant creates it in a finished
   state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason.
 - **Workspaces.** See the workspaces you belong to, start a new one (you become its owner), rename one,
   archive or restore one, and delete one or bring it back.

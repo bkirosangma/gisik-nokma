@@ -12112,7 +12112,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " Ask for a ticket \"already done\" and the assistant creates it in a finished state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason."
+                      "text": " Ask for a ticket that is already done and the assistant creates it in a finished state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason."
                     }
                   ],
                   [
