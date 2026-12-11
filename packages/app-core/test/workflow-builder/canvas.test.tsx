@@ -187,15 +187,20 @@ describe('WorkflowCanvas', () => {
   });
 
   /**
-   * 10.136 — "Tickets can start here" is disabled, with a title, on a terminal state — a done state can never be a starting status regardless of the flag.
+   * 10.136 — (29.477, born finished, owner ruling 2026-12-11) "Tickets can start here" is ENABLED on a terminal state, so an author can
+   * opt one out; unticking it writes `creatable: false` on that state. It was disabled while a done state could never take a new ticket.
    */
-  it('disables "Tickets can start here" on a terminal state, with an explanatory title', () => {
-    renderCanvas(createDraftStore(draftFromTemplate(errand)));
+  it('29.477 enables "Tickets can start here" on a terminal state (no lock text), and unticking it writes creatable:false', async () => {
+    const user = userEvent.setup();
+    const store = createDraftStore(draftFromTemplate(errand));
+    renderCanvas(store);
     const checkbox = within(screen.getByTestId('state-node-done')).getByRole('checkbox', {
       name: 'Tickets can start here',
     });
-    expect(checkbox).toBeDisabled();
-    expect(checkbox).toHaveAttribute('title', "A done state can't be a starting status");
+    expect(checkbox).toBeEnabled();
+    expect(checkbox).not.toHaveAttribute('title');
+    await user.click(checkbox);
+    expect(store.getState().def.states.find((state) => state.id === 'done')?.creatable).toBe(false);
   });
 
   /**
@@ -513,16 +518,17 @@ describe('23.176 state-node option rows', () => {
     expect(rule).toMatch(/display:\s*flex/);
 
     renderCanvas(createDraftStore(draftFromTemplate(errand)));
-    const done = screen.getByTestId('state-node-done');
+    const later = screen.getByTestId('state-node-later');
     // The row IS the label: the checkbox sits inside it, so a click on the label text toggles it.
-    const checkbox = within(done).getByRole('checkbox', { name: 'Tickets can start here' });
+    const checkbox = within(later).getByRole('checkbox', { name: 'Tickets can start here' });
     expect(checkbox.closest('label.gn-state-node__creatable')).not.toBeNull();
-    expect(within(done).getByRole('checkbox', { name: 'Blocked' }).closest('label.gn-state-node__blocked')).not.toBeNull();
+    expect(within(later).getByRole('checkbox', { name: 'Blocked' }).closest('label.gn-state-node__blocked')).not.toBeNull();
     // The disabled reason is text on the page, wired to the checkbox it explains.
-    const reason = screen.getByTestId('gn-state-reason-done');
-    expect(reason).toHaveTextContent("A done state can't be a starting status");
+    const reason = screen.getByTestId('gn-state-reason-later');
+    expect(reason).toHaveTextContent('The start state always allows new tickets');
     expect(checkbox.getAttribute('aria-describedby')).toBe(reason.id);
-    expect(screen.getByTestId('gn-state-reason-later')).toHaveTextContent('The start state always allows new tickets');
+    // a done state is no longer locked (29.477)
+    expect(screen.queryByTestId('gn-state-reason-done')).toBeNull();
 
     // CONTROL — an enabled row (an open, non-start state) draws NO reason, so the text above is the lock's, not a constant.
     const next = screen.getByTestId('state-node-next');

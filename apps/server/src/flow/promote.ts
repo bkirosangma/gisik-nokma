@@ -20,11 +20,15 @@ export type PromoteReport = { promoted: number; refused: number; skipped: number
 
 const logOf = (deps: { log?: (m: string, e?: unknown) => void }) => deps.log ?? ((message: string, error?: unknown) => console.error(message, error));
 
-/** The person behind a source finishing: the actor of its latest transition; a flow-filed transition names its own cause's person; none, the flow actor. */
+/**
+ * The person behind a source finishing: the actor of its latest transition; a flow-filed transition names its own cause's person; none, the flow actor.
+ * A ticket BORN finished (owner ruling 2026-12-11) has no transition: its creation, which names a starting `stateId`, is its finish, and its creator the person.
+ */
 export async function triggeredByOf(db: Queryable, sourceTicketId: string): Promise<string> {
   const { rows } = await db.query<{ actor_id: string; cause: unknown }>(
     `SELECT e.actor_id, e.payload->'cause' AS cause FROM events e
-      WHERE e.entity_kind = 'ticket' AND e.entity_id = $1 AND e.type = 'ticket.transitioned'
+      WHERE e.entity_kind = 'ticket' AND e.entity_id = $1
+        AND (e.type = 'ticket.transitioned' OR (e.type = 'ticket.created' AND e.payload ? 'stateId'))
       ORDER BY e.seq DESC LIMIT 1`, [sourceTicketId]);
   const row = rows[0];
   if (row === undefined) return SYSTEM_ACTOR_FLOW;

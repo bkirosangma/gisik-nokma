@@ -3347,7 +3347,31 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — which state of the workflow the ticket is born in, defaulting to the workflow's own first state. Disabled, with a note explaining where the ticket will actually start, while \"Starts in the backlog?\" is switched on — a backlog ticket has no starting state. - "
+                      "text": " — which state of the workflow the ticket is born in, defaulting to the workflow's own first state. Disabled, with a note explaining where the ticket will actually start, while \"Starts in the backlog?\" is switched on — a backlog ticket has no starting state. It can be a finished state such as "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Done"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ": the ticket is then "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "born finished"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", as if it had been created and finished at once, with no history of moves. It has no work period, is never overdue or stale, and can be reopened like any finished ticket. A "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Decision"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " cannot be born finished (a decision is finished by deciding), and neither can a ticket whose way to that state carries rules, such as a required comment; the window says why under the picker. - "
                     },
                     {
                       "kind": "bold",
@@ -8757,19 +8781,11 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — on by default; untick it to stop a ticket being born straight into that state (the Starting status picker on the Create ticket window will not offer it, §5). Greyed out and stuck on for the state your start marker points to, with the note "
+                      "text": " — on by default; untick it to stop a ticket being born straight into that state (the Starting status picker on the Create ticket window will not offer it, §5). A finished state takes new tickets like any other, so untick it on a state such as Done to stop tickets being created already finished. Greyed out and stuck on for the state your start marker points to, with the note "
                     },
                     {
                       "kind": "italic",
                       "text": "\"The start state always allows new tickets\""
-                    },
-                    {
-                      "kind": "text",
-                      "text": ", and for a finished state, with the note "
-                    },
-                    {
-                      "kind": "italic",
-                      "text": "\"A done state can't be a starting status\""
                     },
                     {
                       "kind": "text",
@@ -12089,6 +12105,16 @@ export const HELP_CONTENT: HelpContent = [
                 "kind": "list",
                 "ordered": false,
                 "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Tickets created already finished."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Ask for a ticket that is already done and the assistant creates it in a finished state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason."
+                    }
+                  ],
                   [
                     {
                       "kind": "bold",

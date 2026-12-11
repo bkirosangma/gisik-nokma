@@ -11,7 +11,7 @@ import {
   workflowStateSchema,
   type WorkflowDef,
 } from '../src/workflow.js';
-import { isCreatableState } from '../src/workflow-helpers.js';
+import { bornFinishedBlock, isCreatableState } from '../src/workflow-helpers.js';
 
 const validDef = {
   id: 'wf_basic',
@@ -142,8 +142,12 @@ describe('4.57 isCreatableState', () => {
     expect(isCreatableState(wf, 'backlog')).toBe(false);
   });
 
-  it('refuses a terminal state — a ticket cannot be born finished', () => {
-    expect(isCreatableState(wf, 'done')).toBe(false);
+  it('29.460 accepts a terminal state — a ticket may be born finished (owner ruling 2026-12-11); Backlog and creatable:false stay refused', () => {
+    expect(isCreatableState(wf, 'done')).toBe(true);
+    expect(isCreatableState(wf, 'backlog')).toBe(false);
+    expect(isCreatableState(wf, 'archived')).toBe(false);
+    // a terminal state whose author said no stays no
+    expect(isCreatableState({ ...wf, states: [...wf.states, { id: 'shipped', name: 'Shipped', category: 'terminal', creatable: false }] }, 'shipped')).toBe(false);
   });
 
   it('refuses a state whose creatable flag is explicitly false', () => {
@@ -152,6 +156,39 @@ describe('4.57 isCreatableState', () => {
 
   it('refuses a state id the workflow does not declare', () => {
     expect(isCreatableState(wf, 'nonexistent')).toBe(false);
+  });
+});
+
+/**
+ * 29.461 — what stops a ticket being BORN finished: a Decision (its finish is the act of deciding) and a finish that
+ * would carry authored rules from the initial state (a birth must not be a way round them). `null` = nothing stops it.
+ */
+describe('29.461 bornFinishedBlock', () => {
+  const wf = (rules: WorkflowDef['transitions'][number]['rules'] = []): WorkflowDef => ({
+    id: 'wf_born', version: 1, name: 'Born', initialStateId: 'todo',
+    states: [
+      { id: 'todo', name: 'To do', category: 'open' },
+      { id: 'doing', name: 'Doing', category: 'active' },
+      { id: 'done', name: 'Done', category: 'terminal' },
+    ],
+    transitions: [{ from: 'todo', to: 'done', rules }, { from: 'doing', to: 'done', rules: [{ kind: 'require-comment' }] }],
+  });
+  it('a plain ticket into a rule-free finish: nothing blocks it', () => {
+    expect(bornFinishedBlock(wf(), 'done', 'task')).toBeNull();
+  });
+  it('a Decision is blocked, whatever the rules', () => {
+    expect(bornFinishedBlock(wf(), 'done', 'decision')).toBe('decision');
+  });
+  it('a finish from the initial state that carries a rule is blocked; a rule on another edge is not asked', () => {
+    expect(bornFinishedBlock(wf([{ kind: 'require-comment' }]), 'done', 'task')).toBe('rules');
+    expect(bornFinishedBlock(wf(), 'done', 'task')).toBeNull();
+  });
+  it('a "from any state" edge carrying a rule blocks the same way', () => {
+    const star: WorkflowDef = { ...wf(), transitions: [{ from: '*', to: 'done', rules: [{ kind: 'restrict-to', roles: ['admin'] }] }] };
+    expect(bornFinishedBlock(star, 'done', 'task')).toBe('rules');
+  });
+  it('a non-terminal state is never blocked (this gate is about birth into a finished state)', () => {
+    expect(bornFinishedBlock(wf([{ kind: 'require-comment' }]), 'doing', 'decision')).toBeNull();
   });
 });
 

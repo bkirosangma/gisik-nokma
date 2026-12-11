@@ -355,21 +355,20 @@ describe('no authoring action is reachable by any path the builder screen offers
     expect(screen.getAllByRole('button', { name: /Category/ })).toHaveLength(5);
   });
 
-  it('control: the admin render has the SAME controls, every one enabled except the two the starting-status design disables structurally', async () => {
+  it('control: the admin render has the SAME controls, every one enabled except the one the starting-status design disables structurally', async () => {
     renderBuilder(adminSession);
     await screen.findByRole('textbox', { name: 'Workflow name' });
     await screen.findByTestId('state-node-later');
     const adminControls = valueControls();
     expect(adminControls).toHaveLength(16);
-    // "Tickets can start here" on the start state and on a terminal state
-    // (here: "Later" and "Done") is disabled by the starting-status design
+    // "Tickets can start here" on the start state (here: "Later"; a terminal
+    // state is unlocked since born finished, 29.477) is disabled by the starting-status design
     // regardless of canAuthor — it is a structural constraint, not an
     // authoring gate (state-node.tsx, cases 10.136/10.137 in canvas.test.tsx).
     // Naming them out keeps this test measuring the role gate alone, the same
     // way the ticket-type editor's equivalent test names its own exceptions.
     const structurallyDisabled = new Set([
       within(screen.getByTestId('state-node-later')).getByRole('checkbox', { name: 'Tickets can start here' }),
-      within(screen.getByTestId('state-node-done')).getByRole('checkbox', { name: 'Tickets can start here' }),
     ]);
     for (const control of adminControls) {
       if (structurallyDisabled.has(control)) expect(control).toBeDisabled();

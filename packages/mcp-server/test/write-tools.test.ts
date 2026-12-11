@@ -146,6 +146,21 @@ describe('every write builds an envelope the SERVER would accept', () => {
     expect(Object.hasOwn((sent[2]?.[0] as { payload: Record<string, unknown> }).payload, 'description')).toBe(false);
   });
 
+  it('29.476 create_ticket takes a FINISHED stateId: the event is an ordinary ticket.created born in focus, and the description says so', async () => {
+    const base = { workspaceId: '01J0WS000000000000000000AA', projectId: '01J0PRJ000000000000000000A', typeId: 'task', title: 'Already shipped' };
+    const { session, sent } = sessionCapturing(COMMITTED);
+    await tool('create_ticket', session).handler({ ...base, stateId: 'done' });
+    const envelope = sent[0]?.[0];
+    expect((envelope as { payload: Record<string, unknown> }).payload).toMatchObject({ start: 'focus', stateId: 'done' });
+    expect((envelope as { type: string }).type).toBe('ticket.created');
+    const parsed = parseEvent({ ...(envelope as object), serverTime: '2026-12-11T10:00:00.000Z', seq: 1 }, domainRegistry);
+    if (!parsed.ok) throw new Error(`${parsed.code}: ${parsed.message}`);
+    const description = tool('create_ticket', session).description;
+    expect(description).toContain('it may be a FINISHED status such as Done, which creates the ticket already finished, with no work period; a Decision cannot be created finished');
+    // control: a draft still takes no stateId at all (drafts D5)
+    await expect(tool('create_ticket', session).handler({ ...base, draft: true, stateId: 'done' })).rejects.toThrow(/a draft is born in the backlog/);
+  });
+
   it('14.72 transition_ticket uses the key `to`, not `toStateId`', async () => {
     const { session, sent } = sessionCapturing(COMMITTED);
     await tool('transition_ticket', session).handler({

@@ -190,6 +190,9 @@ type Failure = { headline: string | null; refusal: Refusal; origin: RefusalOrigi
  * silently narrowed. This is the same adaptation `TicketSheet` records for the
  * same reason.
  */
+/** The refusals that are about WHICH STATUS the ticket starts in (29.468 adds the two born-finished ones): shown under the select, nothing submitted. */
+const STARTING_STATUS_RULES: ReadonlySet<string> = new Set(['workflow.state-not-creatable', 'decision.not-born-finished', 'workflow.born-finished-has-rules']);
+
 export function CreateTicketFlow({
   dataSource,
   cache,
@@ -396,7 +399,7 @@ export function CreateTicketFlow({
       // must not trust it").
       const workflowId = typeOptions.find((option) => option.id === draft.typeId)?.workflowId;
       const preview = await precheckEvent(childEvent, cache, { workflowId });
-      if (preview.kind === 'refused' && preview.rule === 'workflow.state-not-creatable') {
+      if (preview.kind === 'refused' && STARTING_STATUS_RULES.has(preview.rule)) {
         // NOTHING submitted, and the dialog STAYS OPEN — `setStateRefusal`
         // renders the reason under the Starting-status select, and the
         // person may pick a different one without losing the rest of the

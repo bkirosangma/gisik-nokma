@@ -1,11 +1,12 @@
 import type { EventEnvelope, TicketState, TicketTypeDef } from '@gisik-nokma/domain';
-import { DEEPEST_RANK, isCreatableState, label, ticketCreatedPayload, ticketReparentedPayload } from '@gisik-nokma/domain';
+import { bornFinishedBlock, DEEPEST_RANK, isCreatableState, label, stateCategoryOf, ticketCreatedPayload, ticketReparentedPayload } from '@gisik-nokma/domain';
 import type { Accept, EngineContext, Refusal } from '../engine.js';
 import { REFUSAL_RULES, malformedPayloadDetail } from '../refusal-rules.js';
 import { getTicketState, getTicketTypeDef } from './context-helpers.js';
 import { DELETED_TICKET_REASON } from './deletion.js';
 import {
   ACCEPT,
+  bornFinishedRulesRefusal,
   deepestRankParentRefusal,
   parentTerminalRefusal,
   rankRefusal,
@@ -116,11 +117,24 @@ export async function checkTicketCreated(env: EventEnvelope, ctx: EngineContext)
     return refuse('workflow.state-not-creatable', workflowStateNotCreatableRefusal(label(workflow, p.stateId)));
   }
 
+  // Born finished (owner ruling 2026-12-11): a terminal `stateId` is creatable, narrowed by `bornFinishedBlock`: a Decision
+  // (its finish is deciding) and a finish whose edge from the start carries authored rules. A DRAFT never reaches this: its
+  // payload refine (drafts D5) allows no `stateId` at all.
+  const bornFinished = p.stateId !== undefined && stateCategoryOf(workflow, p.stateId) === 'terminal';
+  if (p.stateId !== undefined && bornFinished) {
+    const block = bornFinishedBlock(workflow, p.stateId, type.id);
+    if (block === 'decision') return refuse('decision.not-born-finished');
+    if (block === 'rules') {
+      return refuse('workflow.born-finished-has-rules', bornFinishedRulesRefusal(label(workflow, p.stateId), label(workflow, workflow.initialStateId)));
+    }
+  }
+
   return checkParentPlacement(env, ctx, {
     parentId: p.parentId,
     projectId: p.projectId,
     type,
     placed: p.draft === true ? 'draft' : 'ticket',
+    ...(bornFinished ? { bornFinished: true } : {}),
   });
 }
 
@@ -156,9 +170,9 @@ export function draftParentVerdict(parent: TicketState, actorId: string, placed:
 export async function checkParentPlacement(
   env: EventEnvelope,
   ctx: EngineContext,
-  args: { parentId: string | null; projectId: string; type: TicketTypeDef; placed: PlacedAs },
+  args: { parentId: string | null; projectId: string; type: TicketTypeDef; placed: PlacedAs; bornFinished?: boolean },
 ): Promise<Accept | Refusal> {
-  const { parentId, projectId, type, placed } = args;
+  const { parentId, projectId, type, placed, bornFinished = false } = args;
   if (parentId === null) {
     // Owner decision (2026-08-20): the parent requirement follows the RANK, not
     // the built-in id — the built-in sub-task and any custom type an admin
@@ -220,7 +234,9 @@ export async function checkParentPlacement(
   // decision keys off the denormalized stateCategory — the def lookup below
   // only names the state for the reason, so it falls back to raw ids rather
   // than blocking the refusal on a missing definition.
-  if (parent.stateCategory === 'terminal') {
+  // A ticket born FINISHED (owner ruling 2026-12-11) is not live work: a finished child under a finished parent contradicts
+  // nothing and reopens nothing, the reparent rule's own stance (`checkTicketReparented`: a terminal child may move there).
+  if (parent.stateCategory === 'terminal' && !bornFinished) {
     // `env` is the scope, `parent` supplies only the id and the version. Passing
     // `parent` here would compile — `TicketState` satisfies `TenantScope` — and
     // would ask the question the PARENT's tenancy answers, which is the fact
