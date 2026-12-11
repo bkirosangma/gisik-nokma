@@ -3,6 +3,7 @@ import {
   transitionsWithBacklog,
   type DecideMoveKind,
   type DecideMoveRead,
+  type DecideFinishRead,
   type DecidePlanRead,
   type DecideRevisionRead,
   type FlowEdge,
@@ -61,8 +62,21 @@ export function finishRefusal(def: WorkflowDef, stateId: string, finishStateId: 
   if (state === undefined || state.category !== 'terminal') {
     return { status: 422, rule: 'decision.bad-finish-state', reason: "Choose a finished state of this decision's workflow." };
   }
-  const reachable = transitionsWithBacklog(def).some((t) => (t.from === stateId || t.from === '*') && t.to === finishStateId);
-  return reachable ? null : { status: 422, rule: 'decision.bad-finish-state', reason: `This decision cannot move to ${state.name} from where it is.` };
+  return canReach(def, stateId, finishStateId) ? null : { status: 422, rule: 'decision.bad-finish-state', reason: `This decision cannot move to ${state.name} from where it is.` };
+}
+
+function canReach(def: WorkflowDef, stateId: string, to: string): boolean {
+  return transitionsWithBacklog(def).some((t) => (t.from === stateId || t.from === '*') && t.to === to);
+}
+
+/**
+ * The question a dry run owes when the write's default finishing move (the first-declared terminal state) is not reachable from where the
+ * Decision is (the default "Simple kanban" has no To do to Done edge, so the write would be refused `illegal-transition`): the terminal states
+ * that ARE reachable (possibly none; recording the outcome only is always open). `null` when the default works, so nothing is asked.
+ */
+export function finishQuestion(def: WorkflowDef, stateId: string, firstTerminalStateId: string | null): DecideFinishRead | null {
+  if (firstTerminalStateId !== null && canReach(def, stateId, firstTerminalStateId)) return null;
+  return { options: def.states.filter((s) => s.category === 'terminal' && canReach(def, stateId, s.id)).map((s) => ({ id: s.id, name: s.name })) };
 }
 
 /** What a record-only dry run answers (D-W3-53): the Decision stays unfinished, so nothing settles. */

@@ -3276,6 +3276,17 @@ export function mapFlow(raw: unknown): FlowRead {
   return body as unknown as FlowRead;
 }
 
+/** `finish` from a dry run: the finished states the Decision can reach (possibly none). Absent on the wire when nothing is asked. */
+function mapDecideFinish(raw: unknown): NonNullable<DecidePlanRead['finish']> {
+  const finish = asRecord(raw, 'decide response.plan.finish');
+  return {
+    options: asArray(finish['options'], 'decide response.plan.finish.options').map((row, index) => {
+      const option = asRecord(row, `decide response.plan.finish.options[${index}]`);
+      return { id: asString(option['id'], `decide response.plan.finish.options[${index}].id`), name: asString(option['name'], `decide response.plan.finish.options[${index}].name`) };
+    }),
+  };
+}
+
 /** `{ plan }` from a dry run: every member is checked, because the confirmation lists exactly what this says. */
 export function mapDecidePlan(raw: unknown): DecidePlanRead {
   const plan = asRecord(raw, 'decide response.plan');
@@ -3303,6 +3314,7 @@ export function mapDecidePlan(raw: unknown): DecidePlanRead {
     hiddenMoves: hidden,
     started: asArray(plan['started'], 'decide response.plan.started').map((id, index) => asString(id, `decide response.plan.started[${index}]`)),
     blocked: blockedRead,
+    ...(plan['finish'] === undefined ? {} : { finish: mapDecideFinish(plan['finish']) }),
   };
 }
 

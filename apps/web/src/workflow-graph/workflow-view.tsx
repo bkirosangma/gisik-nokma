@@ -30,6 +30,8 @@ export type WorkflowViewProps = GraphSlotProps & {
   actions: FlowActions;
   /** Leaves the sheet for a note's own page. "Open note" is always drawn; the host must pass `onOpenNote`; unset, it does nothing (planner ruling 2026-10-04: T10-Q2). */
   onOpenNote?: (noteId: string) => void;
+  /** Names a person in the Decision's passes; unset, the passes leave the name out. */
+  nameOf?: (userId: string) => string | null;
 };
 
 /** A second tap on the same note block within this many milliseconds opens it (the stage's own double tap is for tickets). */
@@ -41,7 +43,7 @@ const NOTE_DOUBLE_MS = 400;
  * the sheet is open on is the selected one (SH-5), so it wears the ring.
  */
 export function WorkflowView(props: WorkflowViewProps) {
-  const { read, error, onRetry, deps, actions, selected, onSelect, onOpenTicket, onOpenNote, onShowLinks } = props;
+  const { read, error, onRetry, deps, actions, selected, onSelect, onOpenTicket, onOpenNote, onShowLinks, nameOf } = props;
   const rootRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<FlowCanvasHandle>(null);
   const orientation = useContainerOrientation(rootRef, deps.measureWidth);
@@ -152,7 +154,16 @@ export function WorkflowView(props: WorkflowViewProps) {
                 onOpenNote={(id) => onOpenNote?.(id)}
               />
             ) : shown === null ? null : (
-              <FlowInspector read={read} selectedId={shown} actions={actions} placement={phone ? 'card' : 'side'} onSelect={fromList} onOpen={open} onAddStep={addStep} />
+              <FlowInspector
+                read={read}
+                selectedId={shown}
+                actions={actions}
+                placement={phone ? 'card' : 'side'}
+                onSelect={fromList}
+                onOpen={open}
+                onAddStep={addStep}
+                {...(nameOf === undefined ? {} : { nameOf })}
+              />
             )}
           </div>
           <FlowList read={read} selectedId={shown} onSelect={fromList} onOpen={open} />
