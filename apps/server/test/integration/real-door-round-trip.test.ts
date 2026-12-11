@@ -373,6 +373,8 @@ function expectedCard(over: {
       clientTime: 'CLIENT-TIME',
       serverTime: 'SERVER-TIME',
       cause: null,
+      // The parent was only created; the child was moved into `doing` by this file's world.
+      via: over.ticketId === childId ? 'moved' : 'created',
     },
     rollup: over.rollup,
     // None of this file's tickets are ever closed (Task 4, backlog/closed
@@ -886,6 +888,7 @@ describe('GET /v1/workspaces/:workspaceId/tickets/:ticketId — the single read'
         clientTime: 'CLIENT-TIME',
         serverTime: 'SERVER-TIME',
         cause: null,
+        via: 'moved',
       },
       // The claim behind `ticketState.assigneeId`, added 2026-09-19 with the
       // sheet's editable assignee — the reader the LIST has always used, called

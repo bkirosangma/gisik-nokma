@@ -145,3 +145,20 @@ describe('29.474 a born-finished ticket is never overdue, stale or an attention 
     expect(res.body).not.toContain(born);
   });
 });
+
+describe('13.2410 the board card of a born-finished ticket names its creation, over the real door', () => {
+  it('13.2410 the real create then the real board read: born finished and born in the initial state read via created; control: the same ticket after a real transition reads via moved', async () => {
+    const [done, initial, moved] = [newUlid(), newUlid(), newUlid()];
+    await create(done, { stateId: 'done' });
+    await create(initial);
+    await create(moved);
+    expect(await send('member', 'ticket.transitioned', moved, { to: 'doing' })).toMatchObject({ status: 'committed' });
+    const res = await read.app.inject({ method: 'GET', url: `/v1/projects/${PROJECT()}/board`, headers: read.authOf('member') });
+    expect(res.statusCode, res.body).toBe(200);
+    const cards = (res.json() as { columns: Array<{ cards: Array<{ ticketId: string; stateProvenance: { via?: string } }> }> }).columns.flatMap((c) => c.cards);
+    const via = (id: string) => cards.find((c) => c.ticketId === id)?.stateProvenance.via;
+    expect(via(done)).toBe('created');
+    expect(via(initial)).toBe('created');
+    expect(via(moved)).toBe('moved');
+  });
+});

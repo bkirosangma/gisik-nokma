@@ -80,6 +80,9 @@ export async function stateProvenanceFor(
         row.type === 'ticket.transitioned' && row.payload.cause !== undefined
           ? servedCause(row.payload.cause)
           : null,
+      // Which event made the claim (the card's "Created in" / "Moved to"): a publish is the draft's creation as far as
+      // anyone else can see (History reads "Published"; the ticket first exists for them then).
+      via: row.type === 'ticket.transitioned' ? 'moved' : 'created',
     });
   }
   return provenance;

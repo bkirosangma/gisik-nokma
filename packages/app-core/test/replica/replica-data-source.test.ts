@@ -1814,3 +1814,51 @@ describe('29.447 the replica folds a SERVED withheld flow cause', () => {
     expect(JSON.stringify([blind.row, blind.card])).not.toContain(decision);
   });
 });
+
+describe('13.2411 the state claim names its event on the replica door too (the card line: created vs moved)', () => {
+  it('13.2411 a ticket from its ticket.created event reads via created; a later transition reads as moved (no via); a snapshot block carries its via and an old block without one reads as moved', async () => {
+    const { ds, replica, taskId } = await fixture();
+    const read = async (id: string) =>
+      (await ds.query.getTickets(PROJECT, {}, 'flat')).rows.find((r) => r.ticketId === id)?.stateProvenance;
+    expect((await read(taskId))?.via).toBe('created');
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.transitioned', { to: 'doing' }));
+    // CONTROL: the same ticket after a move is NOT 'created' — a constant 'created' would pass the line above.
+    expect((await read(taskId))?.via).toBeUndefined();
+
+    const block = (via?: 'created' | 'moved') => ({
+      actorId: USER_A,
+      clientTime: CLIENT_TIME,
+      serverTime: SERVER_TIME,
+      ...(via === undefined ? {} : { via }),
+    });
+    const snapshotTicket = (id: string, via?: 'created' | 'moved') => ({
+      ticketId: id,
+      snapshot: {
+        seq: 1,
+        state: {
+          kind: 'ticket', id, workspaceId: WS, projectId: PROJECT, typeId: TYPE_TASK, parentId: null, workflowId: WF,
+          workflowVersion: 1, stateId: wfV1.initialStateId, stateCategory: 'open', assigneeId: null, collaboratorIds: [],
+          fields: { priority: { value: 'P2', actorId: USER_A, clientTime: CLIENT_TIME, serverTime: SERVER_TIME } },
+          transitions: [],
+        },
+        provenance: { state: block(via), assigned: null },
+      },
+      events: [],
+    });
+    const [fromCreated, fromOld, fromMoved] = [newUlid(), newUlid(), newUlid()];
+    const storage = createBetterSqliteStorage();
+    const fresh = await createReplica({ storage });
+    await fresh.loadBootstrap({
+      ...bootstrapOf(),
+      tickets: [snapshotTicket(fromCreated, 'created'), snapshotTicket(fromOld), snapshotTicket(fromMoved, 'moved')] as never,
+    });
+    const outbox = createOutbox({ storage, replica: fresh });
+    const engine = createSyncEngine({ replica: fresh, outbox, transport: idleTransport });
+    const snapDs = createReplicaDataSource({ workspaceId: WS, replica: fresh, outbox, engine, storage });
+    const rows = (await snapDs.query.getTickets(PROJECT, {}, 'flat')).rows;
+    const via = (id: string) => rows.find((r) => r.ticketId === id)?.stateProvenance.via;
+    expect(via(fromCreated)).toBe('created');
+    expect(via(fromOld)).toBeUndefined();
+    expect(via(fromMoved)).toBeUndefined();
+  });
+});

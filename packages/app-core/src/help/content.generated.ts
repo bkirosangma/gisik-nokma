@@ -16281,7 +16281,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": ". Press it and it adds the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact that just floats there."
+                    "text": " (for a ticket that was created straight into its state it starts \"Created in\" instead of \"Moved to\"). Press it and it adds the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact that just floats there."
                   }
                 ]
               }

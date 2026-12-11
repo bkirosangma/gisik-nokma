@@ -410,11 +410,14 @@ export function mapProvenance(
 ): ClaimProvenance {
   const record = asRecord(raw, path);
   const actorId = asString(record['actorId'], `${path}.actorId`);
+  const via = record['via'];
   return {
     actorId,
     actorName: roster.get(actorId) ?? null,
     clientTime: asString(record['clientTime'], `${path}.clientTime`),
     serverTime: asString(record['serverTime'], `${path}.serverTime`),
+    // Absent on an older server's payload; any other value is not one this client knows and reads as 'moved' too.
+    ...(via === 'created' ? { via } : {}),
   };
 }
 

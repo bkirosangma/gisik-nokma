@@ -2549,3 +2549,13 @@ inside a five-row window — a behaviour change to the editor the owner did not 
 the box to be the typing area and for one ring; a grip is neither.
 
 **`13.1316` is allocated to this lane and NOT minted** (the controller's block is `13.1312`–`13.1316`).
+
+## The board card's provenance line names the event (born-finished card line, 2026-12-11)
+
+*Block `13.2410`–`13.2414`. A ticket created in a state (its initial one, or a finished one — born finished) read "Moved to <State> by …" on the card although nothing moved it; the state claim now carries `via: 'created' | 'moved'`. Found: before the change a ticket in its INITIAL state read "Moved to To do by …" too — the same field fixes both.*
+
+- **13.2410** ✅ Over the real door, a born-finished and an initial-state ticket read `via: 'created'` on the board, a transitioned one `'moved'` (`apps/server/test/routes/ticket-born-finished.test.ts`); `stateProvenanceFor` and the snapshot fold's state claim carry `via`: a `ticket.created` (initial state or `stateId: 'done'`) and a `ticket.published` read `'created'`, a `ticket.transitioned` reads `'moved'` (control: a moved ticket in the same call). (`apps/server/test/read/state-provenance-via.test.ts`; the existing exact-shape cases in `ticket-cards.test.ts`, `routes/board.test.ts` and `real-door-round-trip.test.ts` pin it on the wire.)
+- **13.2411** ✅ The replica door agrees: a ticket from its `ticket.created` event reads `via: 'created'`, a later transition drops it, a snapshot block carries its `via`, and an old block without one reads as a move. (`packages/app-core/test/replica/replica-data-source.test.ts`)
+- **13.2412** ✅ The card reads "Created in Done by Anselma Marak on 19 Aug" for a born-finished ticket and "Created in To do by …" for an initial-state one, never "Moved to"; control: a `'moved'` claim and a claim with NO `via` still read "Moved to Done by …". (`packages/app-core/test/views/board-card-created-line.test.tsx`)
+- **13.2413** ✅ The wire mapper keeps `via: 'created'` and maps absent, `'moved'` and an unknown value to no `via`, without throwing — an older server's payload still renders. (`packages/app-core/test/views/board-card-created-line.test.tsx`)
+- **13.2414** 🟡 Not browser-checked: the line is text on an existing element; "Created in" is two characters longer than "Moved to", which the one-row-with-ellipsis footer (23.122) and the phone wrap already absorb. A headed look at 375px and above 1024px is the owner's if wanted.

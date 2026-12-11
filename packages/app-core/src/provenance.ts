@@ -147,7 +147,8 @@ export function formatStateProvenance(stateName: string, claim: ClaimProvenance)
 
 /**
  * The BOARD CARD's line (UX fixes T7, FD5, audit BRD-03): "Moved to In progress by Kiro on 30 Sep". It is the
- * sheet's own claim in the words of a history entry, and it replaces the card's "who · when" placeholder. A NEW
+ * sheet's own claim in the words of a history entry, and it replaces the card's "who · when" placeholder. A claim whose `via` is 'created' (born in a state, initial or finished)
+ * reads "Created in Done by Kiro on 30 Sep" instead; absent `via` is a move. A NEW
  * function rather than an edit of `formatStateProvenance`, which the sheet's State row and My Work still use
  * ("marked … by … on 30 Sep 2026").
  *
@@ -157,5 +158,8 @@ export function formatStateProvenance(stateName: string, claim: ClaimProvenance)
  */
 export function formatCardProvenance(stateName: string, claim: ClaimProvenance, today?: string, full = false): string {
   const shown = formatDay(claim.serverTime, full ? undefined : today);
-  return `Moved to ${stateName} by ${actorLabel(claim.actorId, claim.actorName)} on ${shown}`;
+  // A creation says so ("Created in Done by …", the History's "Created as <Type> in <State>" kept short): nobody moved it.
+  // An absent `via` is an older payload and reads as a move.
+  const verb = claim.via === 'created' ? 'Created in' : 'Moved to';
+  return `${verb} ${stateName} by ${actorLabel(claim.actorId, claim.actorName)} on ${shown}`;
 }
