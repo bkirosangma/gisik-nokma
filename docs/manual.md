@@ -2140,6 +2140,7 @@ do it yourself.
   me* works — and add, move, comment on and assign them. A ticket shows the notes attached to it. You can have
   several tickets closed at once: the assistant first tells you how many it is about to close and waits for you to
   say that number, then closes the ones that can be closed and tells you which could not and why.
+- **Flows and timelines.** Connect tickets with "leads to" arrows (with a label such as "Yes" or "No"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone.
 - **Notes.** Read, write and change notes — the whole body, one section under a heading, or a few lines at the end —
   move them, attach them to tickets, and delete or bring them back. It can also put an earlier version of a note
   back: the stored text is copied exactly, nothing is lost, and the version it replaces stays in the note's history.

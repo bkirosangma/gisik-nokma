@@ -163,3 +163,29 @@ describe('SEAM probes (Part 5 T4)', () => {
     expect(rows.rows.every((r) => r.origin === 'mcp'), 'S9: authKind mcp-token files origin mcp').toBe(true);
   });
 });
+
+describe('SEAM probes (Part 5 T5)', () => {
+  it('SEAM S6 (Drafts R48-R53): the publish route takes ordered ids, answers keys in order, refuses 409 naming the draft, and files as the caller with origin mcp', async () => {
+    const w = await buildDoorWorld(db, '3805');
+    const first = await mk(w, w.owner, 'First step', { draft: true });
+    const second = await mk(w, w.owner, 'Second step', { draft: true });
+    const publish = (ids: string[]) => w.app.inject({
+      method: 'POST', url: `/v1/workspaces/${w.workspaceId}/drafts/publish`,
+      headers: { authorization: `Bearer ${w.owner.sessionToken}` }, payload: { ticketIds: ids, origin: 'mcp' }, // Drafts T5b decision 8: origin rides the body
+    });
+    const parent = await mk(w, w.owner, 'Epic', { draft: true, typeId: 'epic' });
+    const child = await mk(w, w.owner, 'Child', { draft: true, parentId: parent });
+    const refused = await publish([child]);
+    expect(refused.statusCode, 'S6: a child ahead of its unpublished parent is a 409').toBe(409);
+    expect(refused.json<{ rule: string; ticketId: string; cause: { rule: string; reason: string } }>()).toMatchObject({ rule: 'draft.publish-refused', ticketId: child, cause: { rule: 'draft.parent-unpublished' } });
+    const ok2 = await publish([first, second]);
+    expect(ok2.statusCode, `S6: ${ok2.body}`).toBe(200);
+    expect(ok2.json<{ results: Array<{ ticketId: string; key: string }> }>().results.map((r) => r.ticketId)).toEqual([first, second]);
+    const row = await db.pool.query<{ origin: string; actor_id: string }>(`SELECT origin, actor_id FROM events WHERE entity_id = $1 AND type = 'ticket.published'`, [first]);
+    expect(row.rows[0], 'S9: the publish door files as the caller').toMatchObject({ actor_id: w.owner.userId, origin: 'mcp' });
+  });
+
+  it('SEAM (Graph Part 2): SYSTEM_ACTOR_FLOW is exported for the D2 attribution test', () => {
+    expect(typeof domain.SYSTEM_ACTOR_FLOW, 'SYSTEM_ACTOR_FLOW').toBe('string');
+  });
+});

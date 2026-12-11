@@ -146,3 +146,10 @@ export async function postDecide(session: Session, path: string, body: unknown):
     throw error;
   }
 }
+
+/** Drafts R48 to R53: the all-or-nothing publish of an ordered set of drafts. Probe S6. */
+export const PUBLISH_DRAFTS_PATH = (workspaceId: string): string => `/v1/workspaces/${enc(workspaceId)}/drafts/publish`;
+export const publishReplySchema = z.object({ results: z.array(z.object({ ticketId: z.string(), key: z.string() })) });
+export const publishRefusalSchema = z.object({
+  rule: z.literal('draft.publish-refused'), ticketId: z.string(), cause: z.object({ rule: z.string(), reason: z.string() }),
+});
