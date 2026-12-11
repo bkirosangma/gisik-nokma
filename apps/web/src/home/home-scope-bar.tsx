@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import type { WorkspaceRef } from '@gisik-nokma/app-core';
 import { SegmentedControl } from '@gisik-nokma/ui';
 import type { HomeScope, StartFrom } from './home-scope.js';
@@ -21,12 +21,15 @@ export function ScopeMultiSelect(p: {
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const panelId = useId();
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.preventDefault();
         setOpen(false);
+        trigger.current?.focus(); // the panel unmounts with focus on a checkbox: hand it back to the button that opened it
       }
     };
     const onDown = (e: MouseEvent): void => {
@@ -49,12 +52,19 @@ export function ScopeMultiSelect(p: {
     p.onChange(next.length === p.options.length && p.minOne !== true ? [] : next); // every project is stored as "all projects"
   };
   return (
-    <div className="gn-home__multi" ref={root}>
-      <button type="button" className="gn-home__multi-btn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div
+      className="gn-home__multi"
+      ref={root}
+      // Focus leaving the panel for somewhere outside closes it (Tab past the last row). A null `relatedTarget` (a click on a checkbox Safari does not focus) is not leaving.
+      onBlur={(e) => {
+        if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button type="button" className="gn-home__multi-btn" ref={trigger} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}>
         <span className="gn-home__multi-label">{p.label}</span> <span className="gn-home__multi-value">{summary}</span>
       </button>
       {open && (
-        <div className="gn-home__multi-panel" role="group" aria-label={p.label}>
+        <div className="gn-home__multi-panel" id={panelId} role="group" aria-label={p.label}>
           {p.options.map((o) => (
             <label key={o.value} className="gn-home__multi-row">
               <input type="checkbox" checked={everyOne ? true : p.value.includes(o.value)} onChange={() => toggle(o.value)} /> {o.label}

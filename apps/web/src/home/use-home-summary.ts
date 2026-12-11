@@ -13,9 +13,10 @@ export function useHomeSummary(
   scope: ScopeArg,
   debounceMs = 400,
 ): { summary: HomeSummaryResponse | null; empty: boolean; failed: boolean; error: string | null; reload: () => void } {
-  const [summary, setSummary] = useState<HomeSummaryResponse | null>(null);
-  const [empty, setEmpty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The answer is held WITH the scope key it answered: a different key reads as loading, so a failed read for a new scope never shows the previous
+  // scope's counts as current (FIX 1). The last good numbers survive only while the key is unchanged.
+  type Held = { key: string; summary: HomeSummaryResponse | null; empty: boolean; error: string | null };
+  const [held, setHeld] = useState<Held | null>(null);
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const issued = useRef(0);
@@ -25,17 +26,19 @@ export function useHomeSummary(
   const key = scopeKey(scope);
   const reload = useCallback(() => {
     const mine = (issued.current += 1);
+    const asked = scopeKey(scopeRef.current);
     source.query.getHomeSummary(scopeRef.current).then(
       (r) => {
         if (mine !== issued.current) return;
-        setError(null);
-        setEmpty(r === null);
-        setSummary(r);
+        setHeld({ key: asked, summary: r, empty: r === null, error: null });
         asOfRef.current = r === null ? {} : r.asOf; // nothing readable: no workspace's events matter
         if (r !== null && feed.current?.missedSince(r.asOf) === true) scheduleRef.current();
       },
       (cause: unknown) => {
-        if (mine === issued.current) setError(cause instanceof Error ? cause.message : String(cause)); // the last good numbers (and their asOf) stay
+        if (mine !== issued.current) return;
+        const error = cause instanceof Error ? cause.message : String(cause);
+        // The last good numbers (and their asOf) stay for the SAME key; a new key has none, so its failure is shown as a failure.
+        setHeld((h) => (h !== null && h.key === asked ? { ...h, error } : { key: asked, summary: null, empty: false, error }));
       },
     );
   }, [source]);
@@ -70,5 +73,6 @@ export function useHomeSummary(
   useEffect(() => {
     reload(); // after the subscription effect: the join precedes the read
   }, [key, reload]);
-  return { summary, empty, failed: error !== null, error, reload };
+  const now = held !== null && held.key === key ? held : null;
+  return { summary: now?.summary ?? null, empty: now?.empty ?? false, failed: now?.error != null, error: now?.error ?? null, reload };
 }

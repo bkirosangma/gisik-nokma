@@ -160,3 +160,29 @@ describe('29.338 Me reaches the read', () => {
     expect(toScopeArg({ ...defaultScope('W1'), start: 'everyone' }).mine).toBe(false);
   });
 });
+
+describe('29.336 FIX 1: a new scope never wears the previous scope\'s numbers', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); cleanup(); });
+
+  it('29.336 a scope change whose read is rejected shows the failure and no old counts; control: a same-key failure keeps the numbers', async () => {
+    const { source, subs, getHomeSummary } = fake();
+    const { result, rerender } = renderHook(({ s }) => useHomeSummary(source, s), { initialProps: { s: SCOPE } });
+    await flush();
+    expect(result.current.summary?.counts.tickets).toBe(12);
+    // control: the SAME key fails after an answer: the numbers stay
+    getHomeSummary.mockImplementationOnce(async () => { throw new Error('same-key'); });
+    act(() => { subs.get('W1')?.(frame('W1', 6, 'ticket.transitioned')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(result.current.failed).toBe(true);
+    expect(result.current.summary?.counts.tickets).toBe(12);
+    // a NEW key (Me -> Everyone) whose read is rejected: loading first, then the failure, never the previous scope's counts
+    getHomeSummary.mockImplementationOnce(async () => { throw new Error('new-key'); });
+    rerender({ s: { ...SCOPE, mine: false } });
+    expect(result.current.summary).toBeNull();
+    await flush();
+    expect(result.current.failed).toBe(true);
+    expect(result.current.error).toBe('new-key');
+    expect(result.current.summary).toBeNull();
+  });
+});

@@ -61,6 +61,6 @@ for (const width of [320, 360, 390, 1280] as const) {
       expectUnderBar(on);
     }
     // AMENDED (WTG4 T7, 29.349): "This workspace" is gone (Me | Everyone are one word each), so the nowrap CONTROL has no multi-word label here to break;
-    // the control for the shared declaration stays in segmented-hosts.spec.ts (the Account and My work hosts).
+    // the control for the shared declaration stays in sheet-tabs.spec.ts (`dropSharedNowrap`, computed white-space).
   });
 }

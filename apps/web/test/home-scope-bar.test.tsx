@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceRef } from '@gisik-nokma/app-core';
@@ -95,5 +95,39 @@ describe('29.335 the scope bar', () => {
     await userEvent.click(screen.getByRole('button', { name: /Projects/ }));
     expect(screen.getByRole('checkbox', { name: 'Harvest' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Kalita Tea \//})).toBeNull();
+  });
+});
+
+describe('29.335 FIX 2: the multi-select returns focus and closes when focus leaves', () => {
+  it('29.335 Escape hands focus back to the trigger button (not the body); aria-expanded and aria-controls name the panel and there is no aria-haspopup', async () => {
+    setup(defaultScope('ws_a'));
+    const button = screen.getByRole('button', { name: /Projects/ });
+    expect(button.hasAttribute('aria-haspopup')).toBe(false);
+    expect(button.hasAttribute('aria-controls')).toBe(false);
+    await userEvent.click(button);
+    const panel = screen.getByRole('group', { name: 'Projects' });
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.id).not.toBe('');
+    screen.getByRole('checkbox', { name: 'Harvest' }).focus();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull());
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('29.335 focus moving to something outside closes the panel; control: moving between its own rows keeps it open', async () => {
+    setup(defaultScope('ws_a'));
+    await userEvent.click(screen.getByRole('button', { name: /Projects/ }));
+    const first = screen.getByRole('checkbox', { name: 'Harvest' });
+    const second = screen.getByRole('checkbox', { name: 'Packing' });
+    first.focus();
+    fireEvent.blur(first, { relatedTarget: second });
+    expect(screen.getByRole('group', { name: 'Projects' })).toBeTruthy();
+    fireEvent.blur(first, { relatedTarget: null }); // a click on a checkbox the browser does not focus
+    expect(screen.getByRole('group', { name: 'Projects' })).toBeTruthy();
+    const outside = screen.getByRole('radio', { name: 'Me' });
+    fireEvent.blur(second, { relatedTarget: outside });
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull());
   });
 });
