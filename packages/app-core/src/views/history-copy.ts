@@ -149,7 +149,11 @@ function sentenceOf(event: TicketHistoryEvent, ctx: HistoryCopyContext): string 
       // printing "Created as undefined".
       if (typeId === null) return event.type;
       // Drafts spec §13: a draft's birth reads as drafting. The key is the ONE spelling of "draft".
-      return payload['draft'] === true ? `Drafted as ${typeName(typeId)}` : `Created as ${typeName(typeId)}`;
+      if (payload['draft'] === true) return `Drafted as ${typeName(typeId)}`;
+      // A ticket created in a named status (starting status; born finished, owner ruling 2026-12-11) says where: ONE entry,
+      // never a "Moved to" beside it, because no move happened.
+      const bornIn = str(payload, 'stateId');
+      return bornIn === null ? `Created as ${typeName(typeId)}` : `Created as ${typeName(typeId)} in ${stateName(bornIn)}`;
     }
     case 'ticket.published':
       return 'Published';

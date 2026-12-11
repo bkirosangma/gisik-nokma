@@ -286,10 +286,43 @@ describe('applyTicketEvent', () => {
     );
   });
 
-  it('4.61 a terminal stateId throws', () => {
-    expect(messageOf(() => fold([createdWith({ stateId: 'done' })]))).toBe(
-      'applyTicketEvent: workflow "wf-basic" cannot create a ticket in state "done" — the engine must refuse ticket.created before it reaches a projection',
+  it('4.61 a Backlog stateId throws (a terminal one no longer does, 29.462)', () => {
+    expect(messageOf(() => fold([createdWith({ stateId: 'backlog' })]))).toBe(
+      'applyTicketEvent: workflow "wf-basic" cannot create a ticket in state "backlog" — the engine must refuse ticket.created before it reaches a projection',
     );
+  });
+
+  /**
+   * 29.462 — born finished (owner ruling 2026-12-11): exactly the ticket a creation in the initial state plus an
+   * immediate finish would leave, minus the history. Category terminal; no transition log entry; no work period
+   * (`actual` stays null, where a TRANSITION into Done records a zero-length one); `closed` null (the close is a later
+   * act, as for any finished ticket, and a set flag would refuse every move); `reopenedAt` null.
+   */
+  it('29.462 a terminal stateId is born there: category terminal, no transitions, no periods, not closed', () => {
+    const born = fold([createdWith({ stateId: 'done' })]);
+    expect(born.stateId).toBe('done');
+    expect(born.stateCategory).toBe('terminal');
+    expect(born.transitions).toEqual([]);
+    expect(born.periods).toBeUndefined();
+    expect('periods' in born).toBe(false);
+    expect(born.closed).toBeNull();
+    expect(born.reopenedAt).toBeNull();
+  });
+
+  it('29.462 control: the same ticket finished by a TRANSITION records the zero-length period the birth must not', () => {
+    const moved = applyTicketEvent(createdState(), makeEnvelope({ type: 'ticket.transitioned', entity: { kind: 'ticket', id: TICKET }, payload: { to: 'done' }, seq: 2 }), deps);
+    expect(moved.periods).toHaveLength(1);
+  });
+
+  it('29.462 an active birth still opens its period (the suppression is for terminal births only)', () => {
+    expect(fold([createdWith({ stateId: 'doing' })]).periods).toHaveLength(1);
+  });
+
+  it('29.462 a born-finished ticket reopens like any finished ticket: a transition out clears nothing it never had and opens a period', () => {
+    const reopened = applyTicketEvent(fold([createdWith({ stateId: 'done' })]), makeEnvelope({ type: 'ticket.transitioned', entity: { kind: 'ticket', id: TICKET }, payload: { to: 'doing' }, seq: 2 }), deps);
+    expect(reopened.stateCategory).toBe('active');
+    expect(reopened.periods).toHaveLength(1);
+    expect(reopened.periods?.[0]?.end).toBeNull();
   });
 
   it('4.61 a creatable:false stateId throws', () => {

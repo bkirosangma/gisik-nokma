@@ -38,7 +38,7 @@ export function writeTools(session: Session): ToolDefinition[] {
         'workflow, the initial state and every rule are the product\'s, not this tool\'s. `start` ' +
         'chooses where it is born: `\'backlog\'` (the default) or `\'focus\'`. Optional: `markdown` (the description), ' +
         '`priority` (P1–P3), `assigneeId` ("me" is you), `stateId` (the status it starts in; the ticket then starts in focus, ' +
-        'so do not combine it with start "backlog"), `startDate` / `dueDate` (YYYY-MM-DD), `estimate` (whole days 1–365). ' +
+        'so do not combine it with start "backlog"; it may be a FINISHED status such as Done, which creates the ticket already finished, with no work period; a Decision cannot be created finished), `startDate` / `dueDate` (YYYY-MM-DD), `estimate` (whole days 1–365). ' +
         '`draft: true` makes a private draft instead: it is born in the backlog, so pass no `stateId` and no start "focus". ' +
         'A draft is private to you until publish_draft. It has no key. ' +
         'To assign someone by their email address instead, pass assignee_email (and no assigneeId): the first call looks the address up and answers a PREVIEW naming the person and saying whether they are already in the workspace or WILL BE ADDED AS A GUEST (who would then see only this ticket) - no ticket is created; repeat the call with confirm_assignee set to that person\'s userId to create it. ' + MARKDOWN_SYNTAX_HELP,

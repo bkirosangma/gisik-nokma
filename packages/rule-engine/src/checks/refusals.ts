@@ -126,6 +126,8 @@ export const REFUSALS = {
    */
   'decision.not-a-decision': 'This ticket is not a Decision, so it has no outcome to choose.',
   'decision.outcome-required': 'Choose an outcome before finishing this decision.',
+  /** Born finished (owner ruling 2026-12-11; `checks/hierarchy.ts`): a Decision's finish is the act of deciding, so it cannot be created finished. */
+  'decision.not-born-finished': 'A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.',
 } as const;
 
 export function rankRefusal(childTypeName: string, parentTypeName: string): string {
@@ -184,6 +186,14 @@ export function fieldKindRefusal(fieldName: string, needsPhrase: string): string
  */
 export function workflowStateNotCreatableRefusal(stateLabel: string): string {
   return `Tickets cannot start in ${stateLabel}. Pick another status, or allow it in the workflow's settings.`;
+}
+
+/**
+ * A ticket created in a finished state whose finish, from the workflow's start, carries authored rules (born finished, owner
+ * ruling 2026-12-11): a birth would skip them. Built, because it names both states (`label`'s own quoting, as above).
+ */
+export function bornFinishedRulesRefusal(stateLabel: string, startLabel: string): string {
+  return `Tickets cannot be created in ${stateLabel}, because moving a ticket there has rules to follow. Create it in ${startLabel} and move it.`;
 }
 
 /**
