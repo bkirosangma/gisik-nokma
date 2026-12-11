@@ -164,6 +164,13 @@ export const SWEEP: Record<string, SweepEntry> = {
   set_wait_for_all: { args: { workspaceId: 'w', ticketId: 't', value: true } },
   get_flow: { args: { workspaceId: 'w', ticketId: 't' }, session: { get: async () => ({ flowId: 'f', truncated: false, start: [], end: [], nodes: [], edges: [], autoMoves: [], draftCount: 0 }) } },
   get_timeline: { args: { workspaceId: 'w' }, session: { get: async (path: string) => (path.startsWith('/v1/timeline/index') ? { today: '2026-10-07', asOf: {}, truncated: null, items: [], flows: [], tray: { count: 0 } } : { items: [], nextCursor: null }) } },
+  resolve_decision: {
+    args: { workspaceId: 'w', ticketId: 't', outcome: null },
+    session: {
+      get: async () => ({ key: 'GN-1', ticketState: { stateId: 'doing', stateCategory: 'active', workflowId: 'wf' } }),
+      post: async (_p: string, body: unknown) => ((body as { dryRun?: boolean }).dryRun === true ? { plan: { moves: [], hiddenMoves: false, started: [], blocked: null } } : { filed: ['ticket.decided'], pass: 1, revised: null }),
+    },
+  },
   // flow end
   // graph begin (KG-D T2, T6)
   graph_neighbours: {

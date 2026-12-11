@@ -68,6 +68,7 @@ export const TOOL_NAMES_BY_MODULE = {
     'set_wait_for_all',
     'get_flow',
     'get_timeline',
+    'resolve_decision',
     // flow end
   ],
   graph: [
