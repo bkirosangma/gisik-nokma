@@ -973,7 +973,7 @@ export function buildApp(
   registerTicketRoutes(app, { pool: deps.pool }, requireSession);
   // One ticket's flow as the Workflow graph's `FlowRead` (wtg Part 3 T3, over Part 2's FL-1 walk), for the signed-in viewer.
   // Same preHandler by parameter, same reason as its neighbours: the handler reads `request.currentUserId`.
-  registerFlowRoutes(app, { pool: deps.pool }, requireSession);
+  registerFlowRoutes(app, { pool: deps.pool, ingest: deps.ingest }, requireSession);
   // The viewer's own drafts (drafts spec G8): the Drafts page and MCP's list_my_drafts. Session-subject only.
   registerDraftRoutes(app, { pool: deps.pool }, requireSession);
   // Publish an ordered set of the caller's drafts atomically (drafts spec R48): the gated client door, never the internal one.

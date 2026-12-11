@@ -8,7 +8,8 @@ import { createClientStateCache } from '../../src/cache.js';
 import { formatDate } from '../../src/provenance.js';
 import { ServingGapError, SERVING_GAPS } from '../../src/online/mappers.js';
 import type { AttachmentListEntry } from '../../src/views/attachment-list.js';
-import type { EditorSlotComponent, KnowledgeGraphSlotComponent } from '../../src/views/editor-slot.js';
+import type { EditorSlotComponent } from '../../src/views/editor-slot.js';
+import type { GraphSlotComponent, GraphSlotProps } from '../../src/views/graph-slots.js';
 import type { ListRow, TicketHistoryEvent, TicketRead, TicketVisibility } from '../../src/view-types.js';
 import { HISTORY_PAGE_LIMIT, TicketSheet } from '../../src/views/ticket-sheet.js';
 import { DELETE_NOTE, unansweredLine } from '../../src/trash/copy.js';
@@ -2896,7 +2897,7 @@ describe('the `Subtask of {parent}` chip', () => {
  * run's, which is part of this task rather than an extra.
  */
 describe('sheet prototype parity', () => {
-  it('16.81 / 27.341 the sections are ONE segmented control — the tablist roles kept, and a NAME it never had; a fourth tab, Knowledge Graph, when the host mounts the graph slot', async () => {
+  it('16.81 / 27.341 / 29.256 the sections are ONE segmented control — the tablist roles kept, and a NAME it never had; a fourth tab, Graph, when the host mounts a graph view', async () => {
     const read = ticketRead();
     renderSheet(read, sheetSource(read, [], []));
     await settled();
@@ -2928,18 +2929,26 @@ describe('sheet prototype parity', () => {
     await userEvent.click(within(tablist).getByRole('tab', { name: 'History' }));
     expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('History');
 
-    // The second mount: the same sheet WITH the graph slot draws four tabs, the fourth `Knowledge Graph` (27.341).
+    // The second mount: the same sheet WITH the graph slot draws four tabs, the fourth `Graph` (27.341; renamed from
+    // `Knowledge Graph` by WTG3 T6 / 29.256, because the tab now holds more than one view).
     cleanup();
     renderSheet(read, sheetSource(read, [], []), { knowledgeGraphSlot: () => <p>graph here</p> });
     await settled();
     const withSlot = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
-    expect(withSlot.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Knowledge Graph']);
+    expect(withSlot.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Graph']);
+
+    // 29.256: the same sheet with only a WORKFLOW view mounted has the same fourth tab (16.81 counts both mounts)
+    cleanup();
+    renderSheet(read, sheetSource(read, [], []), { workflowGraphSlot: () => <p>flow here</p> });
+    await settled();
+    const withGraph = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
+    expect(withGraph.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Graph']);
   });
 
-  it('27.341 the Knowledge Graph tab renders the slot with the sheet\'s workspace and ticket, and its onShowLinks returns to Details; control: no slot, no tab and no Knowledge Graph anywhere', async () => {
+  it('27.341 the Graph tab (Knowledge view alone) renders the slot with the sheet\'s workspace and ticket, and its onShowLinks returns to Details; control: no slot, no tab and no Knowledge Graph anywhere', async () => {
     const read = ticketRead();
-    const seen: Parameters<KnowledgeGraphSlotComponent>[0][] = [];
-    const Slot: KnowledgeGraphSlotComponent = (props) => {
+    const seen: GraphSlotProps[] = [];
+    const Slot: GraphSlotComponent = (props) => {
       seen.push(props);
       return (
         <button type="button" onClick={props.onShowLinks}>
@@ -2953,8 +2962,8 @@ describe('sheet prototype parity', () => {
     const tablist = screen.getByRole('tablist', { name: 'Ticket sections' });
     expect(screen.queryByRole('button', { name: 'graph slot: show links' })).toBeNull();
 
-    await userEvent.click(within(tablist).getByRole('tab', { name: 'Knowledge Graph' }));
-    expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Knowledge Graph');
+    await userEvent.click(within(tablist).getByRole('tab', { name: 'Graph' }));
+    expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Graph');
     // Inside the sheet's graph region, the branch's own wrapper (no rule sizes it; the panel's `.gn-kg-panel` rules do).
     expect(screen.getByRole('button', { name: 'graph slot: show links' }).closest('.gn-ticket-sheet__graph')).not.toBeNull();
     expect(seen.at(-1)).toEqual(expect.objectContaining({ workspaceId: WS, ticketId: TICKET }));
@@ -2970,23 +2979,23 @@ describe('sheet prototype parity', () => {
     expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Attachments');
     expect(screen.queryByRole('button', { name: 'graph slot: show links' })).toBeNull();
 
-    // CONTROL, same it: with no slot the options are EXACTLY the three, and nothing on the screen reads Knowledge Graph.
+    // CONTROL, same it: with no slot the options are EXACTLY the three, and no tab reads Graph.
     cleanup();
     renderSheet(read, sheetSource(read, [], []));
     await settled();
     const plain = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
     expect(plain.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments']);
-    expect(screen.queryByText('Knowledge Graph')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Graph' })).toBeNull();
   });
 
   it('27.685 the sections wear the sheet\'s own track (one-line labels, a phone scroller) with the fade, and a chosen tab past the end scrolls the TRACK back into view', async () => {
-    // jsdom lays nothing out: the tablist is the port [0, 300] and Knowledge Graph's box [280, 420] runs past its end, so
+    // jsdom lays nothing out: the tablist is the port [0, 300] and Graph's box [280, 420] runs past its end, so
     // only `keepSelectedInView` can call the track's `scrollTo` (no scroll-padding in jsdom: the bare port). 27.684 pins the
     // arithmetic, 27.683 the real tap in Chromium.
     const scrollTo = vi.fn();
     (HTMLElement.prototype as unknown as { scrollTo: unknown }).scrollTo = scrollTo;
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const [left, right] = this.getAttribute('role') === 'tablist' ? [0, 300] : this.textContent === 'Knowledge Graph' ? [280, 420] : [0, 60];
+      const [left, right] = this.getAttribute('role') === 'tablist' ? [0, 300] : this.textContent === 'Graph' ? [280, 420] : [0, 60];
       return { left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) } as DOMRect;
     });
     try {
@@ -2996,7 +3005,7 @@ describe('sheet prototype parity', () => {
       const tablist = screen.getByRole('tablist', { name: 'Ticket sections' });
       expect(tablist.className.split(' ')).toEqual(['gn-segmented', 'gn-ticket-sheet__sections', 'gn-scroll-fade']);
       expect(scrollTo).not.toHaveBeenCalled(); // CONTROL, same it: Details is inside the port
-      await userEvent.click(within(tablist).getByRole('tab', { name: 'Knowledge Graph' }));
+      await userEvent.click(within(tablist).getByRole('tab', { name: 'Graph' }));
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(scrollTo.mock.contexts[0]).toBe(tablist);
       expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 120 }));
@@ -6197,5 +6206,90 @@ describe('TicketSheet: the Links section', () => {
     decision.view.unmount();
     const task = await leadsToResult('task');
     expect(task.result).toBeEnabled(); // control: the same add on a Task needs no label
+  });
+});
+
+describe('the Graph tab (Workflow and Timeline graphs, Part 3 SH-1 to SH-5)', () => {
+  const seen: unknown[] = [];
+  const Workflow = (props: GraphSlotProps) => {
+    seen.push(props);
+    return (
+      <div>
+        <p>workflow view</p>
+        <button type="button" onClick={() => props.onSelect('t-9')}>pick node</button>
+        <button type="button" onClick={props.onShowLinks}>show links</button>
+        <span data-testid="wf-selected">{props.selected ?? 'none'}</span>
+      </div>
+    );
+  };
+  // `knowledgeGraphSlot` is a `GraphSlotComponent` (T6-Q1), so the Knowledge view takes the full `GraphSlotProps` like the
+  // Workflow view; `GraphTab` hands it the sheet's `selected` (D-W3-16), which the last leg reads.
+  const Knowledge = (props: GraphSlotProps) => <p data-testid="kg-selected">{`knowledge view ${props.selected ?? 'none'}`}</p>;
+
+  it('29.256 with only the Workflow view the tab is Graph, there is no inner switch, the slot gets the ids, and onShowLinks returns to Details; control: no slot, no tab', async () => {
+    const read = ticketRead();
+    seen.length = 0;
+    // control: the same sheet without a slot has no Graph tab
+    renderSheet(read, sheetSource(read));
+    await settled();
+    expect(screen.queryByRole('tab', { name: 'Graph' })).toBeNull();
+    cleanup();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow });
+    await settled();
+    // SH-2: the panel is wide only while the Graph tab is open (Sheet's className is exact: `gn-sheet` unless full/wide)
+    const panel = () => screen.getByRole('dialog', { name: 'File the GST return' });
+    expect(panel().className).toBe('gn-sheet');
+    // the slot renders under Graph only: History is the chain's LAST arm, the one a branch on `hasGraph` alone would steal
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(screen.queryByText('workflow view')).toBeNull();
+    expect(panel().className).toBe('gn-sheet');
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('workflow view')).toBeInTheDocument();
+    expect(panel().className).toBe('gn-sheet gn-sheet--wide');
+    expect(seen[seen.length - 1]).toMatchObject({ workspaceId: WS, ticketId: TICKET, selected: null });
+    expect(screen.queryByRole('tablist', { name: 'Graph views' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+    expect(screen.queryByText('workflow view')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+    expect(panel().className).toBe('gn-sheet');
+  });
+
+  it('29.257 two views draw the switch in spec order; it opens on the first, remembers the choice, and the selected node survives the switch; control: a blocked storage still opens on the first', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    const views = screen.getByRole('tablist', { name: 'Graph views' });
+    expect(within(views).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow']);
+    expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view none');
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'pick node' }));
+    expect(screen.getByTestId('wf-selected')).toHaveTextContent('t-9');
+    expect(window.localStorage.getItem('gn.graph.view')).toBe('workflow');
+    await userEvent.click(within(views).getByRole('tab', { name: 'Knowledge' }));
+    expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view t-9');
+    cleanup();
+    // remembered: a fresh sheet opens on the last choice
+    window.localStorage.setItem('gn.graph.view', 'workflow');
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('workflow view')).toBeInTheDocument();
+    cleanup();
+    // control: storage that throws. `'workflow'` is still stored from the arm above, so opening on Knowledge here is the
+    // fallback and not the memory; keep that order.
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+      await settled();
+      await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+      expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view none');
+      expect(screen.queryByText('workflow view')).toBeNull();
+    } finally {
+      blocked.mockRestore();
+    }
   });
 });

@@ -30,7 +30,7 @@ import type { TicketComment } from './views/comments-thread.js';
 // second definition of a body only the server can produce. `TicketComment` is
 // the opposite case and lives in `views/comments-thread.js` because the union
 // IS the component's — a note's read models have no such component in Plan 1.
-import type { FlowRead, HomeSummaryResponse, TimelineChunkResponse, TimelineIndexResponse, TimelineTrayResponse } from '@gisik-nokma/domain';
+import type { DecidePlanRead, DecideRevisionRead, FlowRead, HomeSummaryResponse, TimelineChunkResponse, TimelineIndexResponse, TimelineTrayResponse } from '@gisik-nokma/domain';
 import type { ScopeArg, TimelineWindow } from './timeline-graph/scope.js';
 import type {
   NoteComment,
@@ -256,6 +256,16 @@ export type NoteSearchQueryOptions = {
 
 export type NoteSearchResult = { notes: NoteSearchHit[]; corrected?: string[] };
 
+/**
+ * What a person asks the Decide door for (DC-4). `from` is the outcome they saw; `closeStarted` is PS-6's per-ticket choices;
+ * `finishStateId` omitted = the first-declared terminal state, `null` = record the outcome only, a string = that terminal state (D-W3-53).
+ */
+export type DecideRequest = { outcome: string | null; from?: string | null; closeStarted?: string[]; finishStateId?: string | null };
+/** A refusal the Decide route words (`409`/`422`), or its one `404`: an ANSWER, because the confirmation shows it. */
+export type DecideRefusalRead = { ok: false; rule: string; reason: string };
+export type PreviewDecideResult = { ok: true; plan: DecidePlanRead } | DecideRefusalRead;
+export type DecideResult = { ok: true; filed: string[]; pass: number; revised: DecideRevisionRead | null } | DecideRefusalRead;
+
 export type DataSourceQuery = {
   getMyWorkspaces(): Promise<WorkspaceRef[]>;
   /**
@@ -479,6 +489,13 @@ export type DataSourceQuery = {
    * counts and other people's notes it does not hold either, and a partial flow would be drawn as if it were whole.
    */
   getFlow(workspaceId: string, ticketId: string): Promise<FlowRead>;
+  /**
+   * What choosing `request.outcome` for a Decision would move, for the signed-in viewer (Workflow graph, PS-6). Online: `POST …/tickets/:id/decide`
+   * with `dryRun: true`. A refusal the route words is an ANSWER (`ok: false`); every other failure throws. Replica: rejects with `ReplicaGapError`.
+   */
+  previewDecide(workspaceId: string, ticketId: string, request: DecideRequest): Promise<PreviewDecideResult>;
+  /** Choose, change or clear a Decision's outcome (the same route without `dryRun`). Refusals and failures as `previewDecide`. */
+  decide(workspaceId: string, ticketId: string, request: DecideRequest): Promise<DecideResult>;
   /**
    * Home's six numbers and their capped ids (Knowledge Graph spec E, `GET /v1/workspaces/:ws/home`). Online only:
    * the replica refuses (`HOME_ABSENCES`) — a local count would disagree with the server's visibility and IST day.

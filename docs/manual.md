@@ -560,7 +560,7 @@ words are kept exactly as you typed them, so check what you typed if you are fus
 ### What you can change afterwards
 
 Open a ticket by clicking it on any of the ticket tabs — the Backlog, Board, List, Calendar or Timeline. You
-get a panel with four tabs: **Details**, **History**, **Attachments** and **Knowledge Graph** (§17).
+get a panel with four tabs: **Details**, **History**, **Attachments** and **Graph** (§17).
 
 On the Details tab you can do **six things**:
 
@@ -2272,8 +2272,8 @@ and notes themselves, so it changes when they do, and it shows only what you cou
 
 ### Where to find it
 
-- **On a ticket:** open the ticket and choose **Knowledge Graph**, the fourth tab beside **Details**,
-  **History** and **Attachments**. The ticket is in the middle.
+- **On a ticket:** open the ticket and choose **Graph**, the fourth tab beside **Details**,
+  **History** and **Attachments**. The panel widens for it. The ticket is in the middle.
 - **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the
   **⋯** menu there). The graph opens in a panel with the note in the middle; close the panel to go back to
   the note. Opening a ticket from it closes the panel and opens the ticket over the note.

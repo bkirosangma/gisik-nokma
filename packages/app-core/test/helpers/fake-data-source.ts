@@ -108,6 +108,12 @@ export function createFakeDataSource(
     getFlow: async () => {
       throw new Error('fake-data-source: getFlow is not stubbed');
     },
+    previewDecide: async () => {
+      throw new Error('fake-data-source: previewDecide is not stubbed');
+    },
+    decide: async () => {
+      throw new Error('fake-data-source: decide is not stubbed');
+    },
     // Home (Knowledge Graph E Task 3): an empty workspace's answer, with the domain's default window. A default, not
     // a claim: a case that cares about the numbers overrides it.
     getHome: async (workspaceId) => ({
