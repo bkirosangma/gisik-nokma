@@ -1,4 +1,4 @@
-import type { FlowRead, FlowNodeRead } from '@gisik-nokma/domain';
+import type { FlowRead, FlowNodeRead, StateCategory } from '@gisik-nokma/domain';
 import type { Orientation, SceneEdge, SceneInput, SceneNode } from '@gisik-nokma/flow-graph';
 import { edgeTooltip, notTakenChip, notTakenTooltip } from './flow-sentences.js';
 
@@ -71,7 +71,7 @@ export function flowSummary(read: FlowRead): FlowSummary {
 
 export type LegendItem =
   | { kind: 'waits' | 'draft' | 'note' | 'not-taken' | 'loop'; label: string }
-  | { kind: 'status'; label: string; category: 'open' | 'active' | 'terminal' };
+  | { kind: 'status'; label: string; category: StateCategory };
 
 /**
  * The legend (FL-4, WG-1): the specials that appear in THIS flow, then each state name that appears, with its category dot, so a
