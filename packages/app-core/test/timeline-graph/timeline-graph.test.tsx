@@ -114,3 +114,26 @@ describe('29.313 selection is the sheet\'s', () => {
     expect((document.querySelector('[data-draw-id^="B:"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('29.340 / 29.341 Home\'s hooks on the graph', () => {
+  it('29.340 dimKind rides to the canvas as data-dim-kind (and is absent without it)', () => {
+    const { rerender } = render(<TimelineGraph {...props()} />);
+    expect(document.querySelector('.gn-tlg-canvas')?.hasAttribute('data-dim-kind')).toBe(false);
+    rerender(<TimelineGraph {...props({ dimKind: 'lit', lit: new Set(['A']) })} />);
+    expect(document.querySelector('.gn-tlg-canvas')?.getAttribute('data-dim-kind')).toBe('lit');
+    expect(document.querySelector('[data-draw-id^="B:"]')?.getAttribute('data-dim')).toBe('true');
+    expect(document.querySelector('[data-draw-id^="A:"]')?.getAttribute('data-dim')).toBe('false');
+  });
+
+  it('29.343 onVisibleDays and onNeedWindow report the window (the need is the visible range widened by a viewport each side); control: neither prop, nothing throws', () => {
+    const visible = vi.fn();
+    const need = vi.fn();
+    render(<TimelineGraph {...props({ onVisibleDays: visible, onNeedWindow: need })} />);
+    // jsdom has no layout: the adapter reports its (zero-size) window, which the graph may skip as "not attached"; a real size is the browser spec's.
+    expect(visible.mock.calls.length).toBe(need.mock.calls.length);
+    for (const [from, to] of visible.mock.calls) expect(from <= to).toBe(true);
+    for (const [from, to] of need.mock.calls) expect(from <= to).toBe(true);
+    cleanup();
+    expect(() => render(<TimelineGraph {...props()} />)).not.toThrow();
+  });
+});

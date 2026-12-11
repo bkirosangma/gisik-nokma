@@ -6,6 +6,7 @@ import type { GraphItemView, GraphRingResponse, HomeResponse } from '@gisik-nokm
 import type { GraphRingQuery } from '@gisik-nokma/knowledge-graph';
 import { fakeRenderer } from '../../../packages/knowledge-graph/test/react/fake-renderer.js';
 import { Providers, resetLastKnownUser } from '../src/providers.js';
+import { summaryOf } from './helpers/home-summary.js';
 import { stubServices } from './helpers/stub-services.js';
 
 /**
@@ -95,7 +96,7 @@ describe('27.694 Home, Start from: Me, for a guest', () => {
     const asked: GraphRingQuery[] = [];
     let refused = true;
     const services = stubServices(
-      { getMyWorkspaces: async () => [guestWorkspace()], getHome: async () => home() },
+      { getMyWorkspaces: async () => [guestWorkspace()], getHomeSummary: async () => summaryOf(home()) },
       {
         notifications: { unreadCount: async () => 0 },
         graph: {
@@ -113,11 +114,11 @@ describe('27.694 Home, Start from: Me, for a guest', () => {
       </Providers>,
     );
     const user = userEvent.setup();
-    await screen.findByRole('img', { name: 'Knowledge Graph of items linked to Kalita Tea' });
-    const startFrom = screen.getByRole('tablist', { name: 'Start from' });
+    // AMENDED (WTG4 T7, D-W4-22): Start from lives in the scope bar and defaults to Me, so Home opens ON her own node.
+    const startFrom = await screen.findByRole('radiogroup', { name: 'Start from' });
+    expect(within(startFrom).getByRole('radio', { name: 'Me' })).toHaveAttribute('aria-checked', 'true');
 
     // CONTROL first: the refused answer. Nothing names her, and the view says so.
-    await user.click(within(startFrom).getByRole('tab', { name: 'Me' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the graph."));
     expect(asked.some((q) => q.center === SELF && q.workspaceIds.join() === WS)).toBe(true);
     expect(screen.queryByRole('img', { name: /Gita Guest/ })).toBeNull();
@@ -129,6 +130,9 @@ describe('27.694 Home, Start from: Me, for a guest', () => {
     expect(await screen.findByRole('img', { name: 'Knowledge Graph of items linked to Gita Guest' })).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector('.gn-kg__count')!.textContent).toBe('3 items within 2 hops'));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(within(startFrom).getByRole('tab', { name: 'Me' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(startFrom).getByRole('radio', { name: 'Me' })).toHaveAttribute('aria-checked', 'true');
+    // control: Everyone centres the workspace again
+    await user.click(within(startFrom).getByRole('radio', { name: 'Everyone' }));
+    expect(await screen.findByRole('img', { name: 'Knowledge Graph of items linked to Kalita Tea' })).toBeInTheDocument();
   });
 });

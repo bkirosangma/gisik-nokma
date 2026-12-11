@@ -10,6 +10,7 @@ import type { GraphZonesSummary, KnowledgeGraphProps } from '@gisik-nokma/knowle
 import { ruleExactly, valueOf } from '../../../packages/ui/test/helpers/css-rules.js';
 import { Providers, resetLastKnownUser } from '../src/providers.js';
 import { PHONE_QUERY } from '../src/use-is-phone.js';
+import { summaryOf } from './helpers/home-summary.js';
 import { stubServices } from './helpers/stub-services.js';
 
 /**
@@ -82,9 +83,20 @@ function home(workspaceId: string, over: { counts?: Partial<HomeResponse['counts
   };
 }
 /** Each case answers for a workspace id of its own: the read cache (`home:<id>`) is module state. */
-function renderHome(workspaceId: string, answer: () => HomeResponse | Promise<HomeResponse> = () => home(workspaceId), getMyWorkspaces?: () => Promise<WorkspaceRef[]>) {
+/**
+ * AMENDED (WTG4 T7): Home's numbers come from `getHomeSummary` over the scope, and the scope's default is Me. These cases were written for
+ * "This workspace", which is Everyone over ONE workspace (29.306: the one-workspace Everyone summary equals spec E's home), so the helper stores that
+ * scope unless a case says `start: 'me'`. The scope's own default is 29.335's.
+ */
+function renderHome(
+  workspaceId: string,
+  answer: () => HomeResponse | Promise<HomeResponse> = () => home(workspaceId),
+  getMyWorkspaces?: () => Promise<WorkspaceRef[]>,
+  start: 'me' | 'everyone' = 'everyone',
+) {
+  window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: [workspaceId], projectIds: [], start, view: 'knowledge' }));
   const services = stubServices(
-    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHome: async () => answer() },
+    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHomeSummary: async () => summaryOf(await answer()) },
     NOTIFICATIONS,
   );
   render(
@@ -278,14 +290,14 @@ describe('27.646 Home mounts the view in its configuration, the hops following t
   });
 });
 
-describe('27.647 Start from: This workspace | Me', () => {
-  it('27.647 Me centres "person:u_kiro" and This workspace "workspace:ws_647"; control: the lit number and its set are unchanged across the switch', async () => {
+describe('27.647 Start from: Me | Everyone', () => {
+  it('27.647 AMENDED (WTG4 T7, 29.335): the radio group Me | Everyone defaults to Me; Me centres "person:u_kiro" and Everyone "workspace:ws_647"; control: the lit number and its set are unchanged across the switch', async () => {
     const user = userEvent.setup();
-    renderHome('ws_647');
+    renderHome('ws_647', undefined, undefined, 'me');
     await mounted();
-    const startFrom = screen.getByRole('tablist', { name: 'Start from' });
-    expect(within(startFrom).getAllByRole('tab').map((t) => t.textContent)).toEqual(['This workspace', 'Me']);
-    expect(last().centre).toBe('workspace:ws_647');
+    const startFrom = screen.getByRole('radiogroup', { name: 'Start from' });
+    expect(within(startFrom).getAllByRole('radio').map((t) => t.textContent)).toEqual(['Me', 'Everyone']);
+    expect(last().centre).toBe('person:u_kiro');
 
     // Precondition for the control: a number IS lit (otherwise "unchanged" is null → null).
     await user.click(tile('2 Past due'));
@@ -294,13 +306,13 @@ describe('27.647 Start from: This workspace | Me', () => {
     expect(lit!.size).toBeGreaterThan(0);
     expect(tile('2 Past due')).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(within(startFrom).getByRole('tab', { name: 'Me' }));
-    expect(last().centre).toBe('person:u_kiro');
+    await user.click(within(startFrom).getByRole('radio', { name: 'Everyone' }));
+    expect(last().centre).toBe('workspace:ws_647');
     expect(last().highlight).toEqual(lit);
     expect(tile('2 Past due')).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(within(startFrom).getByRole('tab', { name: 'This workspace' }));
-    expect(last().centre).toBe('workspace:ws_647');
+    await user.click(within(startFrom).getByRole('radio', { name: 'Me' }));
+    expect(last().centre).toBe('person:u_kiro');
   });
 });
 
@@ -391,6 +403,8 @@ describe('27.649 the highlight note', () => {
   it('27.649 a lit count withdrawn to null (Members, in the render before the highlight clears it) says nothing; control: the same report with a count of 1 reads "None to light up."', () => {
     const props = (members: number | null) => ({
       workspaceId: 'ws_649n',
+      workspaceIds: ['ws_649n'],
+      start: 'everyone' as const,
       viewerId: 'u_kiro',
       home: home('ws_649n', { counts: { members }, ids: { members: [] } }),
       pressed: 'members' as const,

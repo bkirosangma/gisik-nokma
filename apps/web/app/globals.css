@@ -389,6 +389,28 @@ input, textarea, select { font-family: inherit; }
   .gn-home__from { margin-left: 0; }
   .gn-home__graph-placeholder { height: 70vh; }
 }
+/* WTG4 T7: Home's one scope bar, the Home views switch and the Timeline view (cases 29.335, 29.340, 29.343, 29.346). The scope bar sits above the
+   numbers, the views switch under them; the Timeline fills the height left under both (the panel is `flex: 1 1 0`), and its placeholder and skeleton
+   hold the same box so the swap moves nothing. */
+.gn-home__scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.gn-home__multi { position: relative; }
+.gn-home__multi-btn { display: inline-flex; align-items: baseline; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid var(--gn-border-strong); border-radius: var(--gn-radius-card); background: var(--gn-surface); color: var(--gn-text); font: inherit; font-size: 0.875rem; cursor: pointer; align-items: center; }
+.gn-home__multi-btn:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-home__multi-label { font-weight: 600; color: var(--gn-text-subtle); }
+.gn-home__multi-panel { position: absolute; z-index: 5; top: calc(100% + 0.25rem); left: 0; display: grid; gap: 0.125rem; min-width: 14rem; max-height: 18rem; overflow: auto; padding: 0.375rem; border: 1px solid var(--gn-border-strong); border-radius: var(--gn-radius-card); background: var(--gn-surface); box-shadow: var(--gn-shadow-lift); }
+.gn-home__multi-row { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.5rem; font-size: 0.875rem; color: var(--gn-text); cursor: pointer; }
+.gn-home__tl { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; height: clamp(26rem, 62vh, 46rem); }
+.gn-home__tl > .gn-tlg { flex: 1 1 0; min-height: 0; }
+.gn-home__tl-placeholder, .gn-home__tl-skeleton { display: block; height: clamp(26rem, 62vh, 46rem); }
+.gn-home__tl-skeleton { display: grid; align-content: start; gap: 1.25rem; }
+.gn-home__tl-skel-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.gn-home__tl-skel-lane > :first-child { flex-basis: 100%; }
+.gn-home__tl-empty, .gn-home__tl-cut { margin: 0; font-size: 0.8125rem; color: var(--gn-text-muted); }
+.gn-home__tl-pill { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; font-size: 0.8125rem; color: var(--gn-text-muted); }
+@media (max-width: 40rem) {
+  .gn-home__tl, .gn-home__tl-placeholder, .gn-home__tl-skeleton { height: 70vh; }
+}
+/* WTG4 T7 end */
 /* ── Task 15, RESOLVING the inversion Task 14 flagged and declined to fix. ──
 
    Both page-specific radius bumps below (`.gn-workspace-list .gn-card`,

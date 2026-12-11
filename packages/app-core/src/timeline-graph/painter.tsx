@@ -12,6 +12,8 @@ export type TimelinePainterProps = {
   height: number;
   selectedId?: string | null;
   onPick?: (ticketId: string) => void; // the TICKET id, never the draw id (planner ruling 2026-10-04)
+  /** What the dim means: `lit` (a pressed Home number) or `flow` (a selected bar's flow); the stylesheet gives each its own opacity. */
+  dimKind?: 'lit' | 'flow';
   className?: string;
 };
 
@@ -65,7 +67,7 @@ export function TimelinePainter(p: TimelinePainterProps): ReactElement {
   const mounted = useMemo(() => p.index.query(win), [p.index, win.x0, win.x1, win.y0, win.y1]); // eslint-disable-line react-hooks/exhaustive-deps
   const edges = mounted.filter((d): d is DrawEdge => d.kind === 'edge');
   return (
-    <div className={`gn-tlg-canvas ${p.className ?? ''}`} style={{ width: p.width, height: p.height }} data-mounted={mounted.length}>
+    <div className={`gn-tlg-canvas ${p.className ?? ''}`} style={{ width: p.width, height: p.height }} data-mounted={mounted.length} data-dim-kind={p.dimKind}>
       {mounted.map((d) => {
         switch (d.kind) {
           case 'bar': return <Bar key={d.id} d={d} selected={p.selectedId === d.ticketId || p.selectedId === d.id} onPick={p.onPick} />;

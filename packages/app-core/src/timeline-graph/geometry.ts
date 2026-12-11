@@ -4,6 +4,8 @@
  */
 // The pin's 14 px is the project Timeline's one `PIN_PX` (29.116 scans app-core for a second sum); this view reads it, it does not restate it.
 import { PIN_PX as PIN_LABEL_PX } from '../timeline/timeline-layout.js';
+import { addDays } from './days.js';
+import type { View } from './draw-types.js';
 
 export const BAR_H = 28;
 export const ROW_PITCH = 40;
@@ -37,4 +39,14 @@ export const anchorScroll = (scroll: number, anchorPx: number, oldPpd: number, n
 export function keyAndPin(width: number, hasPin: boolean): { keyOutside: boolean; pinAt: 'inside' | 'after-key' | null; labelPx: number } {
   const keyOutside = width < (hasPin ? PIN_INSIDE_MIN_PX : KEY_INSIDE_MIN_PX);
   return { keyOutside, pinAt: hasPin ? (keyOutside ? 'after-key' : 'inside') : null, labelPx: keyOutside ? KEY_PX + (hasPin ? PIN_LABEL_PX : 0) : 0 };
+}
+
+/**
+ * The IST days a view covers (WTG4 T7): `from` is the first day at or after the view's leading edge, `to` the last VISIBLE day, inclusive like the
+ * chunk window (`x1` is the exclusive edge where the next day begins). A phone's canvas starts `padPx` below the top (the lane headings).
+ */
+export function windowDays(view: View, ppd: number, originDay: string, orientation: 'landscape' | 'portrait', padPx = 0): { from: string; to: string } {
+  const a = orientation === 'portrait' ? view.y0 - padPx : view.x0;
+  const b = orientation === 'portrait' ? view.y1 - padPx : view.x1;
+  return { from: addDays(originDay, Math.floor(Math.max(0, a) / ppd)), to: addDays(originDay, Math.max(Math.floor(Math.max(0, a) / ppd), Math.ceil(b / ppd) - 1)) };
 }
