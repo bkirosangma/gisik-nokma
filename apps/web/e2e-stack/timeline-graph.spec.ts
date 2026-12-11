@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSeededBoard } from './helpers/board.js';
 import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
+import { visiblePanelTouchPoint } from './helpers/touch.js';
 
 /**
  * WTG Part 4 T5 (case 29.325): the sheet's Timeline view fills the space under its toolbar, in a real browser, on the primary dev stack.
@@ -89,8 +90,7 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
   const before = await read();
   const cdp = await context.newCDPSession(page);
-  const x = panel.x + panel.width / 2;
-  const y0 = panel.y + panel.height - 40;
+  const { x, y: y0 } = await visiblePanelTouchPoint(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
   for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

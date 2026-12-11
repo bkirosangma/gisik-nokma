@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSeededBoard } from './helpers/board.js';
 import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
+import { visiblePanelTouchPoint } from './helpers/touch.js';
 
 /**
  * WTG Part 4 T7 (cases 29.343, 29.345, 29.349): Home's Timeline in a real browser, on the primary dev stack. LOCAL.
@@ -31,6 +32,12 @@ async function setDates(page: Page, ticketId: string, workspaceId: string, proje
     await expect(field).toHaveValue(value);
     await expect(field).toBeEnabled({ timeout: 10_000 });
   }
+  // Home opens on "Start from: Me" (assigned or collaborating, D-W4-4) and `seed:cc` assigns nobody, so a card only reaches the default view
+  // once it is the signed-in owner's (the dev DB's cards are; CI's fresh seed's are not: run 48827048717 showed no panel, and "Everyone"
+  // lit all 10 seeded past-due tickets so nothing dimmed). The spec assigns the cards it dates, which is what makes Me hold exactly them.
+  await page.getByTestId('field-assignee').getByRole('button').click();
+  await page.getByRole('listbox').getByRole('option', { name: OWNER_EMAIL }).click();
+  await expect(page.getByTestId('field-assignee').getByRole('button')).toContainText(OWNER_EMAIL, { timeout: 10_000 });
 }
 
 async function openHomeTimeline(page: Page): Promise<void> {
@@ -43,9 +50,6 @@ async function openHomeTimeline(page: Page): Promise<void> {
   await setDates(page, ids[0] as string, workspaceId, projectId, iso(-10), iso(-3)); // past due
   await setDates(page, ids[1] as string, workspaceId, projectId, iso(2), iso(6));
   await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle' });
-  // Home opens on "Start from: Me" (assigned or collaborating, D-W4-4). `seed:cc` assigns nobody, so on CI's fresh DB Me holds nothing and the view
-  // is the empty sentence with no panel (the dev DB's cards happen to be the owner's). The spec dates unassigned cards, so it asks for Everyone.
-  await page.getByRole('radio', { name: 'Everyone' }).click();
   await page.getByRole('radio', { name: 'Timeline' }).click();
   await expect(page.locator('.gn-tlg-panel')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.gn-tlg-bar').first()).toBeVisible({ timeout: 20_000 }); // dated tickets are drawn: the legs below are not vacuous
@@ -96,12 +100,10 @@ test('29.345 phone: columns are 112 wide, the numbers are three per row, and a t
   const tops = await page.locator('button.gn-home__number').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size, 'two rows of three').toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const panel = await box(page, '.gn-tlg-panel');
   const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
   const before = await read();
   const cdp = await context.newCDPSession(page);
-  const x = panel.x + panel.width / 2;
-  const y0 = panel.y + panel.height - 40;
+  const { x, y: y0 } = await visiblePanelTouchPoint(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
   for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
