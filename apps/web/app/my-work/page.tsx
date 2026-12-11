@@ -7,6 +7,7 @@ import {
   AttentionStrip,
   GroupToggle,
   MyWork,
+  MyWorkBoard,
   SHOW_LABELS,
   ShowFilter,
   TicketSheet,
@@ -20,6 +21,9 @@ import {
   type MyWorkView,
   type WorkspaceRef,
 } from '@gisik-nokma/app-core';
+import { SegmentedControl } from '@gisik-nokma/ui';
+import { istToday } from '../../src/ist-today.js';
+import { MyWorkCreate, type MyWorkCreateTarget } from '../../src/my-work-create.js';
 import { TicketEditorSlot, uploadAttachmentHttp } from '../../src/editor-slot.js';
 import { TicketGraphTab } from '../../src/knowledge-graph/ticket-graph-tab.js';
 import { TicketWorkflowTab } from '../../src/workflow-graph/ticket-workflow-tab.js';
@@ -159,6 +163,36 @@ function SaveRefusal({ message }: { message: string }) {
   );
 }
 
+/** Board or List (spec R3): remembered per browser, never per account, so it needs no read before the page paints. */
+type MyWorkLayout = 'board' | 'list';
+const LAYOUT_KEY = 'gn:my-work:layout';
+const LAYOUT_OPTIONS = [
+  { value: 'board' as const, label: 'Board' },
+  { value: 'list' as const, label: 'List' },
+];
+
+function readLayout(): MyWorkLayout {
+  try {
+    return window.localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'board';
+  } catch {
+    return 'board';
+  }
+}
+
+/** Board by default; a stored 'list' wins (read once, on the client: the first server paint is the skeleton, which has no layout). Storage that throws (private window, blocked) is the default and a save is dropped. */
+function useMyWorkLayout(): [MyWorkLayout, (next: MyWorkLayout) => void] {
+  const [layout, setLayout] = useState<MyWorkLayout>(() => (typeof window === 'undefined' ? 'board' : readLayout()));
+  const choose = useCallback((next: MyWorkLayout) => {
+    setLayout(next);
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      /* not remembered; the choice still holds for this visit */
+    }
+  }, []);
+  return [layout, choose];
+}
+
 const lowerFirst = (label: string): string => label.charAt(0).toLowerCase() + label.slice(1);
 
 /**
@@ -188,6 +222,8 @@ function GlobalMyWorkBoard() {
     return kept.length > 0 ? kept : [...DEFAULT_MY_WORK_PREFERENCES.show];
   }, [offered, preferences.value.show]);
   const grouping = preferences.value.grouping;
+  const [layout, chooseLayout] = useMyWorkLayout();
+  const [createTarget, setCreateTarget] = useState<MyWorkCreateTarget | null>(null);
 
   const global = useGlobalMyWork(dataSource, ready ? rows : NOT_YET, show);
   const { attention, myWork, workspaceOf } = global;
@@ -241,6 +277,12 @@ function GlobalMyWorkBoard() {
           }
         : undefined,
     [grouped, rows, myWork.data],
+  );
+  // The board's tickets are the list's "Assigned to me" rows, grouped by workspace then project whatever the list's own Group
+  // setting says (a board is always that tree).
+  const boardGroups = useMemo(
+    () => (layout === 'board' && rows !== null && myWork.data !== null ? groupByWorkspaceProject(myWork.data.assigned, rows) : undefined),
+    [layout, rows, myWork.data],
   );
   const placeOf = useMemo(() => (!grouped && rows !== null ? placeLookup(rows) : undefined), [grouped, rows]);
 
@@ -348,7 +390,12 @@ function GlobalMyWorkBoard() {
   return (
     <main id="gn-main" className="gn-shell">
       <AppNav />
-      <h1 className="gn-page-title">My work</h1>
+      <div className="gn-my-work-title-row">
+        <h1 className="gn-page-title">My work</h1>
+        {ready && !expired && workspaces.error === null ? (
+          <SegmentedControl aria-label="View" variant="radio" options={LAYOUT_OPTIONS} value={layout} onChange={chooseLayout} />
+        ) : null}
+      </div>
       <div className="gn-shell__main">
         {expired ? (
           <ExpiredSessionNotice />
@@ -369,7 +416,7 @@ function GlobalMyWorkBoard() {
 
             <div className="gn-my-work-controls">
               <ShowFilter options={offered} value={show} onChange={changeShow} />
-              <GroupToggle value={grouping} onChange={changeGrouping} />
+              {layout === 'list' ? <GroupToggle value={grouping} onChange={changeGrouping} /> : null}
             </div>
             {preferences.saveError !== null ? (
               <SaveRefusal message={preferences.saveError} />
@@ -399,13 +446,34 @@ function GlobalMyWorkBoard() {
             ) : myWork.error !== null ? (
               <ShellRefusal what="My work" message={myWork.error} />
             ) : myWork.data !== null ? (
-              <MyWork
-                view={myWork.data}
-                groups={myWorkGroups}
-                placeOf={placeOf}
-                onOpenTicket={openTicket}
-                actorLabelOf={actorLabelOf}
-              />
+              <>
+                {layout === 'board' && boardGroups !== undefined ? (
+                  <section role="region" aria-label="Assigned to me" className="gn-my-work__section">
+                    <h2 className="gn-my-work__heading">Assigned to me</h2>
+                    {boardGroups.length === 0 ? (
+                      <p className="gn-my-work__empty">Nothing assigned to you.</p>
+                    ) : (
+                      <MyWorkBoard
+                        dataSource={dataSource}
+                        groups={boardGroups}
+                        attention={attention.data ?? []}
+                        onOpenTicket={openTicket}
+                        onCreateTicket={setCreateTarget}
+                        today={istToday()}
+                        projectHref={(workspaceId, projectId) => `/w/${workspaceId}/p/${projectId}`}
+                      />
+                    )}
+                  </section>
+                ) : null}
+                <MyWork
+                  view={myWork.data}
+                  groups={myWorkGroups}
+                  placeOf={placeOf}
+                  onOpenTicket={openTicket}
+                  actorLabelOf={actorLabelOf}
+                  hideAssigned={layout === 'board'}
+                />
+              </>
             ) : (
               <MyWorkSkeleton />
             )}
@@ -417,6 +485,17 @@ function GlobalMyWorkBoard() {
           </>
         )}
       </div>
+
+      {createTarget !== null && !expired ? (
+        <MyWorkCreate
+          target={createTarget}
+          onClose={() => setCreateTarget(null)}
+          onCreated={(ticketId, workspaceId) => {
+            global.reload();
+            router.push(`/my-work?ticket=${encodeURIComponent(ticketId)}&ws=${encodeURIComponent(workspaceId)}`, { scroll: false });
+          }}
+        />
+      ) : null}
 
       {/* The sheet, on the page the click happened on — gated on the ticket, its placed project,
           a workspace the viewer is in, and the session. No fallback project: a ticket this page

@@ -395,6 +395,13 @@ export type NewTicketDialogProps = {
    */
   initialSelection?: { workflowId: string; stateId: string };
   /**
+   * Who the Assignee picker opens on (My work board, spec R3, 2026-12-11: "tasks created from My work are assigned to
+   * themselves"). The person can still change it, to another member or to nobody. Honoured only when the roster is on
+   * offer AND names that person; otherwise the picker opens on nobody, as it always did. Absent (the project board):
+   * no default assignee. Read on every OPEN, like the rest of the draft.
+   */
+  defaultAssigneeId?: string;
+  /**
    * Why the currently-implied starting status is refused, when it is
    * (starting-status design, 2026-09-23) — the SAME distinction
    * `parentCandidatesUnavailable`/`assigneeCandidatesUnavailable` draw, one
@@ -456,6 +463,7 @@ export function NewTicketDialog({
   lookupPerson,
   workflowStates,
   initialSelection,
+  defaultAssigneeId,
   stateRefusal,
   restoreDraft,
   onCreate,
@@ -733,7 +741,13 @@ export function NewTicketDialog({
     // previous ticket's id already resolves, and reusing it would be refused.
     setDraftTicketId(newUlid());
     setDescription(undefined);
-    setAssigneeId(UNASSIGNED);
+    setAssigneeId(
+      defaultAssigneeId !== undefined &&
+        assigneeCandidatesUnavailable === undefined &&
+        assigneeCandidates.some((person) => person.id === defaultAssigneeId)
+        ? defaultAssigneeId
+        : UNASSIGNED,
+    );
     // Priority is reset with the rest (spec 2026-09-22): "empty on OPEN" is the
     // rule, and a priority left at the previous draft's level is the same
     // stale-draft defect E2-37 names, one field over.

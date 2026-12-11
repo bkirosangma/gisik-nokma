@@ -435,3 +435,8 @@ expected list is also what deleting the links would produce.
 - ✅ **11.243 — a claim made by a person the roster omits (a guest, for a member) is attributed on the project calendar/timeline by the names-only read, not the raw id.** (`apps/web/test/project-calendar-timeline.test.tsx`)
 - ✅ **11.244 — the ticket sheet names the people the roster omits on claims and the assignee from the names-only read; the roster keeps priority.** (`packages/app-core/test/views/ticket-sheet.test.tsx`)
 
+
+## My work in the corner, before Notes (task C, 2026-12-11) — block `11.250`–`11.259`
+
+- ✅ **11.250 — My work sits in the top bar's corner immediately before Notes, shown whenever signed in (with or without a workspace), and the left link group holds no My work.** Kills: nav link still in the left group. (`app-nav.test.tsx`; 11.171, 11.185 and 13.425/13.426/13.429 amended to match)
+- ✅ **11.251 — the phone bottom bar's default is Board, My work, Notes, Inbox, More: My work is next to Notes and the bar keeps its other items;** at that width the corner draws no second My work (23.044 amended). (`bottom-bar.test.tsx`)

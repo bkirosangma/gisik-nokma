@@ -34,12 +34,12 @@ describe('25.136 the T8 skeleton rules lay out and paint nothing', () => {
 });
 
 describe('25.146 the corner links are hidden by CSS at the tablet arm', () => {
-  it('25.146 `@media (max-width: 64rem)` hides `.gn-nav__corner > .gn-nav__notes` and `> .gn-nav__inbox`, and the query is the script gate\'s own (control: above the arm nothing hides them)', () => {
+  it('25.146 `@media (max-width: 64rem)` hides `.gn-nav__corner > .gn-nav__mywork`, `> .gn-nav__notes` and `> .gn-nav__inbox`, and the query is the script gate\'s own (control: above the arm nothing hides them)', () => {
     const arm = `@media ${TABLET_BAR_QUERY}`;
-    const hidden = ruleExactly(css, ['.gn-nav__corner > .gn-nav__notes', '.gn-nav__corner > .gn-nav__inbox'], arm);
+    const hidden = ruleExactly(css, ['.gn-nav__corner > .gn-nav__mywork', '.gn-nav__corner > .gn-nav__notes', '.gn-nav__corner > .gn-nav__inbox'], arm);
     expect(valueOf(hidden, 'display')).toBe('none');
     const wide = parseRules(css).filter(
-      (rule) => rule.atRule === null && rule.selectors.some((selector) => selector === '.gn-nav__corner > .gn-nav__notes' || selector === '.gn-nav__corner > .gn-nav__inbox') && valueOf(rule.body, 'display') === 'none',
+      (rule) => rule.atRule === null && rule.selectors.some((selector) => selector === '.gn-nav__corner > .gn-nav__mywork' || selector === '.gn-nav__corner > .gn-nav__notes' || selector === '.gn-nav__corner > .gn-nav__inbox') && valueOf(rule.body, 'display') === 'none',
     );
     expect(wide).toEqual([]);
   });

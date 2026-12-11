@@ -221,6 +221,8 @@ function landOn(ticketId: string) {
 }
 
 beforeEach(() => {
+  // These cases pin the LIST layout (spec R3, 2026-12-11: the page opens on the Board unless the browser remembered the List).
+  window.localStorage.setItem('gn:my-work:layout', 'list');
   push.mockClear();
   searchParams = new URLSearchParams();
   trapLocate.mockClear();

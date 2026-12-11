@@ -93,3 +93,22 @@ The global page `/my-work` (`apps/web/app/my-work/page.tsx`, its `layout.tsx` ti
 - ✅ **30.057 — the two tool descriptions match the plan's text, amended by the planner's 19:13 ruling (3),** each saying the default covers all your workspaces and how to narrow it (`get_attention` also names `show`, and adds that with a `workspaceId` a `show` value your role there does not allow is refused, while without one each workspace is asked only for what it allows).
 - ✅ **30.058 — one workspace answering 404 is left out and the rest return,** for both tools. Control: a 500 from one workspace fails the whole call rather than return a partial answer that looks complete.
 
+
+## 30.6 My work as a board (task C, spec R3, 2026-12-11) — block `30.070`–`30.089`
+
+- ✅ **30.070 — the Board draws a workspace band, a project block with its workflow chip and "Open project board →", and the workflow's states as columns in order with counts;** an empty column says "Nothing here." (`my-work-board.test.tsx`)
+- ✅ **30.071 — the Board shows only the viewer's rows:** a ticket on the project board that is not in the set is never drawn. Kills: board shows a ticket outside the Show set. (`my-work-board.test.tsx`)
+- ✅ **30.072 — "+ Create ticket" ends every creatable column and no other,** and passes workspace, project, workflow and state. Kills: a non-creatable column shows the +. (`my-work-board.test.tsx`)
+- ✅ **30.073 — a card carries its due or started line and the strongest attention flag** (`my-work-board.test.tsx`)
+- ✅ **30.074 — phone: the states are tabs with counts ("Doing · 1"), the chosen state's cards and the + at the end** (`my-work-board.test.tsx`)
+- ✅ **30.075 — a ticket the project board read hides is still drawn in its own state column** (`my-work-board.test.tsx`)
+- ✅ **30.076 — the new-ticket dialog opens on the default assignee and creates the ticket assigned to them.** Kills: create from My work without self-assign. (`new-ticket-dialog-default-assignee.test.tsx`)
+- ✅ **30.077 — the default can be changed to another member, or back to nobody, before creating** (`new-ticket-dialog-default-assignee.test.tsx`)
+- ✅ **30.078 — with no default (the project board) nobody is assigned** (`new-ticket-dialog-default-assignee.test.tsx`)
+- ✅ **30.079 — a default the roster does not name leaves nobody assigned** (`new-ticket-dialog-default-assignee.test.tsx`)
+- ✅ **30.080 — a roster that could not load leaves nobody assigned** (`new-ticket-dialog-default-assignee.test.tsx`)
+- ✅ **30.081 — `/my-work` opens on the Board** with the list's "Assigned to me" drawn once and the claims sections unchanged (`my-work-board-page.test.tsx`)
+- ✅ **30.082 — choosing List shows today's list and is remembered per browser; a remount opens List; storage that throws falls back to the Board** (`my-work-board-page.test.tsx`)
+- ✅ **30.083 — "+ Create ticket" in a column opens the dialog on that project, workflow and state with the signed-in person as assignee; Backlog and a non-creatable Done have no +** (`my-work-board-page.test.tsx`)
+- ✅ **30.084 — creating from My work files the ticket assigned to the signed-in person in the clicked state.** Kills: create from My work without self-assign. (`my-work-board-page.test.tsx`)
+- 🟡 **30.085 — the board at 360, 390, 768 and 1440 px in a real browser (no page overflow, the 44 px targets, light and dark)** — not measured here: no headed browser pass in this lane; owner or reviewer to paint it.
