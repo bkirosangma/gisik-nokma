@@ -525,7 +525,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "You stay signed in. You will not do this every morning. A sign-in lasts 15 days, and every day you use the program it starts counting again, so you only sign in anew after 15 days without opening it."
+                    "text": "You stay signed in for 15 days, and each day you use the program starts the count again. You will not do this every morning."
                   }
                 ]
               },
