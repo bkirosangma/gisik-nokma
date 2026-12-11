@@ -43,6 +43,8 @@ export function fakeActions(over: Partial<FlowActions> = {}): FlowActions {
     createStep: vi.fn(done),
     addLink: vi.fn(done),
     publishFlow: vi.fn(async () => ({ ok: true as const, published: 1 })),
+    previewDecide: vi.fn(async () => ({ ok: true as const, plan: { moves: [], hiddenMoves: false, started: [], blocked: null } })),
+    decide: vi.fn(done),
     ...over,
   };
 }

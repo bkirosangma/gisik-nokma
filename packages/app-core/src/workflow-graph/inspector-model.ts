@@ -33,7 +33,7 @@ export type InspectorModel = {
   leadsTo: LinkRow[];
   /** ES-5: for a ticket in a loop body, or in round 2 or more. */
   reworkEstimate: { shown: boolean; value: number | null };
-  /** `null` unless the ticket is a Decision (the Decide control is T12's). */
+  /** True for a Decision: the inspector draws its Decide control from `decisionExtrasOf`. */
   isDecision: boolean;
   /** The flow's last five automatic moves, newest first (the same list for every selection). */
   autoMoves: AutoMoveRow[];
@@ -169,7 +169,7 @@ function rowsOf(read: FlowRead, edges: readonly FlowEdgeRead[], side: 'from' | '
     );
 }
 
-/** Everything the inspector shows for one selected ticket (WG-3, without the Decision's Decide control and passes: T12). `null` if it is not in the read. */
+/** Everything the inspector shows for one selected ticket (WG-3). The Decision's side (the Decide control, the passes, the alternate branches and the Not-taken line) is `decisionExtrasOf` in `decide-model.ts`. `null` if it is not in the read. */
 export function inspectorOf(read: FlowRead, id: string): InspectorModel | null {
   const node = read.nodes.find((n) => n.id === id);
   if (node === undefined) return null;

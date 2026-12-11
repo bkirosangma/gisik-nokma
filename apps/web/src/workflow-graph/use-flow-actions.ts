@@ -3,6 +3,7 @@ import { makeSubmittedFactory } from '@gisik-nokma/app-core';
 import type { FlowRead } from '@gisik-nokma/domain';
 import { useAppServices, useCurrentUser } from '../providers.js';
 import type { FlowActions } from './flow-actions.js';
+import { makeDecideActions } from './decide-actions.js';
 import { makeInspectorActions, type ActionResult } from './inspector-actions.js';
 import { makeStepActions } from './step-actions.js';
 
@@ -29,9 +30,11 @@ export function useFlowActions(read: FlowRead | null, workspaceId: string): Flow
         createStep: refuse,
         addLink: refuse,
         publishFlow: async () => ({ ok: false as const, message: SIGNED_OUT.message }),
+        previewDecide: async () => ({ ok: false as const, message: SIGNED_OUT.message }),
+        decide: refuse,
       };
     }
     const deps = { dataSource, make: makeSubmittedFactory({ actorId: userId, origin: 'web' }), workspaceId, read: () => latest.current };
-    return { ...makeInspectorActions(deps), ...makeStepActions(deps) };
+    return { ...makeInspectorActions(deps), ...makeStepActions(deps), ...makeDecideActions(deps) };
   }, [dataSource, userId, workspaceId]);
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import type { GraphSlotProps } from '@gisik-nokma/app-core';
 import { useAppServices } from '../providers.js';
+import { useActorLabels } from '../use-actor-labels.js';
 import { createRuntime } from './runtime.js';
 import { useFlow } from './use-flow.js';
 import { useFlowActions } from './use-flow-actions.js';
@@ -18,7 +19,8 @@ export function WorkflowPanel(props: GraphSlotProps) {
   const { read, error, reload } = useFlow(dataSource, props.workspaceId, props.ticketId);
   const actions = useFlowActions(read, props.workspaceId);
   const openNote = useOpenNote();
+  const nameOf = useActorLabels([props.workspaceId]);
   const runtime = useMemo(() => createRuntime(), []);
   useEffect(() => () => runtime.dispose(), [runtime]);
-  return <WorkflowView {...props} read={read} error={error} onRetry={reload} deps={runtime} actions={actions} onOpenNote={openNote} />;
+  return <WorkflowView {...props} read={read} error={error} onRetry={reload} deps={runtime} actions={actions} onOpenNote={openNote} nameOf={nameOf} />;
 }

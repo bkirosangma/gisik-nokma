@@ -1,7 +1,7 @@
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
-import { newUlid, planSettle, type SubmittedEvent } from '@gisik-nokma/domain';
+import { newUlid, planSettle, type SubmittedEvent, type WorkflowDef } from '@gisik-nokma/domain';
 import type { Queryable } from '../db/queryable.js';
-import { decideRefusal, finishRefusal, NOTHING_MOVES, passAndRevision, previewOf, proposedNodes, type DecideBody } from '../flow/decide-preview.js';
+import { decideRefusal, finishQuestion, finishRefusal, NOTHING_MOVES, passAndRevision, previewOf, proposedNodes, type DecideBody } from '../flow/decide-preview.js';
 import { readFlowView } from '../flow/flow-view.js';
 import { readFlow } from '../flow/read-flow.js';
 import { cascadeSentence } from '../gates/decision-gates.js';
@@ -95,10 +95,14 @@ export function registerFlowRoutes(app: FastifyInstance, deps: { pool: Queryable
       // D-W3-53. Only an unfinished Decision has anything to finish; on a finished one `finishStateId` is ignored (a revision files the outcome alone).
       const unfinished = node.category !== 'terminal';
       const recordOnly = unfinished && body.finishStateId === null;
-      if (unfinished && body.outcome !== null && typeof body.finishStateId === 'string') {
+      const asksFinish = unfinished && body.outcome !== null && body.finishStateId !== null && (typeof body.finishStateId === 'string' || body.dryRun === true);
+      let def: WorkflowDef | undefined;
+      if (asksFinish) {
         const state = await getTicketStateFromDb(deps.pool, workspaceId, ticketId);
         const defs = state === null ? new Map() : await foldedWorkflowDefs(deps.pool, workspaceId, [{ workflowId: state.workflowId, version: state.workflowVersion }]);
-        const def = state === null ? undefined : defs.get(foldedDefKey(state.workflowId, state.workflowVersion));
+        def = state === null ? undefined : defs.get(foldedDefKey(state.workflowId, state.workflowVersion));
+      }
+      if (asksFinish && typeof body.finishStateId === 'string') {
         const bad = def === undefined
           ? { status: 422 as const, rule: 'decision.bad-finish-state', reason: "Choose a finished state of this decision's workflow." }
           : finishRefusal(def, node.stateId, body.finishStateId);
@@ -117,7 +121,10 @@ export function registerFlowRoutes(app: FastifyInstance, deps: { pool: Queryable
         const mine = await readFlow(deps.pool, { workspaceId, seedId: ticketId, viewerId: request.currentUserId });
         // The blocker's sentence is the write gate's own (D-W3-55), so the preview says what the 422 will say.
         const words = plan.blocked === null ? undefined : await cascadeSentence(deps.pool, workspaceId, request.currentUserId, plan.blocked);
-        return { plan: previewOf(plan, new Set(mine.nodes.map((n) => n.id)), words) };
+        const preview = previewOf(plan, new Set(mine.nodes.map((n) => n.id)), words);
+        // The default finishing move may be unreachable (e.g. no To do to Done edge): say which finished states are, instead of a dead end at the write.
+        const finish = asksFinish && body.finishStateId === undefined && def !== undefined ? finishQuestion(def, node.stateId, node.firstTerminalStateId) : null;
+        return { plan: finish === null ? preview : { ...preview, finish } };
       }
 
       const origin = request.authKind === 'mcp-token' ? 'mcp' : 'web';
