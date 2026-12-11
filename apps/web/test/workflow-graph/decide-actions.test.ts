@@ -62,5 +62,7 @@ describe('29.283 the Decide actions (PS-6, DC-6)', () => {
     const broken = rig({ previewDecide: async () => { throw new Error('boom'); }, decide: async () => { throw 'plain'; } } as never);
     expect(await broken.previewDecide('D', 'Yes')).toEqual({ ok: false, message: 'boom' });
     expect(await broken.decide('D', 'Yes', [])).toEqual({ ok: false, message: 'The choice could not be saved.' });
+    const plain = rig({ previewDecide: async () => { throw 'plain'; } } as never);
+    expect(await plain.previewDecide('D', 'Yes')).toEqual({ ok: false, message: 'The choice could not be checked.' });
   });
 });
