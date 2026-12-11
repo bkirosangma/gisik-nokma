@@ -10763,6 +10763,35 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
   .gn-wf-count { margin-left: 0; width: 100%; }
 }
 .gn-wf__loading { --gn-skeleton-w: 100%; --gn-skeleton-h: 12rem; }
+/* WTG3 T8: the inspector (apps/web/src/workflow-graph/flow-inspector.tsx). */
+.gn-wf-inspector { display: flex; flex: 0 0 18.75rem; flex-direction: column; gap: 14px; min-width: 0; max-height: 100%; overflow-y: auto; padding-inline-end: 4px; font-size: 0.8125rem; color: var(--gn-text); }
+.gn-wf-inspector__head { display: flex; flex-direction: column; gap: 6px; }
+.gn-wf-inspector__key { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--gn-text-muted); }
+.gn-wf-inspector__type { font-weight: 400; }
+.gn-wf-inspector__title { margin: 0; font-size: 1.0625rem; line-height: 1.3; }
+.gn-wf-inspector__facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gn-wf-inspector__fact { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--gn-fill-secondary); }
+.gn-wf-inspector__sentence { margin: 0; padding: 10px 12px; border-radius: var(--gn-radius-control); background: var(--gn-fill-quaternary); }
+.gn-wf-inspector__section { display: flex; flex-direction: column; gap: 6px; }
+.gn-wf-inspector__heading { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-muted); }
+.gn-wf-inspector__helper { margin: 0; color: var(--gn-text-muted); }
+.gn-wf-inspector__error { margin: 0; color: var(--gn-danger); }
+.gn-wf-inspector__links,
+.gn-wf-inspector__moves { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gn-wf-inspector__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.gn-wf-inspector__row-actions { display: inline-flex; gap: 10px; margin-inline-start: auto; }
+.gn-wf-inspector__rename { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.gn-wf-inspector__move { padding: 8px 10px; border-radius: var(--gn-radius-control); background: var(--gn-fill-quaternary); }
+.gn-wf-inspector__open { align-self: flex-start; }
+.gn-wf-pill { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--gn-flow-edge); border-radius: 999px; background: var(--gn-surface-raised); font-size: 0.75rem; white-space: nowrap; }
+.gn-wf-input { min-width: 0; padding: 6px 10px; border: 1px solid var(--gn-flow-edge); border-radius: var(--gn-radius-control); background: var(--gn-surface-raised); color: var(--gn-text); font: inherit; }
+.gn-wf-input:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 1px; }
+.gn-wf[data-orientation='portrait'] .gn-wf__body { flex-direction: column; height: auto; }
+.gn-wf[data-orientation='portrait'] .gn-wf__stage { flex: none; height: clamp(18rem, 58vh, 40rem); }
+.gn-wf[data-orientation='portrait'] .gn-wf-inspector { flex: none; max-height: none; padding: 12px; border-radius: var(--gn-radius-card); background: var(--gn-surface-raised); box-shadow: var(--gn-shadow-lift); }
+.gn-wf-inspector .gn-wf-link,
+.gn-wf-input { min-height: 44px; }
+.gn-wf-inspector .gn-wf-link { display: inline-flex; align-items: center; }
 
 /* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
    Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.

@@ -8,7 +8,9 @@ import type { Pick as StagePick } from '@gisik-nokma/flow-graph';
 import { Button } from '@gisik-nokma/ui';
 import { FlowCanvas, type FlowCanvasHandle } from './flow-canvas.js';
 import { FlowHeader } from './flow-header.js';
+import { FlowInspector } from './flow-inspector.js';
 import { FlowList } from './flow-list.js';
+import type { InspectorActions } from './inspector-actions.js';
 import type { PanelDeps } from './panel-deps.js';
 import { useContainerOrientation } from './use-container-orientation.js';
 import { useScene } from './use-scene.js';
@@ -19,6 +21,8 @@ export type WorkflowViewProps = GraphSlotProps & {
   error: string | null;
   onRetry: () => void;
   deps: PanelDeps;
+  /** The inspector's writes. */
+  actions: InspectorActions;
 };
 
 /**
@@ -27,7 +31,7 @@ export type WorkflowViewProps = GraphSlotProps & {
  * the sheet is open on is the selected one (SH-5), so it wears the ring.
  */
 export function WorkflowView(props: WorkflowViewProps) {
-  const { read, error, onRetry, deps, selected, onSelect, onOpenTicket, onShowLinks } = props;
+  const { read, error, onRetry, deps, actions, selected, onSelect, onOpenTicket, onShowLinks } = props;
   const rootRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<FlowCanvasHandle>(null);
   const orientation = useContainerOrientation(rootRef, deps.measureWidth);
@@ -82,6 +86,9 @@ export function WorkflowView(props: WorkflowViewProps) {
                 onOpen={open}
               />
             </div>
+            {shown === null ? null : (
+              <FlowInspector read={read} selectedId={shown} actions={actions} placement={phone ? 'card' : 'side'} onSelect={fromList} onOpen={open} />
+            )}
           </div>
           <FlowList read={read} selectedId={shown} onSelect={fromList} onOpen={open} />
         </>
