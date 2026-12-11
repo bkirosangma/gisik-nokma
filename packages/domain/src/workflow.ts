@@ -24,9 +24,9 @@ export const workflowStateSchema = z.object({
    * at publish rather than being stripped as an undeclared key.
    *
    * Read through `isCreatableState` (`workflow-helpers.ts`), never directly:
-   * that helper also excludes the universal Backlog state and any state whose
-   * category is `terminal`, neither of which this flag alone says anything
-   * about.
+   * that helper also excludes the universal Backlog state, which this flag
+   * alone says nothing about. A `terminal` state IS creatable (born finished,
+   * owner ruling 2026-12-11), so this flag is the author's opt-out for one.
    */
   creatable: z.boolean().optional(),
 });

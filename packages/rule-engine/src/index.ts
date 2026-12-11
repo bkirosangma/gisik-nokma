@@ -60,6 +60,7 @@ export { flowCauseForgery, flowExemptEdge } from './checks/flow-cause.js';
  */
 export {
   REFUSALS,
+  bornFinishedRulesRefusal,
   builtinRankRefusal,
   deepestRankParentRefusal,
   fieldKindRefusal,

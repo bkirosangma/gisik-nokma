@@ -327,9 +327,10 @@ inside the window.
   makes no project: the window says why and keeps what you typed. Pressing **Create** again then makes the
   one project, never a second one and never a second group.
 - **Create ticket** — in a project, near the top by the view tabs, and on a project's empty Board, where the
-  banner's **Create ticket** carries the plus sign too, and inside an empty column on the Board (that one is
-  a plainer button under a plus sign, and says **Create ticket** too; its full name for a screen
-  reader adds the column's state). The window is described in §5.
+  banner's **Create ticket** carries the plus sign too, and at the bottom of every Board column that can take a
+  new ticket, whether or not the column already holds tickets (that one is
+  a plainer button with a plus sign, and says **Create ticket** too; its full name for a screen reader adds
+  the column's state). The window is described in §5.
 
 If the door refuses what you asked for — a prefix someone already uses, say — the reason is written
 inside the window and the window stays open, so nothing you typed is lost.
@@ -532,8 +533,8 @@ settings are kept for about a month in case they come back.
 ### Adding a ticket
 
 1. Open the project you want the ticket in.
-2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** in an
-   empty column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
+2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** at the bottom
+   of a column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
 3. A small window opens with these things:
    - **Title** — what the ticket is. "Fix Mrs. Patel's leaking pipe."
    - **Starts in the backlog?** — a switch, remembered from your last answer. On means the ticket waits,
@@ -542,7 +543,12 @@ settings are kept for about a month in case they come back.
    - **Type** — what kind of ticket this is, from your workspace's list.
    - **Starting status** — which state of the workflow the ticket is born in, defaulting to the workflow's
      own first state. Disabled, with a note explaining where the ticket will actually start, while "Starts
-     in the backlog?" is switched on — a backlog ticket has no starting state.
+     in the backlog?" is switched on — a backlog ticket has no starting state. It can be a finished state
+     such as **Done**: the ticket is then **born finished**, as if it had been created and finished at once,
+     with no history of moves. It has no work period, is never overdue or stale, and can be reopened like
+     any finished ticket. A **Decision** cannot be born finished (a decision is finished by deciding), and
+     neither can a ticket whose way to that state carries rules, such as a required comment; the window
+     says why under the picker.
    - **Start date**, **Due date** and **Estimate (days)** — optional, empty by default. Leave any blank to claim
      nothing; an estimate is a whole number of days from 1 to 365.
    - **Priority** — P1, P2 or P3; starts at P2. Every ticket has one, and you can change it later (§5).
@@ -1490,10 +1496,10 @@ It is a drawing canvas. Each state is a box. **Add state** makes a new one. Each
 - **A blocked tick box** — for states that mean "we are stuck waiting on someone".
 - **A start marker** — which state new tickets begin in.
 - **A "Tickets can start here" tick box** — on by default; untick it to stop a ticket being born straight
-  into that state (the Starting status picker on the Create ticket window will not offer it, §5). Greyed
-  out and stuck on for the state your start marker points to, with the note *"The start state always
-  allows new tickets"*, and for a finished state, with the note *"A done state can't be a starting
-  status"*.
+  into that state (the Starting status picker on the Create ticket window will not offer it, §5). A
+  finished state takes new tickets like any other, so untick it on a state such as Done to stop tickets
+  being created already finished. Greyed out and stuck on for the state your start marker points to, with
+  the note *"The start state always allows new tickets"*.
 
 **To connect two states, drag from the edge of one box to the edge of another.** That makes an arrow,
 which means "a ticket can go this way".
@@ -2139,6 +2145,8 @@ Three things are worth knowing before you press it:
 Ask in ordinary words; it uses the same permissions you have, so each of these works only where you could
 do it yourself.
 
+- **Tickets created already finished.** Ask for a ticket that is already done and the assistant creates it in a finished
+  state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason.
 - **Workspaces.** See the workspaces you belong to, start a new one (you become its owner), rename one,
   archive or restore one, and delete one or bring it back.
 - **Projects.** See a workspace's projects, start one, change its name or description, archive or restore

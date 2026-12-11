@@ -46,7 +46,7 @@ type LinkRow = { source_id: string; target_id: string; kind: 'leads_to' | 'block
 
 /**
  * FL-1, FL-2. The flow of `seedId` for one viewer: the weakly connected component over `leads_to`, walked ring by
- * ring, one statement per ring.
+ * ring, in two statements however deep it goes (the visibility predicate runs once per call, not once per ring).
  *
  * A ticket is admitted when it is in this workspace, live, and either visible to the viewer or one of the viewer's
  * OWN drafts. Anything else is a HOLE: it is not returned, it is not counted, its links are dropped, and the walk
@@ -59,48 +59,75 @@ export async function walkFlow(db: Queryable, args: FlowReadArgs): Promise<FlowW
     args.viewerId === null ? null : { id: args.viewerId, eff: await resolveEffectiveRole(db, args.viewerId, workspaceId) };
   const ownDrafts = viewer === null ? [] : (await listMyDrafts(db, viewer.id, workspaceId)).map((draft) => draft.ticketId);
 
-  const admit = async (from: { seedId: string } | { frontier: readonly string[] }, seen: ReadonlySet<string>): Promise<string[]> => {
-    const params = new SqlParams();
-    const ws = params.add(workspaceId);
-    const seenParam = params.add([...seen]);
-    let reach: string;
-    if ('seedId' in from) {
-      reach = `t.ticket_id = ${params.add(from.seedId)}`;
-    } else {
-      const f = params.add(from.frontier);
-      reach =
-        `t.ticket_id IN (SELECT CASE WHEN l.source_id = ANY (${f}::text[]) THEN l.target_id ELSE l.source_id END ` +
-        `FROM proj_ticket_links l WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' ` +
-        `AND (l.source_id = ANY (${f}::text[]) OR l.target_id = ANY (${f}::text[])))`;
-    }
-    const seeable = viewer === null ? 'TRUE' : visibleTicketsWhere(viewer.eff, viewer.id, params);
-    const own =
-      ownDrafts.length === 0 ? 'FALSE' : `(t.ticket_id = ANY (${params.add(ownDrafts)}::text[]) AND t.deleted_at IS NULL)`;
-    const { rows } = await db.query<{ ticket_id: string }>(
-      `SELECT t.ticket_id
-         FROM proj_tickets t
-         JOIN proj_visibility v ON v.ticket_id = t.ticket_id
-        WHERE t.workspace_id = ${ws}
-          AND t.ticket_id <> ALL (${seenParam}::text[])
-          AND ${reach}
-          AND ((${LIVE_TICKET_WHERE} AND ${seeable}) OR ${own})
-        ORDER BY t.ticket_id`,
-      params.toArray(),
+  // The viewer's visibility is resolved ONCE per call, not once per ring. `comp` is the link-only component of the seed (ids
+  // only, no visibility); the admission predicate then runs once over that component (a predicate inside a per-ring or recursive
+  // term is re-run every ring: the assignee arm's CTE alone was the member's whole cost). The ring walk itself is plain
+  // breadth-first search in memory over the admitted tickets and the `leads_to` links between them, so a hole stops it exactly as
+  // the old ring-by-ring loop did and a plan that is bad on a table nobody has analysed yet cannot make a ring cost more.
+  const params = new SqlParams();
+  const ws = params.add(workspaceId);
+  const seeable = viewer === null ? 'TRUE' : visibleTicketsWhere(viewer.eff, viewer.id, params);
+  const own =
+    ownDrafts.length === 0 ? 'FALSE' : `(t.ticket_id = ANY (${params.add(ownDrafts)}::text[]) AND t.deleted_at IS NULL)`;
+  const admitted = `((${LIVE_TICKET_WHERE} AND ${seeable}) OR ${own})`;
+  const seed = params.add(seedId);
+  // `comp` is the seed's whole link component, ids only, `UNION` on ticket_id: at most N rows (N = the component), about N * degree
+  // link probes, and a cycle cannot loop because a repeated id is dropped. It is NOT depth-bounded on purpose: a depth column makes
+  // `UNION` keep one row per (id, depth), and an A <-> B bounce re-emits every node with a neighbour at every depth, so ordinary flows
+  // would cost ~(FLOW_MAX_RINGS - depth) * N rows, while depth still would not cap width (a star is O(N) either way). A real depth
+  // cap needs a per-ring loop (PL/pgSQL BFS), which is not worth adding. So the read is linear in the size of the seed's link
+  // component, as the old walk was linear in the visible component up to the cap; the in-memory walk below applies the 30-ring and
+  // cap limits to what it returns. The codebase has no statement_timeout pattern for reads.
+  const { rows: admittedRows } = await db.query<{ ticket_id: string }>(
+    `WITH RECURSIVE comp(ticket_id) AS (
+       SELECT ${seed}::text
+       UNION
+       SELECT nb.ticket_id FROM comp c CROSS JOIN LATERAL (
+         SELECT l.target_id AS ticket_id FROM proj_ticket_links l
+          WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.source_id = c.ticket_id
+         UNION ALL
+         SELECT l.source_id FROM proj_ticket_links l
+          WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.target_id = c.ticket_id
+       ) nb
+     )
+     SELECT t.ticket_id
+       FROM proj_tickets t
+       JOIN proj_visibility v ON v.ticket_id = t.ticket_id
+      WHERE t.workspace_id = ${ws} AND t.ticket_id IN (SELECT ticket_id FROM comp) AND ${admitted}
+      ORDER BY t.ticket_id`,
+    params.toArray(),
+  );
+  const rank = new Map(admittedRows.map((row, i) => [row.ticket_id, i] as const));
+  const neighbours = new Map<string, string[]>();
+  if (rank.has(seedId)) {
+    const { rows: linkRows } = await db.query<{ source_id: string; target_id: string }>(
+      `SELECT source_id, target_id FROM proj_ticket_links
+        WHERE workspace_id = $1 AND kind = 'leads_to' AND source_id = ANY ($2::text[]) AND target_id = ANY ($2::text[])`,
+      [workspaceId, [...rank.keys()]],
     );
-    return rows.map((row) => row.ticket_id);
+    for (const { source_id: from, target_id: to } of linkRows) {
+      (neighbours.get(from) ?? neighbours.set(from, []).get(from)!).push(to);
+      (neighbours.get(to) ?? neighbours.set(to, []).get(to)!).push(from);
+    }
+  }
+  /** The tickets one step from `frontier` that are admitted and not seen, ascending id (the old statement's ORDER BY). */
+  const stepFrom = (frontier: readonly string[], seen: ReadonlySet<string>): string[] => {
+    const next = new Set<string>();
+    for (const id of frontier) for (const other of neighbours.get(id) ?? []) if (!seen.has(other)) next.add(other);
+    return [...next].sort((a, b) => (rank.get(a) as number) - (rank.get(b) as number));
   };
 
   const seen = new Set<string>();
   const order: string[] = [];
   let truncated = false;
-  let frontier = await admit({ seedId }, seen);
+  let frontier = rank.has(seedId) ? [seedId] : [];
   for (let ring = 0; frontier.length > 0; ring += 1) {
     for (const id of frontier) {
       seen.add(id);
       order.push(id);
     }
     if (order.length > cap) break;
-    const next = await admit({ frontier }, seen);
+    const next = stepFrom(frontier, seen);
     if (ring === FLOW_MAX_RINGS) {
       truncated = next.length > 0;
       break;

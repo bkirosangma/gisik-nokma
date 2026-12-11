@@ -3600,8 +3600,8 @@ is the section immediately above and is not this one). Branch `task/starting-sta
   `creatable: true` against `body.columns[1]` `creatable: false`, independent of `blocked` (a workflow
   setting can forbid creation in a non-terminal state too, so the two flags are asserted as independent
   axes rather than one standing in for the other). The SERVER half of the same fact is asserted separately
-  against a real published workflow (`todo`/`doing`/`waiting` — open or active, `creatable: true` — against
-  the terminal `done`, `creatable: false`): `readBoard`'s column loop reads `isCreatableState(def, state.
+  against a real published workflow (`todo`/`doing`/`waiting` and the terminal `done`, all `creatable: true` since
+  born finished, case 29.460): `readBoard`'s column loop reads `isCreatableState(def, state.
   id)`, and `appendStragglerColumns` — no published definition to read the flag off — is always `false`,
   mirroring `blocked`'s own straggler convention. Mutation-witnessed twice: the mapper's `asBoolean` call
   loosened to `record['creatable'] === true` reddens `expected [Function] to throw an error` (the REFUSAL
@@ -4058,3 +4058,15 @@ block, under Node v22.23.2.
 - **13.1488** ✅ Clicking the padded empty area below short text focuses the editor at its end (owner: "feel like its a note" — the OTHER half of 13.1486) — `TicketEditorSlot`'s EXISTING `editorRef` prop threaded from `NoteDocument` through `NoteEditorPane` (no new prop surface on `packages/editor`, so the twin-contract tests see nothing new); the wrapper's `onClick` fires `editorInstanceRef.current?.commands.focus('end')` only when `event.target === event.currentTarget`, so a click inside the editor's own content (ProseMirror's own click-to-position-caret) never reaches it. Mutation-witnessed: dropping the focus call reddens, restored from the committed tree. — (`apps/web/test/note-document.test.tsx`)
 - **13.1489** ✅ Confluence-style inner padding on the document column (owner: "take inspiration from confluence") — `.gn-notes__document { padding: 0 clamp(1rem, 3vw, 3rem); }`, generous and viewport-proportional. — (`apps/web/test/notes-css.test.tsx`)
 - **13.1490** ✅ `.gn-notes__toc` — the SAME `<aside aria-label="On this page">` case 18.181 already requires present with no note open — is REPURPOSED (owner: "a small floating icon at the left bottom of the screen") from `display: none`/`display: block` above `64rem` to `position: fixed`, bottom-left, `env(safe-area-inset-*)`-aware, `z-index: 30` (`.gn-select__panel`/`.gn-popover`'s own tier — below `.gn-dialog__scrim`/`.gn-sheet__scrim` at 40 and `.gn-toast-layer` at 60, mutation-witnessed by raising it to 50, restored from the committed tree). Wired: `NotesPage`'s `<aside>` now renders `TocLauncher` (13.1479–13.1484) in place of a bare `ReadingTOC` — case 18.225 is AMENDED IN PLACE (id unchanged) to open the launcher before asserting the rail's links, and to assert the launcher BUTTON's absence (not merely the links') for the under-threshold control, since that is the stronger, already-verified `TocLauncher` gate. 18.181's own landmark assertion needed no change: the `<aside>` element carries the name regardless of what renders inside it. — (`apps/web/test/notes-css.test.tsx`, `apps/web/test/notes-page.test.tsx`)
+
+## Create ticket at the bottom of every creatable board column (spec R2, 2026-12-11)
+
+*Block `13.2400`–`13.2409`. Amends the empty column's own button (`13.1431`, `13.1432`, `23.195`, `13.1162`): the empty column keeps its copy, and its Create control is now the shared bottom one, so those cases still hold unchanged in their assertions; `13.1409`'s button counts rose by the non-empty creatable columns.*
+
+- **13.2400** ✅ A creatable column HOLDING tickets ends with "Create ticket in <state>" after its card list, and each click passes that column's own `{ workflowId, stateId }`. Kills: control missing on a non-empty column; wrong stateId. — `packages/app-core/test/views/board-column-create.test.tsx`
+- **13.2401** ✅ An empty creatable column keeps "No tickets in this column." and has exactly ONE create control. — `packages/app-core/test/views/board-column-create.test.tsx`
+- **13.2402** ✅ A column with `creatable: false` shows no control, empty or holding tickets; a creatable sibling in the same render still does. Kills: control shown on a non-creatable column. — `packages/app-core/test/views/board-column-create.test.tsx`
+- **13.2403** ✅ A TERMINAL column follows the `creatable` flag (true gets the control, false does not), never its category. — `packages/app-core/test/views/board-column-create.test.tsx`
+- **13.2404** ✅ `ColumnCreateButton` renders nothing without a handler or when not creatable, is named "Create ticket in <state>", is reached by Tab and fires on Enter. — `packages/app-core/test/views/board-column-create.test.tsx`
+- **13.2405** 🟡 Phone layout and 44 px target measured in a real browser. Owner/headed check: not measured in this run.
+
