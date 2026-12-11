@@ -1,7 +1,8 @@
 'use client';
 
-import { flowSummary, legendOf, ticketsInFlowLabel, type LegendItem } from '@gisik-nokma/app-core/workflow-graph';
+import { flowSummary, legendOf, SHOW_NOTES_LABEL, ticketsInFlowLabel, type LegendItem } from '@gisik-nokma/app-core/workflow-graph';
 import type { FlowRead } from '@gisik-nokma/domain';
+import { Switch } from '@gisik-nokma/ui';
 
 const GLYPH: Record<Exclude<LegendItem['kind'], 'status'>, string> = { waits: '⋂', draft: '', note: '', 'not-taken': '', loop: '↺' };
 
@@ -9,7 +10,7 @@ const GLYPH: Record<Exclude<LegendItem['kind'], 'status'>, string> = { waits: '�
  * The strip above the canvas (FL-4, WG-6): the two link counts, the legend of THIS flow, and the ticket count. A status in the
  * legend carries its NAME next to its dot, as on the cards, so a colour is never the only way to read it (WG-10).
  */
-export function FlowHeader({ read, showNotes, onShowNeighbours }: { read: FlowRead; showNotes: boolean; onShowNeighbours: () => void }) {
+export function FlowHeader({ read, showNotes, onShowNotes, onShowNeighbours }: { read: FlowRead; showNotes: boolean; onShowNotes: (on: boolean) => void; onShowNeighbours: () => void }) {
   const summary = flowSummary(read);
   const legend = legendOf(read, showNotes);
   return (
@@ -22,6 +23,11 @@ export function FlowHeader({ read, showNotes, onShowNeighbours }: { read: FlowRe
           {summary.blocks > 0 ? (
             <li className="gn-wf-chip gn-wf-chip--blocks">
               Blocks <strong>{summary.blocks}</strong>
+            </li>
+          ) : null}
+          {summary.notes > 0 ? (
+            <li className="gn-wf-chip gn-wf-chip--notes">
+              Notes <strong>{summary.notes}</strong>
             </li>
           ) : null}
         </ul>
@@ -39,6 +45,11 @@ export function FlowHeader({ read, showNotes, onShowNeighbours }: { read: FlowRe
             </li>
           ))}
         </ul>
+        {summary.notes > 0 ? (
+          <Switch checked={showNotes} onChange={onShowNotes}>
+            {SHOW_NOTES_LABEL}
+          </Switch>
+        ) : null}
         <p className="gn-wf-count">{ticketsInFlowLabel(summary.tickets)}</p>
       </div>
       {read.truncated ? (

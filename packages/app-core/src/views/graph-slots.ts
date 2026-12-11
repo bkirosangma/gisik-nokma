@@ -16,8 +16,12 @@ export type GraphSlotProps = {
   selected: string | null;
   onSelect: (id: string | null) => void;
   onOpenTicket?: (id: string) => void;
-  /** Return the sheet to Details, where the Links section is (the phone's way to add a next step). */
-  onShowLinks: () => void;
+  /**
+   * Return the sheet to Details, where the Links section is (the phone's way to add a next step). With `{ section: 'notes' }`
+   * the sheet also scrolls the Notes section of `ticketId` (default: its own ticket) into view once that ticket's Details tab
+   * has drawn it: the "+N notes" block (spec WG-7; planner ruling 2026-10-04: T10-Q1). Every caller that passes nothing is unchanged.
+   */
+  onShowLinks: (open?: { section: 'notes'; ticketId?: string }) => void;
   /**
    * The Timeline view's tray action (`Add dates`, `Add an estimate`): bring the sheet to the field. This ticket's own field is focused on
    * Details; another ticket of the flow is opened in its own sheet (`onOpenTicket`), which is where its fields are. Absent in a host with no sheet.

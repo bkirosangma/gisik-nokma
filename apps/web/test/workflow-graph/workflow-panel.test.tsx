@@ -3,14 +3,16 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { decisionRead } from '@gisik-nokma/app-core/workflow-graph/testing';
+import { centreOfNote, tapAt } from './support.js';
 import { Providers } from '../../src/providers.js';
 import { WorkflowPanel } from '../../src/workflow-graph/workflow-panel.js';
 import { stubServices } from '../helpers/stub-services.js';
 
 const dispose = vi.fn();
+const push = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   useParams: () => ({ workspaceId: 'w1' }),
   usePathname: () => '/w/w1',
   useSearchParams: () => new URLSearchParams(),
@@ -58,5 +60,18 @@ describe('29.262 the panel reads the ticket\'s flow and hands it to the view', (
     await waitFor(() => expect(container.querySelectorAll('.gn-flow-node')).toHaveLength(8));
     expect(getFlow).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('29.274 Open note on a selected note goes to the note\'s own page', async () => {
+    const getFlow = vi.fn(async () => decisionRead());
+    const { container } = render(
+      <Providers services={stubServices({ getFlow })}>
+        <WorkflowPanel {...props} />
+      </Providers>,
+    );
+    await waitFor(() => expect(container.querySelectorAll('.gn-flow-node')).toHaveLength(8));
+    tapAt(container, centreOfNote(container, 'n2', 'A'), 1000);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open note' }));
+    expect(push).toHaveBeenCalledWith('/notes/n2');
   });
 });
