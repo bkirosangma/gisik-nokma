@@ -353,7 +353,7 @@ That is how the board works on a phone: one column at a time, chosen from the ro
 refused, the board shows the column the card is in until you close the box, then returns to yours.
 
 **What's the line at the bottom of a card?**
-It says what happened last, in words: *"Moved to Doing by Anselma Marak on 19 Aug"*. Press it and it adds
+It says what happened last, in words: *"Moved to Doing by Anselma Marak on 19 Aug"* (for a ticket that was created straight into its state it starts "Created in" instead of "Moved to"). Press it and it adds
 the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact
 that just floats there.
 

@@ -2114,7 +2114,7 @@ const BoardCardSlot = memo(function BoardCardSlot({
 
 /**
  * A card never renders a state as a standing fact. It says what happened — "Moved to
- * Doing by Anselma Marak on 19 Aug" (UX fixes T7, audit BRD-03; it was a "who · when" placeholder) — through
+ * Doing by Anselma Marak on 19 Aug", or "Created in Done by …" when the state claim is a creation (`via`) (UX fixes T7, audit BRD-03; it was a "who · when" placeholder) — through
  * `formatCardProvenance`, which is the module that knows a nameless claim still names its actor
  * and that every instant this product shows goes through the domain's one `formatIstInstant`.
  * Pressing the line unfolds it to the same sentence with the year. Inlining either half here

@@ -143,7 +143,12 @@ export async function foldTicketHead(
     // all, so the state claim does; and the assignment claim is on no part of
     // the state.
     if (env.type === 'ticket.created' || env.type === 'ticket.transitioned' || env.type === 'ticket.published') {
-      stateClaim = { actorId: env.actorId, clientTime: env.clientTime, serverTime: env.serverTime };
+      stateClaim = {
+        actorId: env.actorId,
+        clientTime: env.clientTime,
+        serverTime: env.serverTime,
+        via: env.type === 'ticket.transitioned' ? 'moved' : 'created',
+      };
     }
     if (env.type === 'ticket.assigned') {
       assignedClaim = { actorId: env.actorId, clientTime: env.clientTime, serverTime: env.serverTime };
