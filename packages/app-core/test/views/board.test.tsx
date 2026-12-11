@@ -1295,8 +1295,8 @@ describe('V1 the empty board never instructs an action it cannot offer', () => {
     // Both affordances: the banner's, and the empty COLUMN's own "Create ticket".
     expect(screen.getByRole('button', { name: 'Create ticket' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Create ticket in / })).toBeInTheDocument();
-    // And the glyph accompanies the control rather than replacing one.
-    expect(document.querySelector('.gn-board__column-empty-icon')).not.toBeNull();
+    // R2 (2026-12-11): the column's bottom control carries its own plus, so the decorative disc is gone (no two stacked plus signs).
+    expect(document.querySelector('.gn-board__column-empty-icon')).toBeNull();
   });
 
   it('22.245 the empty board\'s Create ticket carries the same plus icon as the header Create buttons and stays quiet, not primary', () => {

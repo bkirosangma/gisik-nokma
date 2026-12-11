@@ -2091,7 +2091,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " carries the plus sign too, and inside an empty column on the Board (that one is a plainer button under a plus sign, and says "
+                      "text": " carries the plus sign too, and at the bottom of every Board column that can take a new ticket, whether or not the column already holds tickets (that one is a plainer button with a plus sign, and says "
                     },
                     {
                       "kind": "bold",
@@ -3309,7 +3309,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " in an empty column on the Board, which starts the ticket in THAT state instead (see \"Starting status\" below)."
+                      "text": " at the bottom of a column on the Board, which starts the ticket in THAT state instead (see \"Starting status\" below)."
                     }
                   ],
                   [
