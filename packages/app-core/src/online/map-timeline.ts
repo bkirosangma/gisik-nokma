@@ -28,7 +28,8 @@ const day = (v: unknown, path: string): string => {
 };
 function segment(raw: unknown, path: string): TimelineSegment {
   const r = asRecord(raw, path);
-  return { start: day(r['start'], `${path}.start`), end: day(r['end'], `${path}.end`), pass: asNumber(r['pass'], `${path}.pass`), type: oneOf(r['type'], SEGMENT_TYPES, `${path}.type`) };
+  const out: TimelineSegment = { start: day(r['start'], `${path}.start`), end: day(r['end'], `${path}.end`), pass: asNumber(r['pass'], `${path}.pass`), type: oneOf(r['type'], SEGMENT_TYPES, `${path}.type`) };
+  return typeof r['earlier'] === 'number' ? { ...out, earlier: r['earlier'] } : out;
 }
 /**
  * The resolution AS SERVED (`TimelineResolution`): a Decision this viewer cannot see arrives with `decisionTicketId: null` and NO `outcome` key

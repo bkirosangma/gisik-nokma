@@ -40,3 +40,10 @@ export async function rawEvents(w: DoorWorld, who: Caller, events: Array<{ entit
   });
   return res.json<{ results: Array<{ status: string; rule?: string; reason?: string }> }>().results;
 }
+
+/** The terminal states one declared edge from the ticket's current state (spec §14 :795), read through the tools: a seed that differs fails here with a message, not as a timeout in `until`. */
+export const reachableTerminals = async (w: DoorWorld, ticketId: string): Promise<string[]> => {
+  const t = (await ok(w, w.owner, 'get_ticket', { workspaceId: w.workspaceId, ticketId })) as { ticketState: { stateId: string; workflowId: string } };
+  const { workflow } = (await ok(w, w.owner, 'list_workflows', { workspaceId: w.workspaceId, workflowId: t.ticketState.workflowId })) as { workflow: { states: Array<{ id: string; category: string }>; transitions: Array<{ from: string; to: string }> } };
+  return workflow.states.filter((st) => st.category === 'terminal' && workflow.transitions.some((e) => (e.from === t.ticketState.stateId || e.from === '*') && e.to === st.id)).map((st) => st.id);
+};

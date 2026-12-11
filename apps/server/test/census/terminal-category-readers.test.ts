@@ -53,7 +53,7 @@ export const TERMINAL_READERS: Record<string, Reader> = {
   'packages/rule-engine/src/checks/workflow-rebind.ts': 'definition',
   'packages/rule-engine/src/workflow-defined.ts': 'definition',
   'packages/ui/src/components/chip.tsx': 'definition',
-  // invariant (21)
+  // invariant (22)
   'apps/server/src/auto-close/sweep.ts': 'invariant',
   // wtg2 T14: the sweep's candidate SELECT reads a source's terminal CATEGORY as "finished" (AP-1), a superset whose Not-taken
   // sources the promotion rule then drops (AP-3), so it is not on T17's done-meaning work list. T16's settle half reads a Decision's
@@ -81,6 +81,8 @@ export const TERMINAL_READERS: Record<string, Reader> = {
   'packages/domain/src/flow/periods.ts': 'invariant',
   'packages/domain/src/flow/settle.ts': 'invariant', // wtg2 T15: a finished ticket keeps its work; a Not-taken one is told apart by `notTaken`, not by the category
   'packages/domain/src/ticket-state.ts': 'invariant',
+  // wtg5 T4: `resolve_decision` finishes a Decision only into a TERMINAL state one declared edge away, and does not finish one that is terminal already.
+  'packages/mcp-server/src/tools/flow-tools.ts': 'invariant',
   'packages/rule-engine/src/checks/close.ts': 'invariant',
   // wtg2 T8: the flow parks a Not-taken ticket in the FIRST terminal state and never passes over a finished one (PS-8, PS-11).
   'packages/rule-engine/src/checks/flow-cause.ts': 'invariant',

@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { newUlid } from '@gisik-nokma/domain';
 import type { FastifyInstance } from 'fastify';
+import type { BuildTestAppOverrides } from '../../helpers/app.js';
 import { buildOAuthApp, hostedToken } from '../../helpers/oauth.js';
 import type { TestDatabase } from '../../helpers/db.js';
 import { signInWithPhone } from '../../helpers/session.js';
@@ -34,8 +35,9 @@ export async function callTool(app: FastifyInstance, token: string, name: string
 }
 
 /** An owner, a plain member (on the project), a signed-in stranger; one project, two tickets, the owner's comment, a private and a workspace note. */
-export async function buildDoorWorld(db: TestDatabase, phoneTail: string): Promise<DoorWorld> {
-  const { app, otp } = buildOAuthApp(db);
+/** `overrides.settler: true` runs the flow's settle cascade (Graph Part 3 T16) behind the app, as in production; absent, no cascade runs. */
+export async function buildDoorWorld(db: TestDatabase, phoneTail: string, overrides: BuildTestAppOverrides = {}): Promise<DoorWorld> {
+  const { app, otp } = buildOAuthApp(db, overrides);
   await app.ready();
   const person = async (n: number): Promise<Caller> => {
     const u = await signInWithPhone(app, otp, `+9111000${phoneTail}${n}`);

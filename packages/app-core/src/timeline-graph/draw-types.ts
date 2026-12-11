@@ -9,7 +9,8 @@ export type View = Bounds;
  */
 export type PinCounts = { notes: number; attachments: number };
 
-export type BarStyle = 'done' | 'active' | 'planned' | 'ghost';
+/** `notTaken`: a worked Not-taken ticket's bars (D-W4-11): muted fill, dashed edge, never `opacity` below 1. */
+export type BarStyle = 'done' | 'active' | 'planned' | 'ghost' | 'notTaken';
 /** `dim`: drawn at the emphasis opacity (Home's lit set, HM-2, and the selected flow, HM-4). Never set on text that must keep 4.5:1 by itself (ghosts, Not taken). */
 type Base = { id: string; b: Bounds; z: number; dim?: boolean };
 
@@ -35,6 +36,8 @@ export type DrawBar = Base & {
   /** A bar too narrow for its key shows the key AFTER the bar; a pin that does not fit inside the bar's end follows the key (TG-11). */
   keyOutside: boolean;
   pinAt: 'inside' | 'after-key' | null;
+  /** The hover text: a Not-taken bar's sentence, a reopened ticket's per-period sentence (TG-9); null shows none. */
+  tooltip?: string | null;
   ariaLabel: string;
 };
 export type DrawDiamond = Base & {
@@ -44,11 +47,14 @@ export type DrawDiamond = Base & {
   key: string | null;
   title: string;
   mark: 'done' | 'active' | null;
-  revised: boolean;
+  /** PS-6's sentence when the Decision's CURRENT pass was revised; null shows no mark. */
+  revised: string | null;
   pin: PinCounts | null;
   draft: boolean;
   ariaLabel: string;
 };
+/** A never-started Not-taken ticket: a 6 px mark on its close day with the key and chip after it (TG-10). */
+export type DrawStub = Base & { kind: 'stub'; ticketId: string; key: string | null; title: string; chip: string; tooltip: string; ariaLabel: string };
 /** The thin line across a gap between two work periods of one ticket (TG-9). */
 export type DrawConnector = Base & { kind: 'connector'; ticketId: string; dashed: boolean };
 export type DrawEdge = Base & {
@@ -65,4 +71,4 @@ export type DrawHeading = Base & { kind: 'heading'; text: string; sticky: boolea
 export type DrawStrip = Base & { kind: 'strip'; text: string };
 export type DrawToday = Base & { kind: 'today'; text: string };
 export type DrawWeekend = Base & { kind: 'weekend' };
-export type Draw = DrawBar | DrawDiamond | DrawConnector | DrawEdge | DrawHeading | DrawStrip | DrawToday | DrawWeekend;
+export type Draw = DrawBar | DrawDiamond | DrawStub | DrawConnector | DrawEdge | DrawHeading | DrawStrip | DrawToday | DrawWeekend;

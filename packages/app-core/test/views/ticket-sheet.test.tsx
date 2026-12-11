@@ -6292,4 +6292,68 @@ describe('the Graph tab (Workflow and Timeline graphs, Part 3 SH-1 to SH-5)', ()
       blocked.mockRestore();
     }
   });
+
+  const Timeline = (props: GraphSlotProps) => (
+    <div>
+      <p>timeline view</p>
+      <span data-testid="tl-selected">{props.selected ?? 'none'}</span>
+      <button type="button" onClick={() => props.onSelect('t-9')}>pick bar</button>
+      <button type="button" onClick={() => props.onOpenField?.(TICKET, 'dates')}>add own dates</button>
+      <button type="button" onClick={() => props.onOpenField?.(TICKET, 'estimate')}>add own estimate</button>
+      <button type="button" onClick={() => props.onOpenField?.('t-other', 'dates')}>add other dates</button>
+    </div>
+  );
+
+  it('29.313 the switch lists Timeline exactly when timelineGraphSlot is mounted, after Workflow; the selected node is shared with Workflow; control: without the slot there is no Timeline option', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(within(screen.getByRole('tablist', { name: 'Graph views' })).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow']);
+    cleanup();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge, timelineGraphSlot: Timeline });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    const views = screen.getByRole('tablist', { name: 'Graph views' });
+    expect(within(views).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow', 'Timeline']);
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'pick node' }));
+    await userEvent.click(within(views).getByRole('tab', { name: 'Timeline' }));
+    expect(screen.getByTestId('tl-selected')).toHaveTextContent('t-9'); // chosen in Workflow, read in Timeline
+    await userEvent.click(screen.getByRole('button', { name: 'pick bar' }));
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    expect(screen.getByTestId('wf-selected')).toHaveTextContent('t-9');
+    expect(window.localStorage.getItem('gn.graph.view')).toBe('workflow');
+  });
+
+  it('29.313 the Timeline slot alone makes the Graph tab (no inner switch); control: no slot, no tab', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { timelineGraphSlot: Timeline });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('timeline view')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Graph views' })).toBeNull();
+  });
+
+  it("29.322 a tray action on this ticket returns to Details and focuses the field; on another ticket it opens that ticket's sheet instead", async () => {
+    window.localStorage.setItem('gn.graph.view', 'timeline');
+    const read = ticketRead();
+    const onOpenTicket = vi.fn();
+    renderSheet(read, sheetSource(read), { timelineGraphSlot: Timeline, onOpenTicket });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add own dates' }));
+    expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveFocus());
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add own estimate' }));
+    await waitFor(() => expect(screen.getByLabelText('Estimate (days)')).toHaveFocus());
+    expect(onOpenTicket).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add other dates' }));
+    expect(onOpenTicket).toHaveBeenCalledWith('t-other'); // the other ticket's fields are in ITS sheet
+    expect(screen.getByRole('tab', { name: 'Graph', selected: true })).toBeInTheDocument(); // this sheet stays where it was
+  });
 });
