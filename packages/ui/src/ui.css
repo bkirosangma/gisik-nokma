@@ -10167,6 +10167,8 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-panel { flex: 1 1 0; min-height: 320px; background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-card); }
 /* In the sheet's Graph tab the column has no height of its own to share, so the panel claims a share of the viewport (floor 320 px). */
 .gn-ticket-sheet__graph .gn-tlg-panel { min-height: clamp(320px, 60vh, 640px); }
+/* CI run 48874000175 (case 29.479): the Graph tab's column has NO definite height, and the shipped (minified) CSS writes the panel's `flex: 1 1 0` as `flex:1 1` (a `0%` basis; the built chunk was read), a basis that a percentage against an indefinite height turns into `content`. The panel then grew to its whole canvas (9,890 px on a phone with a year-long axis), the sheet body scrolled in its place and the canvas outgrew what a phone can paint. The shell is bounded here with a DEFINITE height (the panel's `0%` then resolves against it, and the panel is the scroller). Home's own `.gn-home__tl` bounds its shell the same way; the Workflow graph tab does not use `.gn-tlg`. */
+.gn-ticket-sheet__graph .gn-tlg { flex: 0 0 auto; height: clamp(34rem, 85vh, 68rem); }
 .gn-tlg-panel:focus-visible { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
 .gn-tlg-bar[data-draft='true'] { border: 1px dashed var(--gn-text-inverted); }
 .gn-tlg-mark { margin-right: 2px; }

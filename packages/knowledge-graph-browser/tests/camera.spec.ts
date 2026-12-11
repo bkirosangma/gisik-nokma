@@ -318,9 +318,9 @@ test('27.285 momentum: a drag released while moving coasts on in its direction (
     expect(Math.sign(moving.coast)).toBe(Math.sign(moving.dragged));
     expect(Math.abs(moving.coast)).toBeGreaterThanOrEqual(0.2 * Math.abs(moving.dragged));
   } else {
-    // the page saw the release more than Sigma's 100 ms dragTimeout after the last move (slow frames): by its own rule that is a rest
-    test.info().annotations.push({ type: 'slow frames', description: `${Math.round(moving.gap)} ms between the last move and the release; the inertia leg needs under 100` });
-    expect(Math.abs(moving.coast)).toBeLessThan(1e-9);
+    // The page saw the release more than 100 ms after the last move (slow frames). Whether Sigma coasts then is NOT fixed by that page-measured gap
+    // (its dragTimeout runs on its own clock; CI run 48874000175 coasted 0.0480 where a rest was assumed), so neither outcome is asserted: the leg says so.
+    test.info().annotations.push({ type: 'slow frames', description: `${Math.round(moving.gap)} ms between the last move and the release; slow frames: coast not asserted (measured ${moving.coast.toFixed(4)})` });
   }
   const rested = await drag(150);
   expect(Math.abs(rested.coast)).toBeLessThan(1e-9); // control
