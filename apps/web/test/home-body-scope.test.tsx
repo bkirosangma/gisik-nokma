@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceRef } from '@gisik-nokma/app-core';
+import type { ScopeArg } from '@gisik-nokma/app-core/timeline-graph';
 import type { HomeSummaryResponse, TimelineEntry, TimelineIndexResponse } from '@gisik-nokma/domain';
 import { Providers, resetLastKnownUser } from '../src/providers.js';
 import { eventFrame, frameBus } from './helpers/home-summary.js';
@@ -61,7 +62,7 @@ const BOTH = [entry('ta', 'ws_a', 'pa1', '2026-10-01', '2026-10-02'), entry('tb'
 function setup(opts: { summaryAnswer?: () => Promise<HomeSummaryResponse | null>; indexAnswer?: () => Promise<TimelineIndexResponse | null>; rows?: WorkspaceRef[] | null } = {}) {
   h.rows = opts.rows === undefined ? [A, B] : opts.rows;
   const bus = frameBus();
-  const getHomeSummary = vi.fn(opts.summaryAnswer ?? (async () => summary({ ws_a: 5, ws_b: 5 })));
+  const getHomeSummary = vi.fn<(scope: ScopeArg) => Promise<HomeSummaryResponse | null>>(opts.summaryAnswer ?? (async () => summary({ ws_a: 5, ws_b: 5 })));
   const getTimelineIndex = vi.fn(opts.indexAnswer ?? (async () => index({ ws_a: 5, ws_b: 5 }, BOTH)));
   const getTimelineChunk = vi.fn(async () => ({ items: [], nextCursor: null }));
   const services = stubServices(
