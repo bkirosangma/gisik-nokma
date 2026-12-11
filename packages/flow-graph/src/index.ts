@@ -8,3 +8,6 @@ export { BLOCK, decisionBlock, layoutNode, ticketBlock, wrapLines, type TextMeas
 export type * from './scene/types.js';
 export { buildScene, layoutInputOf, edgeLabelText, PILL, type SceneContext } from './scene/build-scene.js';
 export { roundedPath } from './scene/geometry.js';
+export { FlowStage, GLIDE_MS, type FlowCamera, type StageEvents, type StageOptions } from './render/stage.js';
+export { fitCamera, centreCamera, isVisible, ZOOM, type Camera } from './render/fit.js';
+export { pickAt, nodeAt, handleRect, type Pick } from './render/pick.js';

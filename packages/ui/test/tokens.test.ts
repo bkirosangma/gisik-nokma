@@ -1536,8 +1536,8 @@ describe('Step 2c-1 (2026-09-18) — the refreshed export token layer', () => {
     // No two rows share a pair: a duplicate is a row that guards nothing new but inflates the count below (UX fixes T1
     // fix 1). Asserted BEFORE the count so a re-added copy fails here, by name, and not only as a number that moved.
     expect(new Set(CONTRAST_PAIRS.map((pair) => `${pair.fg}|${pair.bg}`)).size, 'duplicate fg|bg rows').toBe(CONTRAST_PAIRS.length);
-    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52, plus one: textMuted on timelineWeekend (Workflow and Timeline graphs Part 1 T9, 29.104), plus WTG Part 4 T2's three (29.303), plus the Knowledge Graph's 18 (27.257: eight edge roles on two surfaces, text on two concept fills), plus `warning` on `surfaceRaised` (Home's Past due edge, 27.635), plus the Workflow graph's 14 (29.250: four lines on the canvas and on surfaceRaised, two lines on their fills, text and textMuted on the two fills).
-    expect(CONTRAST_PAIRS.length).toBe(89);
+    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52, plus one: textMuted on timelineWeekend (Workflow and Timeline graphs Part 1 T9, 29.104), plus WTG Part 4 T2's three (29.303), plus the Knowledge Graph's 18 (27.257: eight edge roles on two surfaces, text on two concept fills), plus `warning` on `surfaceRaised` (Home's Past due edge, 27.635), plus the Workflow graph's 14 (29.250: four lines on the canvas and on surfaceRaised, two lines on their fills, text and textMuted on the two fills), plus the stage's two (29.251: `focusRing` and `accent` on `flowCanvas`).
+    expect(CONTRAST_PAIRS.length).toBe(91);
     // And no minimum sits below the floor these rows exist to state, so
     // "re-cleared" cannot have been reached by relaxing a bar to meet a result.
     expect(CONTRAST_PAIRS.every((pair) => pair.minimum >= 3)).toBe(true);
@@ -2565,5 +2565,45 @@ describe('the Workflow graph colours', () => {
     for (const fg of ['text', 'textMuted']) for (const bg of ['flowNoteFill', 'flowNotTakenFill']) expect(has(fg, bg, 4.5), `${fg} on ${bg}`).toBe(true);
     expect(has('flowCanvas', 'surface', 3)).toBe(false);
     for (const theme of THEME_NAMES) expect(colorOf(theme, 'flowNotTakenFill')).not.toBe(colorOf(theme, 'flowCanvas'));
+  });
+});
+
+describe('29.319 the Timeline graph bar bindings (WTG Part 4 T5)', () => {
+  // `ui.css` binds a bar's fill to the state-chip colours and its mark and text to `textInverted`: done is the terminal category,
+  // in progress the active one, not started the open one (T2's block, which the legend swatches copy). Status is never colour alone
+  // (the marks carry it, 29.319 in the scene), and these are the two numbers that make the colour itself legible on the canvas.
+  const FILLS = ['categoryTerminal', 'categoryActive', 'categoryOpen'] as const;
+  it('29.319 each fill is >= 3:1 against the canvas (surface) and textInverted is >= 4.5:1 on it, in light and dark for hig, minimal and neo', () => {
+    let checked = 0;
+    for (const style of STYLE_NAMES) {
+      for (const theme of THEME_NAMES) {
+        for (const fill of FILLS) {
+          checked += 2;
+          expect(contrastRatio(colorOf(theme, fill, style), colorOf(theme, 'surface', style)), `${style}/${theme}: ${fill} on surface`).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(colorOf(theme, 'textInverted', style), colorOf(theme, fill, style)), `${style}/${theme}: textInverted on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    expect(checked).toBe(36);
+    // control: the bar CSS names exactly these roles (a bar rebound to a role this test does not read would pass above and look wrong)
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    for (const [style, role] of [['done', 'terminal'], ['active', 'active'], ['planned', 'open']] as const) {
+      expect(css).toContain(`.gn-tlg-bar[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+      expect(css).toContain(`.gn-tlg-swatch[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+    }
+    // control: the measurement can fail (a pale fill under white text is below the bar)
+    expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
+  });
+});
+
+describe('29.323 the Timeline view\'s standalone controls reach 44 px (WTG Part 4 T5 FIX 1)', () => {
+  it('29.323 the Planned vs actual switch and the phone tray disclosure are min-height 44px; control: the rule reader finds both', () => {
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    const rule = (selector: string): string => {
+      const at = css.indexOf(`\n${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    for (const selector of ['.gn-tlg-switch', 'button.gn-tlg-tray-head']) expect(rule(selector), selector).toContain('min-height: 44px');
   });
 });

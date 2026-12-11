@@ -138,6 +138,25 @@ describe('29.256 the Graph tab on a draft', () => {
   });
 });
 
+describe('29.313 the Timeline view on a draft', () => {
+  it('29.313 a draft keeps the Timeline view (its author sees their draft in the flow) beside Workflow, and loses only Knowledge; a sheet with only Timeline still has the Graph tab', async () => {
+    const Workflow: GraphSlotComponent = () => <p>workflow view</p>;
+    const Knowledge: GraphSlotComponent = () => <p>knowledge view</p>;
+    const Timeline: GraphSlotComponent = () => <p>timeline view</p>;
+    window.localStorage.setItem('gn.graph.view', 'knowledge');
+    renderSheet(source({ getTicket: async () => draftRead() }), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge, timelineGraphSlot: Timeline });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Graph' }));
+    expect(within(screen.getByRole('tablist', { name: 'Graph views' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Workflow', 'Timeline']);
+    expect(screen.queryByText('knowledge view')).toBeNull();
+    cleanup();
+    window.localStorage.setItem('gn.graph.view', 'timeline');
+    renderSheet(source({ getTicket: async () => draftRead() }), { timelineGraphSlot: Timeline });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('timeline view')).toBeInTheDocument();
+    window.localStorage.removeItem('gn.graph.view');
+  });
+});
+
 describe('28.172 tabs and comments', () => {
   it('28.172 a draft has Details and Attachments and offers no comment composer', async () => {
     renderSheet(source({ getTicket: async () => draftRead() }));

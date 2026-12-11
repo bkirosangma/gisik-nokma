@@ -68,3 +68,40 @@ describe('29.303 attachDriver: the window the painter mounts', () => {
     expect(fc.pending()).toBe(0); // destroyed: the adapter no longer listens, no frame is asked for
   });
 });
+
+describe('29.314 the adapter zooms on its own and the bridge says so', () => {
+  it("29.314 Ctrl + wheel reports the new scale once through onScale; a plain wheel, a scroll and an unsubscribed listener report nothing", () => {
+    const fc = fakeClock();
+    const el = scroller();
+    const w = attachDriver(el, { quantisePx: 256, firstDay: 20_000, ppd: 24, extentDays: () => 1_100, clock: fc.clock });
+    const scales: number[] = [];
+    const off = w.onScale((s) => scales.push(s));
+    scrollTo(el, fc, 100, 0);
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); // no Ctrl: the platform scrolls
+    fc.advance(64);
+    expect(scales).toEqual([]); // control: scrolling and a plain wheel never change the scale
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: -50, ctrlKey: true, bubbles: true, cancelable: true }));
+    fc.advance(64);
+    expect(scales).toHaveLength(1);
+    expect(scales[0]).toBeGreaterThan(24);
+    expect(w.driver.scale()).toBe(scales[0]);
+    off();
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: -50, ctrlKey: true, bubbles: true, cancelable: true }));
+    fc.advance(64);
+    expect(scales).toHaveLength(1);
+    w.destroy();
+  });
+  it('29.314 the Y axis (a phone) reads time from the vertical scroll and the native axis from the horizontal one', () => {
+    const fc = fakeClock();
+    const el = scroller();
+    const w = attachDriver(el, { axis: 'y', quantisePx: 256, firstDay: 20_000, ppd: 24, extentDays: () => 1_100, clock: fc.clock });
+    expect(w.current()).toEqual({ x0: 0, x1: 1_024, y0: 0, y1: 512 });
+    el.scrollLeft = 300;
+    el.scrollTop = 600;
+    el.dispatchEvent(new Event('scroll'));
+    fc.advance(32);
+    expect(w.current()).toEqual({ x0: 256, x1: 1_536, y0: 512, y1: 1_024 }); // x is the native scrollLeft, y the day axis (600 px)
+    expect(w.driver.offset()).toBe(20_000 + 600 / 24);
+    w.destroy();
+  });
+});

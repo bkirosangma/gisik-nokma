@@ -12861,7 +12861,196 @@ export const HELP_CONTENT: HelpContent = [
                       "kind": "text",
                       "text": ". The panel widens for it. The ticket is in the middle."
                     }
-                  ],
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A switch under the tabs, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Graph views"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", chooses what the panel shows: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workflow"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". The ticket you pick in one is still picked when you change to another. A draft has no Knowledge view, because a draft is not in the Knowledge Graph."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after another touches it. A thin line marks today. A bar that is done carries a tick and the word "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Done"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", one in progress a triangle and "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "In progress"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", and one not started has no mark and reads "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not started"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", so colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", with the number of passes when there were several). The chip at the right of the bar above the chart counts the arrows ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "3 links"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ")."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Above the chart, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Today"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " brings today into view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Day"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Week"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Month"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " zoom (the chart keeps the day you were looking at under the same spot), and the switch "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Planned vs actual"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " adds, behind the real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys. Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Not on the timeline yet\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add dates"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add an estimate"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " takes you to that field, and a ticket that a Decision's outcome leads to says which Decision and which outcome (for example, "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Reached when GN-151 Client decides chooses Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "). On a phone time runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it, and the "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not on the timeline yet"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " list is a drawer at the bottom."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
                   [
                     {
                       "kind": "bold",
