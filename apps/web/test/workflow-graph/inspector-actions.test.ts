@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { readEdge, readNode, readOf } from '@gisik-nokma/app-core/workflow-graph/testing';
 import { makeSubmittedFactory } from '@gisik-nokma/app-core';
