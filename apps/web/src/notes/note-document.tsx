@@ -8,6 +8,7 @@ import { TicketEditorSlot, exportMarkdown, prefetchEditor, uploadAttachmentHttp 
 import { GraphPanel } from '../knowledge-graph/graph-panel.js';
 import { TicketGraphTab } from '../knowledge-graph/ticket-graph-tab.js';
 import { TicketWorkflowTab } from '../workflow-graph/ticket-workflow-tab.js';
+import { TicketTimelineTab } from '../timeline-graph/ticket-timeline-tab.js';
 import { Button, Sheet } from '@gisik-nokma/ui';
 import { kgNodeId } from '@gisik-nokma/knowledge-graph/ids';
 import {
@@ -972,6 +973,7 @@ function NoteDocumentBody({
           knowledgeGraphSlot={TicketGraphTab}
           // Workflow graph, Part 3: the Graph tab's Workflow view
           workflowGraphSlot={TicketWorkflowTab}
+          timelineGraphSlot={TicketTimelineTab}
           queryTickets={buildProjectPageQueryTickets(dataSource, note.workspaceId, openTicketProjectId)}
           resolveTicketHref={ticketRefHrefIn(note.workspaceId)}
           workspaceName={workspace?.name ?? null}

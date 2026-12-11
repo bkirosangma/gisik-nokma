@@ -53,6 +53,7 @@ import {
 import { TicketEditorSlot, prefetchEditor, uploadAttachmentHttp } from '../../../../../src/editor-slot.js';
 import { TicketGraphTab } from '../../../../../src/knowledge-graph/ticket-graph-tab.js';
 import { TicketWorkflowTab } from '../../../../../src/workflow-graph/ticket-workflow-tab.js';
+import { TicketTimelineTab } from '../../../../../src/timeline-graph/ticket-timeline-tab.js';
 import {
   Avatar,
   Button,
@@ -3769,6 +3770,7 @@ function ProjectBoard() {
           knowledgeGraphSlot={TicketGraphTab}
           // Workflow graph, Part 3: the Graph tab's Workflow view
           workflowGraphSlot={TicketWorkflowTab}
+          timelineGraphSlot={TicketTimelineTab}
           queryTickets={queryTickets}
           resolveTicketHref={resolveTicketHref}
           /*

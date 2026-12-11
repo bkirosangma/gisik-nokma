@@ -69,9 +69,14 @@ export function TimelinePainter(p: TimelinePainterProps): ReactElement {
       })}
       {edges.length > 0 && (
         <svg className="gn-tlg-edges" width={p.width} height={p.height} aria-hidden="true">
+          <defs>
+            <marker id="gn-tlg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0L10 5L0 10z" className="gn-tlg-arrowhead" />
+            </marker>
+          </defs>
           {edges.map((e) => (
             <g key={e.id} data-draw-id={e.id} data-loop={e.loop} data-kind={e.edgeKind} data-dim={e.dim === true}>
-              <path d={e.d} className="gn-tlg-edge" />
+              <path d={e.d} className="gn-tlg-edge" markerEnd="url(#gn-tlg-arrow)" />
               {e.label !== null && <text x={e.label.x} y={e.label.y} className="gn-tlg-edge-label">{e.label.text}</text>}
             </g>
           ))}
