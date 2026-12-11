@@ -269,9 +269,17 @@ test('29.042 a mouse drag pans as far as the pointer moves while the button is d
   const dragged = () => touch.evaluate(() => (window as unknown as { __dragged: boolean }).__dragged);
   const t0 = await state(touch);
   const cdp = await ctx.newCDPSession(touch);
-  await cdp.send('Input.synthesizeScrollGesture', { x: 450, y: 300, xDistance: -400, yDistance: 0, gestureSourceType: 'touch', speed: 1200 });
-  await touch.waitForTimeout(500);
-  const t1 = await state(touch);
+  // CI run 48837072378 (ubuntu-latest, headless): the swipe moved the canvas by 0. A gesture synthesised before the page's compositor has
+  // taken the scroller is dropped, so wait two frames first, poll for the scroll instead of reading at a fixed 500 ms, and send the same
+  // swipe again if the first was dropped (a scroll that never arrives still fails: the gesture is retried twice, not excused).
+  await touch.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  let t1 = t0;
+  for (let attempt = 0; attempt < 3 && t1.scrollLeft - t0.scrollLeft <= 300; attempt += 1) {
+    await cdp.send('Input.synthesizeScrollGesture', { x: 450, y: 300, xDistance: -400, yDistance: 0, gestureSourceType: 'touch', speed: 1200 });
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 2_500 && (await state(touch)).scrollLeft - t0.scrollLeft <= 300) await touch.waitForTimeout(100);
+    t1 = await state(touch);
+  }
   expect(t1.scrollLeft - t0.scrollLeft).toBeGreaterThan(300);
   expect(await dragged()).toBe(false);
   // control: the same observer on the same page sees a MOUSE drag (begun on the sticky axis, which holds no bar whatever scrolled)
