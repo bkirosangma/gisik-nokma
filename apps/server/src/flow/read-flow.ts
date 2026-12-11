@@ -71,23 +71,24 @@ export async function walkFlow(db: Queryable, args: FlowReadArgs): Promise<FlowW
     ownDrafts.length === 0 ? 'FALSE' : `(t.ticket_id = ANY (${params.add(ownDrafts)}::text[]) AND t.deleted_at IS NULL)`;
   const admitted = `((${LIVE_TICKET_WHERE} AND ${seeable}) OR ${own})`;
   const seed = params.add(seedId);
-  // `comp` stops at link distance FLOW_MAX_RINGS + 1: the old walk went at most that many rings through ADMITTED tickets, and a
-  // path through admitted tickets is never shorter than the link path, so nothing it reached is lost. `UNION` dedupes on (id, depth), so
-  // the CTE holds at most N * (FLOW_MAX_RINGS + 2) rows and `depth` is what stops a cycle (a `prev` column would keep one row per
-  // distinct predecessor: a 30-clique ~27k rows). Depth bounds length, NOT width: a star of N tickets is still O(N) rows, and the
-  // codebase has no statement_timeout pattern for reads, so a very wide component's cost stays linear in its size.
+  // `comp` is the seed's whole link component, ids only, `UNION` on ticket_id: at most N rows (N = the component), about N * degree
+  // link probes, and a cycle cannot loop because a repeated id is dropped. It is NOT depth-bounded on purpose: a depth column makes
+  // `UNION` keep one row per (id, depth), and an A <-> B bounce re-emits every node with a neighbour at every depth, so ordinary flows
+  // would cost ~(FLOW_MAX_RINGS - depth) * N rows, while depth still would not cap width (a star is O(N) either way). A real depth
+  // cap needs a per-ring loop (PL/pgSQL BFS), which is not worth adding. So the read is linear in the size of the seed's link
+  // component, as the old walk was linear in the visible component up to the cap; the in-memory walk below applies the 30-ring and
+  // cap limits to what it returns. The codebase has no statement_timeout pattern for reads.
   const { rows: admittedRows } = await db.query<{ ticket_id: string }>(
-    `WITH RECURSIVE comp(ticket_id, depth) AS (
-       SELECT ${seed}::text, 0
+    `WITH RECURSIVE comp(ticket_id) AS (
+       SELECT ${seed}::text
        UNION
-       SELECT nb.ticket_id, c.depth + 1 FROM comp c CROSS JOIN LATERAL (
+       SELECT nb.ticket_id FROM comp c CROSS JOIN LATERAL (
          SELECT l.target_id AS ticket_id FROM proj_ticket_links l
           WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.source_id = c.ticket_id
          UNION ALL
          SELECT l.source_id FROM proj_ticket_links l
           WHERE l.workspace_id = ${ws} AND l.kind = 'leads_to' AND l.target_id = c.ticket_id
        ) nb
-       WHERE c.depth < ${FLOW_MAX_RINGS + 1}
      )
      SELECT t.ticket_id
        FROM proj_tickets t

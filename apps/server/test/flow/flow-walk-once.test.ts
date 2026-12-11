@@ -102,7 +102,7 @@ beforeAll(async () => {
     ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Long ${i}`, estimate: 1 }), as(tail, 'ticket.link_added', { kind: 'leads_to', targetId: id }));
     tail = id;
   }
-  // A 30-ticket clique: every pair linked once (435 links). Its component read must stay at N * (depth + 1) rows.
+  // A 30-ticket clique: every pair linked once (435 links). Its component read must hold exactly 30 rows.
   const clique = Array.from({ length: 30 }, () => newUlid());
   cliqueRoot = clique[0] as string;
   clique.forEach((id, i) => ev.push(as(id, 'ticket.created', { typeId: 'task', projectId: w.p1, parentId: null, title: `Clique ${i}`, estimate: 1 })));
@@ -233,17 +233,14 @@ describe('29.292 the flow walk resolves the viewer once, not once per ring', () 
     }
   }
 
-  it('29.292 the link-only component read stops at link distance FLOW_MAX_RINGS + 1: a 46-ticket chain holds the rows within 31 links of its end, not 46 tickets deep; control: the read still serves 31 tickets truncated', async () => {
+  it('29.292 the link-only component read yields each ticket of the seed\'s component once: a 46-ticket chain gives 46 ids; control: the read still serves 31 tickets truncated', async () => {
     const read = (await walkFlow(db.pool, ARGS(longRoot, ama))).read;
     expect([read.reached, read.truncated]).toEqual([FLOW_MAX_RINGS + 1, true]);
-    // (id, depth) rows: the ticket k links out is reached at depth k, k + 2, ... up to FLOW_MAX_RINGS + 1.
-    let expected = 0;
-    for (let k = 0; k <= FLOW_MAX_RINGS + 1; k += 1) expected += Math.floor((FLOW_MAX_RINGS + 1 - k) / 2) + 1;
-    expect(await componentRows(longRoot)).toBe(expected);
+    expect(await componentRows(longRoot)).toBe(46);
   });
 
-  it('29.292 the component read dedupes on (ticket, depth): a 30-ticket clique holds at most 30 * (FLOW_MAX_RINGS + 2) rows (a predecessor column kept ~27,000)', async () => {
-    expect(await componentRows(cliqueRoot)).toBeLessThanOrEqual(30 * (FLOW_MAX_RINGS + 2));
+  it('29.292 the component read dedupes on the ticket: a 30-ticket clique (435 links) yields exactly 30 rows, in a cycle-safe read', async () => {
+    expect(await componentRows(cliqueRoot)).toBe(30);
     expect((await walkFlow(db.pool, ARGS(cliqueRoot, ama))).read.reached).toBe(30); // control: the whole clique is read
   });
 });
