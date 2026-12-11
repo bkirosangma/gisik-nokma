@@ -631,7 +631,7 @@ describe('29.369 the sweep settle half', () => {
     } finally {
       spy.mockImplementation(through);
     }
-  });
+  }, 120_000); // 2,004 events filed: over the 30 s default on a loaded Mac (two local gates, 2026-12-11)
 
   it('29.369 (d) each Decision is settled in its own workspace, the row\'s, under its OWN latest choice', async () => {
     await seedSecondWorkspace(db.pool);
