@@ -1103,6 +1103,32 @@ describe('29.056 the view draws and decides a bar at its floored width, written 
 });
 
 /**
+ * 29.478 — the bar's key and title are label text, so they sit at the repo's 12 px floor (`LABEL_FLOOR_PX`,
+ * apps/web/e2e-viewport/type-scale.ts; the stack viewport ratchet measured both at 11 px on /p/:projectId#timeline at 390 px,
+ * CI run 48827048717). The bar keeps its 28 px height: two 12 px lines plus the 2 px paddings.
+ */
+describe('29.478 the timeline bar labels are not under the 12 px label floor', () => {
+  const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+  const value = (body: string, name: string) => new RegExp(`(?:^|;)\\s*${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim();
+  it('29.478 the bar and the outside key are 12 px (the key and title-text inherit the bar), the bar is still 28 px tall with two 12 px lines and 2 px paddings; control: the reader sees a planted 11px', () => {
+    const bar = /^\.gn-timeline__bar \{([^}]*)\}/m.exec(css)?.[1] ?? '';
+    const outside = /^\.gn-timeline__key--outside \{([^}]*)\}/m.exec(css)?.[1] ?? '';
+    expect(value(bar, 'font-size')).toBe('12px');
+    expect(value(outside, 'font-size')).toBe('12px');
+    expect(value(bar, 'height')).toBe('28px');
+    expect(value(bar, 'line-height')).toBe('12px');
+    // no rule on the key or the title text re-sets a smaller size
+    expect(/\.gn-timeline__(?:key|title-text)[^{]*\{[^}]*font-size/.test(css.replace(/\.gn-timeline__key--outside \{[^}]*\}/, ''))).toBe(false);
+    expect(value('font-size: 11px;', 'font-size')).toBe('11px');
+  });
+  it('29.478 the key measure uses the same 12 px the stylesheet draws', () => {
+    const view = readFileSync(join(REPO_ROOT, 'packages/app-core/src/timeline/timeline-view.tsx'), 'utf8');
+    expect(view).toContain("'600 12px system-ui, sans-serif'");
+    expect(view).not.toContain('600 11px');
+  });
+});
+
+/**
  * 29.088 — TV-11: the panel fills the window under its own top edge, 16 px short of the bottom, never below 320 px, and fits
  * again when the window resizes. jsdom lays nothing out (every rect's top is 0) and its window is 768 px tall, so the numbers
  * are literals: 768 - 0 - 16 = 752; the panel's rect stubbed to top 100 (where filters above it would put it) gives

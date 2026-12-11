@@ -61,7 +61,7 @@ describe('29.233 what ELK does, measured, and so what the layout does', () => {
     let worst = 1;
     for (const node of base.nodes) worst = Math.min(worst, stableShare(before, await raw(withLeaf(base, node.id))));
     expect(worst).toBeLessThan(0.9);
-  });
+  }, 120_000); // 15 s on CI's runner against the 20 s default budget (run 48827048717)
 
   it('29.233 ELK wrapping (MULTI_EDGE) drops or bends routes or throws on random flows; the plain strip never does', async () => {
     let wrapped = 0;
@@ -82,20 +82,31 @@ describe('29.233 what ELK does, measured, and so what the layout does', () => {
     }
     expect(plain).toBe(0);
     expect(wrapped).toBeGreaterThan(0);
-  });
+  }, 120_000); // 60 layouts of 40 nodes: about 3 s on the M2 Pro and over 20 s on CI's 2 to 4 core runner (run 48827048717)
 
-  // planner ruling 2026-10-04: T1-Q3 (title matches the 2000 ms leg: a smoke check, not the §13 bar)
-  it('29.233 150 nodes and 200 edges lay out in process inside two seconds (a smoke check; the §13 bar, 250 ms at p95, is the Worker harness\'s)', async () => {
+  // planner ruling 2026-10-04: T1-Q3 (a smoke check, not the §13 bar). The leg is split: the routes are checked on every run, the clock only where
+  // the machine is the one the number was measured on (FLOW_PERF=1, below). CI run 48827048717: this same layout took 8222 ms on a 2 to 4 core
+  // runner (162 ms on the M2 Pro), so a wall-clock bar in the gate measured the runner, not the layout.
+  it('29.233 150 nodes and 200 edges lay out in process: every node and all 200 routes come back drawn', async () => {
     const engine = inProcessEngine();
     const flow = syntheticFlow(150, 200, 3);
-    const started = performance.now();
     const layout = await layoutFlow(engine, flow, options);
-    const ms = performance.now() - started;
-    console.info(`flow-graph: 150 nodes / 200 edges laid out in ${ms.toFixed(0)} ms in process`);
     expect(layout.nodes).toHaveLength(150);
     // `nodes` is mapped from the INPUT, so its length cannot fail; the routes are ELK's answer: all 200, each drawn
     expect(layout.edges).toHaveLength(200);
     expect(layout.edges.filter((e) => e.points.length < 2).map((e) => e.id)).toEqual([]);
+  }, 60_000);
+});
+
+describe('29.233 the in-process smoke clock (FLOW_PERF=1; a LOCAL run)', () => {
+  if (process.env['FLOW_PERF'] === undefined) { it.skip('29.233 150 nodes and 200 edges lay out in process inside two seconds: not measured (set FLOW_PERF=1)', () => undefined); return; } // one visible skipped leg, never a whole suite: the VP_PERF shape of 29.054
+  it('29.233 150 nodes and 200 edges lay out in process inside two seconds (a smoke check; the §13 bar, 250 ms at p95, is the Worker harness\'s)', async () => {
+    const engine = inProcessEngine();
+    const flow = syntheticFlow(150, 200, 3);
+    const started = performance.now();
+    await layoutFlow(engine, flow, options);
+    const ms = performance.now() - started;
+    console.info(`flow-graph: 150 nodes / 200 edges laid out in ${ms.toFixed(0)} ms in process (LOCAL)`);
     expect(ms).toBeLessThan(2000);
-  });
+  }, 60_000);
 });

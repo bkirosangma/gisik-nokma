@@ -195,7 +195,7 @@ function useKeyMeasure(): KeyMeasure {
     const measureWithCanvas = (text: string): number | null => {
       if (context === undefined) {
         context = typeof OffscreenCanvas === 'function' ? (new OffscreenCanvas(1, 1).getContext('2d') as MeasureContext | null) : null;
-        if (context) context.font = '600 11px system-ui, sans-serif';
+        if (context) context.font = '600 12px system-ui, sans-serif';
       }
       return context ? context.measureText(text).width : null;
     };

@@ -6386,7 +6386,8 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
    properties down to its children. A bar is never drawn narrower than its 6 px side paddings: `width` floors at 12 px
    (`MIN_BAR_PX = 2 * BAR_PAD_PX` and `barPx`, packages/viewport/src/pack.ts, ERRATA E11), so the packer reserves the width
    drawn here and the outside key starts from it (29.056 pins both literals). The key is the first line; a bar 150 px wide
-   or more also shows the title on a second line (container query on the bar itself). `top` is transitioned so a re-pack glides over 200 ms (PK-6). */
+   or more also shows the title on a second line (container query on the bar itself). Labels are 12 px, the repo's label floor
+   (`LABEL_FLOOR_PX`, `apps/web/e2e-viewport/type-scale.ts`; 29.478): two 12 px lines fill the bar's 28 px less 2 px of padding a side. `top` is transitioned so a re-pack glides over 200 ms (PK-6). */
 .gn-timeline__row { display: contents; }
 .gn-timeline__bar {
   position: absolute;
@@ -6403,7 +6404,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
   overflow: hidden;
   text-align: left;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 12px;
   white-space: nowrap;
   cursor: pointer;
@@ -6428,7 +6429,7 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
   left: calc(var(--d0) * var(--tl-ppd) * 1px + max(calc(var(--dn) * var(--tl-ppd) * 1px), 12px) + 4px);
   top: calc(34px + var(--row) * 40px + 6px);
   line-height: 28px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--gn-text);
   white-space: nowrap;
   pointer-events: none;

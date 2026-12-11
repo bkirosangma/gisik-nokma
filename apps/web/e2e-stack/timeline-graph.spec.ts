@@ -37,8 +37,10 @@ async function openTimeline(page: Page): Promise<void> {
     await expect(field).toHaveValue(value);
     await expect(field).toBeEnabled({ timeout: 10_000 }); // the save finished (the input is disabled while it is in flight)
   }
-  await page.getByRole('tab', { name: 'Graph' }).click();
-  await page.getByRole('tab', { name: 'Timeline' }).click();
+  // scoped to the sheet: the project page's own "Project view" tablist also has a Timeline tab (strict-mode violation on CI, run 48827048717)
+  const sheetTabs = page.getByTestId('sheet-scrim');
+  await sheetTabs.getByRole('tab', { name: 'Graph' }).click();
+  await sheetTabs.getByRole('tab', { name: 'Timeline' }).click();
   await expect(page.locator('.gn-tlg-panel')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.gn-tlg-bar').first()).toBeVisible({ timeout: 20_000 }); // the dated ticket is drawn: the legs below are not vacuous
 }
