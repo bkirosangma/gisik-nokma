@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { FlowEdge, FlowNode, PassRecord, SettlePlan, WorkflowDef } from '@gisik-nokma/domain';
-import { blockedSentence, decideRefusal, finishRefusal, movesOf, NOTHING_MOVES, passAndRevision, previewOf, proposedNodes } from '../../src/flow/decide-preview.js';
+import { blockedSentence, decideRefusal, finishQuestion, finishRefusal, movesOf, NOTHING_MOVES, passAndRevision, previewOf, proposedNodes } from '../../src/flow/decide-preview.js';
 
 const node = (id: string, over: Partial<FlowNode> = {}): FlowNode => ({
   id,
@@ -125,6 +125,19 @@ describe('the Decide door\'s pure half (spec PS-6, DC-4)', () => {
     expect(finishRefusal(WF, 'todo', 'archived')).toEqual({ status: 422, rule: 'decision.bad-finish-state', reason: 'This decision cannot move to Archived from where it is.' });
     expect(finishRefusal(WF, 'todo', 'todo')).toMatchObject({ rule: 'decision.bad-finish-state', reason: "Choose a finished state of this decision's workflow." });
     expect(finishRefusal(WF, 'todo', 'nowhere')).toMatchObject({ rule: 'decision.bad-finish-state' });
+  });
+
+  it('29.277 the dry run owes a finishing question only when the default finishing move is unreachable: the finished states that ARE reachable, possibly none; control: a reachable default asks nothing', () => {
+    const kanban: WorkflowDef = {
+      id: 'wf', version: 1, name: 'Simple kanban', initialStateId: 'todo',
+      states: [{ id: 'todo', name: 'To do', category: 'open' }, { id: 'doing', name: 'Doing', category: 'active' }, { id: 'done', name: 'Done', category: 'terminal' }, { id: 'dropped', name: 'Dropped', category: 'terminal' }],
+      transitions: [{ from: 'todo', to: 'doing', rules: [] }, { from: 'doing', to: 'done', rules: [] }, { from: 'todo', to: 'dropped', rules: [] }],
+    };
+    expect(finishQuestion(kanban, 'todo', 'done')).toEqual({ options: [{ id: 'dropped', name: 'Dropped' }] });
+    expect(finishQuestion(kanban, 'doing', 'done')).toBeNull();
+    expect(finishQuestion({ ...kanban, transitions: kanban.transitions.filter((t) => t.to !== 'dropped') }, 'todo', 'done')).toEqual({ options: [] });
+    expect(finishQuestion(kanban, 'todo', null)).toEqual({ options: [{ id: 'dropped', name: 'Dropped' }] }); // no first terminal state at all
+    expect(finishQuestion({ ...kanban, transitions: [{ from: '*', to: 'done', rules: [] }] }, 'todo', 'done')).toBeNull(); // a `*` edge reaches it
   });
 
   it('29.277 the write names its pass and the revision it made, read from the folded passes; a first choice and a new pass are not revisions', () => {

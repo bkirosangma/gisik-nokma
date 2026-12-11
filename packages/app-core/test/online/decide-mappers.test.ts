@@ -23,6 +23,14 @@ describe('29.279 the Decide door\'s mappers', () => {
     expect(() => mapDecidePlan(null)).toThrow(MappingError);
   });
 
+  it('29.279 a plan may carry the finishing question; absent stays absent, and a malformed one is an error', () => {
+    const finish = { options: [{ id: 'dropped', name: 'Dropped' }] };
+    expect(mapDecidePlan({ ...PLAN, finish })).toEqual({ ...PLAN, finish });
+    expect(mapDecidePlan({ ...PLAN, finish: { options: [] } }).finish).toEqual({ options: [] });
+    expect('finish' in mapDecidePlan(PLAN)).toBe(false);
+    for (const bad of [{ options: [{ id: 'd' }] }, { options: 'x' }, {}, null]) expect(() => mapDecidePlan({ ...PLAN, finish: bad })).toThrow(MappingError);
+  });
+
   it('29.279 a write answers what was filed, its pass and the revision it made; a body without them is an error', () => {
     expect(mapDecideFiled({ filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null })).toEqual({ filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null });
     expect(mapDecideFiled({ filed: ['ticket.decided'], pass: 2, revised: { from: 'Yes', to: null } })).toEqual({ filed: ['ticket.decided'], pass: 2, revised: { from: 'Yes', to: null } });

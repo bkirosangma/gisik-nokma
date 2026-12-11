@@ -1894,7 +1894,8 @@ describe('POST /v1/workspaces/:ws/tickets/:id/decide vs previewDecide and decide
 
     const before = await ledgerCount();
     const preview = await ds.previewDecide(workspaceId, d1, { outcome: 'Yes' });
-    expect(preview).toEqual({ ok: true, plan: { moves: [{ ticketId: no1, kind: 'not-taken' }], hiddenMoves: false, started: [], blocked: null } });
+    // the default workflow has no way from To do into a finished state: the dry run says so (`finish`, no reachable state) instead of leaving the dead end to the write
+    expect(preview).toEqual({ ok: true, plan: { moves: [{ ticketId: no1, kind: 'not-taken' }], hiddenMoves: false, started: [], blocked: null, finish: { options: [] } } });
     const stale = await ds.decide(workspaceId, d1, { outcome: 'Yes', from: 'No' });
     expect(stale).toMatchObject({ ok: false, rule: 'decision.stale-from' });
     expect(await ledgerCount()).toBe(before); // a dry run and a refusal write nothing
@@ -1908,6 +1909,7 @@ describe('POST /v1/workspaces/:ws/tickets/:id/decide vs previewDecide and decide
     expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toMatchObject({ ok: false, rule: 'illegal-transition' });
     expect(await ledgerCount()).toBe(before);
     await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id: d1 }, type: 'ticket.transitioned', payload: { to: 'doing' }, actorId: owner.userId });
+    expect((await ds.previewDecide(workspaceId, d1, { outcome: 'Yes' }) as { plan: object }).plan).not.toHaveProperty('finish'); // from Doing the default finishing move works: nothing is asked
     expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toEqual({ ok: true, filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null });
     expect(await ds.decide(workspaceId, d2, { outcome: 'Yes', finishStateId: null })).toEqual({ ok: true, filed: ['ticket.decided'], pass: 1, revised: null });
   });

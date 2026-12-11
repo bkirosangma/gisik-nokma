@@ -109,6 +109,13 @@ export type FlowRead = {
   draftCount: number;
 };
 
+/**
+ * The Decision is not finished and the workflow has no way from its state into the first-declared finished state, which the write files by
+ * default, so the write would be refused (`422 illegal-transition`). `options` are the finished states it CAN reach (maybe none); the person
+ * picks one (`finishStateId`) or records the outcome only (`finishStateId: null`).
+ */
+export type DecideFinishRead = { options: Array<{ id: string; name: string }> };
+
 /** What a Decide dry run says one choice would do to ONE ticket (Workflow graph, PS-6). */
 export type DecideMoveKind = 'reopen' | 'backlog' | 'not-taken';
 export type DecideMoveRead = { ticketId: string; kind: DecideMoveKind };
@@ -122,6 +129,8 @@ export type DecidePlanRead = {
   hiddenMoves: boolean;
   started: string[];
   blocked: { ticketId: string | null; reason: string; sentence: string } | null;
+  /** Present ONLY when the write's default finishing move would be refused from where the Decision is (see `DecideFinishRead`). */
+  finish?: DecideFinishRead;
 };
 /** The revision ONE Decide write made to the current pass (PS-10), or null. */
 export type DecideRevisionRead = { from: string | null; to: string | null };

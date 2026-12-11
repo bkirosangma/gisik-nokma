@@ -10885,6 +10885,22 @@ button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
   .gn-wf-form__dates { grid-template-columns: 1fr; }
 }
 
+/* WTG3 T12: deciding, passes and the started-ticket choice (apps/web/src/workflow-graph). Roles only: the pill, the input and the text classes are T8's. The option rule is ONE rule for both options; a state may add to it only through :has(input:checked) and :has(input:focus-visible) (the scan in status-words.test.tsx fails on anything else). */
+.gn-wf-decide { display: flex; flex-wrap: wrap; gap: 8px; }
+.gn-wf-decide__choice[aria-pressed='true'] { border-color: var(--gn-accent); font-weight: 600; }
+.gn-wf-decide-dialog { display: flex; flex-direction: column; gap: 12px; width: min(30rem, 100%); }
+.gn-wf-decide-dialog p { margin: 0; }
+.gn-wf-choice { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.gn-wf-choice__question { padding: 0; margin-bottom: 4px; font-size: 0.875rem; font-weight: 600; color: var(--gn-text); }
+.gn-wf-choice__options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gn-wf-choice__option { display: flex; align-items: center; gap: 8px; min-height: 2.75rem; padding: 6px 12px; border: 1px solid var(--gn-border-strong); border-radius: var(--gn-radius-control); background: var(--gn-surface-raised); color: var(--gn-text); font-weight: 500; cursor: pointer; }
+.gn-wf-choice__option:has(input:checked) { border-color: var(--gn-accent); box-shadow: inset 0 0 0 1px var(--gn-accent); }
+.gn-wf-choice__option:has(input:focus-visible) { outline: 2px solid var(--gn-focus-ring); outline-offset: 2px; }
+.gn-wf-inspector__resolution, .gn-wf-inspector__alternate { margin: 0; font-size: 0.8125rem; color: var(--gn-text); }
+@media (max-width: 40rem) {
+  .gn-wf-choice__options { grid-template-columns: 1fr; }
+}
+
 /* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
    Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.
    The keyframe lives beside its ONE consumer (the header's rule for keyframes).

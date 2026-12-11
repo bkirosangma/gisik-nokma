@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { inspectorOf, labelProblem, LABEL_PROBLEM_COPY, parseEstimate, type InspectorModel, type LinkRow } from '@gisik-nokma/app-core/workflow-graph';
+import { decisionExtrasOf, inspectorOf, labelProblem, LABEL_PROBLEM_COPY, parseEstimate, PASSES_HEADING, type InspectorModel, type LinkRow } from '@gisik-nokma/app-core/workflow-graph';
 import type { FlowRead } from '@gisik-nokma/domain';
 import { Button, Switch, Toast } from '@gisik-nokma/ui';
+import { DecideControl } from './decide-control.js';
+import type { DecideActions } from './decide-actions.js';
 import type { ActionResult, InspectorActions } from './inspector-actions.js';
 
 export const WAIT_FOR_ALL_HELPER = 'Off: it moves as soon as any ticket that leads here is done. On: it waits for all of them.';
@@ -11,7 +13,9 @@ export const WAIT_FOR_ALL_HELPER = 'Off: it moves as soon as any ticket that lea
 export type FlowInspectorProps = {
   read: FlowRead;
   selectedId: string;
-  actions: InspectorActions;
+  actions: InspectorActions & DecideActions;
+  /** Names a person for the passes list (`null` leaves the name out). Unset: no names. */
+  nameOf?: (userId: string) => string | null;
   /** `side` on a wide sheet (the right-hand column), `card` below 40rem (under the canvas). */
   placement: 'side' | 'card';
   onSelect: (id: string) => void;
@@ -24,12 +28,13 @@ export type FlowInspectorProps = {
  * The selected ticket's panel (WG-3). It shows what the read says and writes through `actions`; a refusal is a sentence under the
  * thing the person did, and the control stays as the read has it. Sections that do not apply are not drawn.
  */
-export function FlowInspector({ read, selectedId, actions, placement, onSelect, onOpen, onAddStep }: FlowInspectorProps) {
+export function FlowInspector({ read, selectedId, actions, placement, onSelect, onOpen, onAddStep, nameOf }: FlowInspectorProps) {
   const model = inspectorOf(read, selectedId);
+  const extras = decisionExtrasOf(read, selectedId, nameOf ?? (() => null));
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ message: string; run: () => Promise<ActionResult> } | null>(null);
   useEffect(() => setError(null), [selectedId]);
-  if (model === null) return null;
+  if (model === null || extras === null) return null;
 
   const run = async (act: () => Promise<ActionResult>, afterRemoved?: string): Promise<boolean> => {
     setError(null);
@@ -60,6 +65,7 @@ export function FlowInspector({ read, selectedId, actions, placement, onSelect, 
         </ul>
       </header>
       <p className="gn-wf-inspector__sentence">{model.sentence}</p>
+      {extras.resolution === null ? null : <p className="gn-wf-inspector__resolution">{extras.resolution}</p>}
       {error === null ? null : (
         <p className="gn-wf-inspector__error" role="alert">
           {error}
@@ -77,7 +83,27 @@ export function FlowInspector({ read, selectedId, actions, placement, onSelect, 
         onRename={(row, next) => run(() => actions.relabel(row.edgeId, next))}
         onRemove={(row) => run(() => actions.removeLink(row.edgeId), `Removed the link to ${row.other.label}.`)}
       />
+      {extras.decide === null ? null : <DecideControl key={model.id} read={read} model={extras.decide} actions={actions} />}
+      {extras.passes.length === 0 ? null : (
+        <section className="gn-wf-inspector__section" aria-label={PASSES_HEADING}>
+          <h4 className="gn-wf-inspector__heading">{PASSES_HEADING}</h4>
+          <ul className="gn-wf-inspector__moves">
+            {extras.passes.map((row) => (
+              <li key={row.pass} className="gn-wf-inspector__move">
+                {row.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {model.reworkEstimate.shown ? <ReworkEstimate key={`${model.id}:${model.reworkEstimate.value ?? ''}`} value={model.reworkEstimate.value} onSave={(days) => run(() => actions.setReworkEstimate(model.id, days))} /> : null}
+      {extras.alternates.map((row) => (
+        <p key={row.ticketId} className="gn-wf-inspector__alternate">
+          <button type="button" className="gn-wf-link" onClick={() => onSelect(row.ticketId)}>
+            {row.text}
+          </button>
+        </p>
+      ))}
       {model.autoMoves.length === 0 ? null : (
         <section className="gn-wf-inspector__section" aria-label="Automatic moves in this flow">
           <h4 className="gn-wf-inspector__heading">Automatic moves in this flow</h4>
