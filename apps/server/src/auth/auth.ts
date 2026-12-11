@@ -17,6 +17,11 @@ import {
 } from './social-providers.js';
 import { syntheticPhoneEmail } from './synthetic-address.js';
 
+/** How long a sign-in lasts without use (seconds); the session cookie's Max-Age follows it. */
+export const SESSION_LIFETIME_S = 15 * 24 * 60 * 60;
+/** How old a session must be before a use of it slides the expiry out again (seconds); better-auth's own default, pinned. */
+export const SESSION_UPDATE_AGE_S = 24 * 60 * 60;
+
 /**
  * The web origin, as better-auth may safely be told it. Normalised the same way
  * every other consumer normalises it, and refused outright if it carries a `*`:
@@ -325,6 +330,11 @@ export function createAuth(deps: AuthDeps) {
      */
     socialProviders: deps.socialProviders ?? socialProvidersFromEnv(readSocialProviderEnv()),
     session: {
+      // Owner ruling 2026-12-11: users were signed out after 7 idle days. A sign-in lasts 15 days and slides once per
+      // day of use, so an active person stays signed in and one idle for 15 days signs in again. Both stated, so a
+      // vendor default change cannot move either.
+      expiresIn: SESSION_LIFETIME_S,
+      updateAge: SESSION_UPDATE_AGE_S,
       // Devices plan (Task 1). `returned: false` keeps the raw id out of every better-auth response
       // (listSessions included) - FD4; `input: false` means no client can set it.
       additionalFields: {

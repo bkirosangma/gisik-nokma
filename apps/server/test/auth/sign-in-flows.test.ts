@@ -194,7 +194,7 @@ describe('phone OTP sign-in', () => {
     expect(cookies).toHaveLength(1);
     const [nameAndValue, ...attributes] = (cookies[0] ?? '').split('; ');
     expect(nameAndValue?.split('=')[0]).toBe('better-auth.session_token');
-    expect(attributes).toEqual(['Max-Age=604800', 'Path=/', 'HttpOnly', 'SameSite=Lax']);
+    expect(attributes).toEqual(['Max-Age=1296000', 'Path=/', 'HttpOnly', 'SameSite=Lax']);
   });
 
   /**
@@ -226,7 +226,7 @@ describe('phone OTP sign-in', () => {
       const [nameAndValue, ...attributes] = (cookies[0] ?? '').split('; ');
       expect(nameAndValue?.split('=')[0]).toBe('__Secure-better-auth.session_token');
       expect(attributes).toEqual([
-        'Max-Age=604800',
+        'Max-Age=1296000',
         'Path=/',
         'HttpOnly',
         'Secure',
@@ -798,5 +798,55 @@ describe('the catch-all mount', () => {
       error: 'Bad Request',
       message: 'body must NOT have additional properties',
     });
+  });
+
+  /**
+   * 6.360 - owner ruling 2026-12-11: a sign-in lasts 15 days and slides once per day of use. Fresh session: expiresAt is now + 15 days.
+   * Control: a session younger than a day is not rewritten by get-session. Older than a day: it is pushed back out to now + 15 days.
+   * Mutants: `expiresIn` removed (7-day default: red on the first and third legs), `updateAge` raised to 20 days (red on the third).
+   */
+  it('6.360 a session lasts 15 days and slides forward once it is a day old', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const phone = '+919000000360';
+    await app.inject({ method: 'POST', url: '/api/auth/phone-number/send-otp', payload: { phoneNumber: phone } });
+    const verify = await app.inject({
+      method: 'POST',
+      url: '/api/auth/phone-number/verify',
+      payload: { phoneNumber: phone, code: otp.sent.at(-1)?.code },
+    });
+    expect(verify.statusCode).toBe(200);
+    const cookie = cookieHeaderFrom(verify.headers);
+    const expiryOf = async (): Promise<number> => {
+      const { rows } = await db.pool.query<{ t: Date }>(
+        `SELECT s."expiresAt" AS t FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE u."phoneNumber" = $1`,
+        [phone],
+      );
+      return (rows[0]?.t as Date).getTime();
+    };
+    const near = (actual: number, expected: number): void => {
+      expect(Math.abs(actual - expected)).toBeLessThan(60_000);
+    };
+
+    near(await expiryOf(), Date.now() + 15 * DAY);
+
+    // Control: 14 days and 23 hours left = a session 1 hour old; get-session must leave it alone.
+    const young = new Date(Date.now() + 15 * DAY - 60 * 60 * 1000);
+    await db.pool.query(
+      `UPDATE "session" SET "expiresAt" = $2 WHERE "userId" = (SELECT "id" FROM "user" WHERE "phoneNumber" = $1)`,
+      [phone, young],
+    );
+    const stay = await app.inject({ method: 'GET', url: '/api/auth/get-session', headers: { cookie } });
+    expect(stay.statusCode).toBe(200);
+    expect(await expiryOf()).toBe(young.getTime());
+
+    // 13 days left = a session 2 days old: it slides back out to 15 days.
+    const old = new Date(Date.now() + 13 * DAY);
+    await db.pool.query(
+      `UPDATE "session" SET "expiresAt" = $2 WHERE "userId" = (SELECT "id" FROM "user" WHERE "phoneNumber" = $1)`,
+      [phone, old],
+    );
+    const slide = await app.inject({ method: 'GET', url: '/api/auth/get-session', headers: { cookie } });
+    expect(slide.statusCode).toBe(200);
+    near(await expiryOf(), Date.now() + 15 * DAY);
   });
 });

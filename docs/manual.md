@@ -98,7 +98,8 @@ you start*, item 1.
 
 ### Staying signed in, and signing out
 
-You stay signed in. You will not do this every morning.
+You stay signed in. You will not do this every morning. A sign-in lasts 15 days, and every day you use the
+program it starts counting again, so you only sign in anew after 15 days without opening it.
 
 When it does eventually run out, you will not get a blank page or a confusing error. The page tells
 you your session has ended and takes you to sign in — and once you have, it puts you back on the page
