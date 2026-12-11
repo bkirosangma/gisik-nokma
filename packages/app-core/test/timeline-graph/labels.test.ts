@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COPY, barAria, linkChip, pinText, reachedSentence, statusWord, trayActionField, trayActionLabel } from '../../src/timeline-graph/labels.js';
+import { COPY, barAria, dayLabel, linkChip, notTakenBarTip, notTakenChip, passTooltip, pinText, revisedSentence, revisionOf, stubTip, reachedSentence, statusWord, trayActionField, trayActionLabel } from '../../src/timeline-graph/labels.js';
 
 describe('29.324 toolbar and legend copy', () => {
   it('29.324 every string is exact, and none holds a spaced em dash', () => {
@@ -30,5 +30,34 @@ describe('29.322 the tray sentences and actions', () => {
     expect(reachedSentence({ decisionTicketId: 'd', decisionKey: 'GN-151', decisionTitle: '', outcome: 'Needs rework' })).toBe('Reached when GN-151 chooses Needs rework');
     expect([trayActionLabel('no-estimate'), trayActionLabel('no-dates'), trayActionLabel('start-after-due')]).toEqual(['Add an estimate', 'Add dates', 'Add dates']);
     expect([trayActionField('no-estimate'), trayActionField('no-dates'), trayActionField('start-after-due')]).toEqual(['estimate', 'dates', 'dates']);
+  });
+});
+
+describe('29.328 / 29.331 / 29.333 passes, Not taken and revised sentences', () => {
+  const rev = (over: Partial<{ from: string | null; to: string | null; by: string; at: string }> = {}) => ({ from: 'Yes', to: 'No', by: 'U', at: '2026-10-02T12:34:00.000Z', ...over });
+  it('29.331 notTakenChip names the RESOLUTION pass; the tooltips are the mockup\'s words', () => {
+    expect([notTakenChip(null), notTakenChip({ pass: 1 }), notTakenChip({ pass: 2 })]).toEqual([null, 'Not taken', 'Not taken (pass 2)']);
+    expect(notTakenBarTip('GN-163', 'Build page', '2026-09-26', '2026-09-28', 'Not taken (pass 2)')).toBe('GN-163 Build page, 26 Sep to 28 Sep, Not taken (pass 2)');
+    expect(stubTip('GN-165', 'Brief', '2026-09-25')).toBe('GN-165 Brief: Not taken, 25 Sep');
+    expect(dayLabel('2026-10-02')).toBe('2 Oct');
+  });
+  it('29.333 the revised sentence, the clearing, and the current-pass rule (control: an earlier pass gives none)', () => {
+    expect(revisedSentence(rev(), 'Ama Rangsa')).toBe('Decision revised: Yes → No by Ama Rangsa, 2 Oct 18:04');
+    expect(revisedSentence(rev(), null)).toBe('Decision revised: Yes → No, 2 Oct 18:04');
+    expect(revisedSentence(rev({ to: null }), 'Ama Rangsa')).toBe('Cleared the decision (was Yes)');
+    const last = rev({ to: 'Maybe' });
+    expect(revisionOf([{ revisions: [rev()] }, { revisions: [] }])).toBeNull();
+    expect(revisionOf([{ revisions: [] }, { revisions: [rev(), last] }])).toBe(last);
+    expect(revisionOf([])).toBeNull();
+    expect(revisionOf(null)).toBeNull();
+  });
+  it('29.328 passTooltip: causes attach to the NEXT pass; the open span ends at the arrow; a closed final span ends with a stop', () => {
+    const periods = [{ start: '2026-10-02', end: '2026-10-05', pass: 1 }, { start: '2026-10-08', end: null, pass: 2 }];
+    expect(passTooltip(periods, { 2: 'GN-145 (Needs rework), 6 Oct' })).toBe('Pass 1: 2 Oct → 5 Oct. Reopened by GN-145 (Needs rework), 6 Oct. Pass 2: 8 Oct →');
+    expect(passTooltip(periods)).toBe('Pass 1: 2 Oct → 5 Oct. Pass 2: 8 Oct →');
+    expect(passTooltip([periods[0] as never, { start: '2026-10-08', end: '2026-10-12', pass: 2 }])).toBe('Pass 1: 2 Oct → 5 Oct. Pass 2: 8 Oct → 12 Oct.');
+  });
+  it('29.331 the Not taken status word reads in the accessible name', () => {
+    expect(barAria({ key: 'GN-1', title: 'X', draft: false, style: 'notTaken', pass: 1, pin: null, chip: 'Not taken' })).toBe('GN-1 X, Not taken, Not taken');
   });
 });

@@ -53,6 +53,11 @@ describe('29.308 timeline reads', () => {
     const { fetchImpl } = recordingFetch({ '/v1/timeline/index': index() });
     const ok = await createOnlineDataSource({ baseUrl: '', fetchImpl }).query.getTimelineIndex(scope);
     expect(ok?.items[0]?.pin).toEqual({ notes: 0, attachments: 0 });
+    // 29.329: the `+N earlier` summary's count survives the mapper; control: an ordinary segment carries no `earlier` key
+    const sum = { start: '2026-09-01', end: '2026-09-04', pass: 0, type: 'actual', earlier: 2 };
+    const withSum = await createOnlineDataSource({ baseUrl: '', fetchImpl: recordingFetch({ '/v1/timeline/index': index({ items: [entry({ segments: [sum, entry().segments[0]] })] }) }).fetchImpl }).query.getTimelineIndex(scope);
+    expect(withSum?.items[0]?.segments[0]).toEqual(sum);
+    expect('earlier' in (withSum?.items[0]?.segments[1] ?? {})).toBe(false);
   });
 
   it('29.308 a hidden Decision\'s resolution keeps its absent outcome (never invented); a visible one keeps it', async () => {

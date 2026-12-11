@@ -96,3 +96,16 @@ describe('29.320 the real router', () => {
     expect(Number(end[2])).toBe(a.y0); // lands on the target's top edge
   });
 });
+
+describe('29.327 the gap between two periods is free for another ticket (real pack)', () => {
+  it('29.327 P has two periods 6 days apart; Q inside the gap shares row 0 with P; control: Q overlapping a period takes another row', () => {
+    const actual = (id: string, segs: [string, string, number][]): SceneEntry => ({ ...ent(id, []), segments: segs.map(([start, end, pass]) => ({ start, end, pass, type: 'actual' as const })) });
+    const P = actual('P', [['2026-10-01', '2026-10-03', 1], ['2026-10-10', '2026-10-12', 2]]);
+    const Q = ent('Q', [['2026-10-05', '2026-10-07']]);
+    const s = buildScene([P, Q], [], O, packLanes, router);
+    expect([s.rowOf.get('P'), s.rowOf.get('Q')]).toEqual([0, 0]);
+    const Q2 = ent('Q', [['2026-10-02', '2026-10-05']]);
+    const t = buildScene([P, Q2], [], O, packLanes, router);
+    expect(t.rowOf.get('P')).not.toBe(t.rowOf.get('Q'));
+  });
+});

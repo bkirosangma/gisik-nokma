@@ -2596,6 +2596,36 @@ describe('29.319 the Timeline graph bar bindings (WTG Part 4 T5)', () => {
   });
 });
 
+describe('29.331 / 29.332 the Not-taken, ghost and stub bindings (WTG Part 4 T6)', () => {
+  it('29.331 text on the muted fill is >= 4.5:1 and the stub mark is >= 3:1 on the canvas, light and dark in all three styles; the CSS binds exactly these roles', () => {
+    let checked = 0;
+    for (const style of STYLE_NAMES) {
+      for (const theme of THEME_NAMES) {
+        checked += 2;
+        expect(contrastRatio(colorOf(theme, 'text', style), colorOf(theme, 'surfaceSunken', style)), `${style}/${theme}: text on surfaceSunken`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colorOf(theme, 'borderStrong', style), colorOf(theme, 'surface', style)), `${style}/${theme}: borderStrong on surface`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(checked).toBe(12);
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    expect(css).toContain(".gn-tlg-bar[data-style='notTaken'] { background: var(--gn-surface-sunken); color: var(--gn-text);");
+    expect(css).toContain(".gn-tlg-bar[data-style='ghost'] { background: var(--gn-surface-sunken);");
+    expect(css).toContain('.gn-tlg-stub { position: absolute; box-sizing: border-box; width: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--gn-border-strong);');
+    // no rule that styles a ghost, a Not-taken bar, a stub or their text sets `opacity`; control: the same reader DOES find it on the connector (60%)
+    const body = (selector: string): string => [...css.matchAll(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'g'))].map((m) => m[1]).join(' ');
+    const styled = [".gn-tlg-bar[data-style='ghost']", ".gn-tlg-bar[data-style='notTaken']", '.gn-tlg-stub', '.gn-tlg-stub-label', '.gn-tlg-chip', '.gn-tlg-revised'];
+    for (const sel of styled) expect(body(sel), sel).not.toBe('');
+    for (const sel of styled) expect(body(sel), sel).not.toMatch(/opacity/);
+    expect(body('.gn-tlg-connector')).toMatch(/opacity: 0\.6/);
+    // a Not-taken Decision's diamond is bound to the same declared roles, not the open blue
+    expect(css).toContain(".gn-tlg-diamond[data-style='notTaken']::before { background: var(--gn-border-strong); }");
+    expect(css).toContain("background: var(--gn-surface-sunken); }");
+    expect(body(".gn-tlg-diamond[data-style='notTaken']::after")).toContain('--gn-surface-sunken');
+    // control: the measurement can fail
+    expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
+  });
+});
+
 describe('29.323 the Timeline view\'s standalone controls reach 44 px (WTG Part 4 T5 FIX 1)', () => {
   it('29.323 the Planned vs actual switch and the phone tray disclosure are min-height 44px; control: the rule reader finds both', () => {
     const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');

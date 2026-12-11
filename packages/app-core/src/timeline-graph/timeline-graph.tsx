@@ -134,11 +134,16 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
     writeFlag(p.storageKey, v);
   };
   const waitsForAll = p.entries.some((e) => e.waitForAll === true);
+  // The legend lists a Not-taken row only when the scene draws one (derived from the draws, so the stub a ghost replaces does not count).
+  const notTaken = useMemo(() => ({
+    worked: scene.draws.some((d) => (d.kind === 'bar' || d.kind === 'diamond') && d.style === 'notTaken'),
+    stub: scene.draws.some((d) => d.kind === 'stub'),
+  }), [scene.draws]);
 
   return (
     <div className={`gn-tlg ${p.className ?? ''}`.trim()} data-orientation={p.orientation}>
       <TimelineToolbar ppd={ppd} onZoom={onZoom} onToday={() => todayTo(true)} plannedVsActual={planned} onTogglePlanned={toggle} linkCount={scene.linkCount} />
-      <TimelineLegend waitsForAll={waitsForAll} />
+      <TimelineLegend waitsForAll={waitsForAll} notTaken={notTaken} />
       <div ref={host} className="gn-tlg-scroller gn-tlg-panel" tabIndex={0} role="region" aria-label="Timeline">
         <TimelinePainter draws={scene.draws} index={index} view={view} overscan={OVERSCAN_PX} width={scene.width} height={scene.height} selectedId={p.selectedId} onPick={p.onSelect} />
       </div>

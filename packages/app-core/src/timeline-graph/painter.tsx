@@ -1,5 +1,6 @@
 import { memo, useDeferredValue, useMemo, type CSSProperties, type ReactElement } from 'react';
-import type { Draw, DrawBar, DrawDiamond, DrawEdge, View } from './draw-types.js';
+import type { Draw, DrawBar, DrawDiamond, DrawEdge, DrawStub, View } from './draw-types.js';
+import { pinText } from './labels.js';
 import type { DrawIndex } from './draw-index.js';
 
 export type TimelinePainterProps = {
@@ -24,14 +25,14 @@ const box = (b: Draw['b']): CSSProperties => ({ left: b.x0, top: b.y0, width: b.
 const Bar = memo(function Bar({ d, selected, onPick }: { d: DrawBar; selected: boolean; onPick?: (ticketId: string) => void }): ReactElement {
   return (
     <button
-      type="button" data-draw-id={d.id} data-style={d.style} data-pass-rank={d.passRank} aria-pressed={selected} aria-label={d.ariaLabel} data-dim={d.dim === true} data-draft={d.draft}
-      className="gn-tlg-bar" style={box(d.b)} onClick={() => onPick?.(d.ticketId)}
+      type="button" data-draw-id={d.id} data-style={d.style} data-pass-rank={d.passRank} aria-pressed={selected}  aria-label={d.ariaLabel} data-dim={d.dim === true} data-draft={d.draft}
+      title={d.tooltip ?? undefined} className="gn-tlg-bar" style={box(d.b)} onClick={() => onPick?.(d.ticketId)}
     >
       {d.mark !== null && <span className="gn-tlg-mark" aria-hidden="true">{d.mark === 'done' ? '✓' : '▶'}</span>}
       <span className="gn-tlg-key" data-outside={d.keyOutside}>{d.draft ? 'Draft' : (d.key ?? '')}</span>
       {d.long && <span className="gn-tlg-title">{d.title}</span>}
       {d.chip !== null && <span className="gn-tlg-chip">{d.chip}</span>}
-      {d.pin !== null && <span className="gn-tlg-pin" aria-hidden="true" data-at={d.pinAt} data-notes={d.pin.notes} data-attachments={d.pin.attachments} />}
+      {d.pin !== null && <span className="gn-tlg-pin" aria-hidden="true" title={pinText(d.pin)} data-at={d.pinAt} data-notes={d.pin.notes} data-attachments={d.pin.attachments} />}
     </button>
   );
 });
@@ -39,8 +40,18 @@ const Diamond = memo(function Diamond({ d, selected, onPick }: { d: DrawDiamond;
   return (
     <button type="button" data-draw-id={d.id} data-style={d.style} aria-pressed={selected} aria-label={d.ariaLabel} className="gn-tlg-diamond" style={box(d.b)} onClick={() => onPick?.(d.ticketId)}>
       {d.mark !== null && <span className="gn-tlg-mark" aria-hidden="true">{d.mark === 'done' ? '✓' : '▶'}</span>}
-      {d.revised && <span className="gn-tlg-revised">revised</span>}
+      {d.revised !== null && <span className="gn-tlg-revised" title={d.revised}>revised</span>}
     </button>
+  );
+});
+
+/** TG-10: a 6 px mark on the close day of a never-started Not-taken ticket; its key and chip follow it. */
+const Stub = memo(function Stub({ d, selected, onPick }: { d: DrawStub; selected: boolean; onPick?: (ticketId: string) => void }): ReactElement {
+  return (
+    <>
+      <button type="button" data-draw-id={d.id} aria-pressed={selected} aria-label={d.ariaLabel} title={d.tooltip} data-dim={d.dim === true} className="gn-tlg-stub" style={box(d.b)} onClick={() => onPick?.(d.ticketId)} />
+      <span className="gn-tlg-stub-label" data-dim={d.dim === true} style={{ left: d.b.x1 + 6, top: d.b.y0 }} aria-hidden="true"><b>{d.key ?? 'Draft'}</b> {d.chip}</span>
+    </>
   );
 });
 
@@ -59,6 +70,7 @@ export function TimelinePainter(p: TimelinePainterProps): ReactElement {
         switch (d.kind) {
           case 'bar': return <Bar key={d.id} d={d} selected={p.selectedId === d.ticketId || p.selectedId === d.id} onPick={p.onPick} />;
           case 'diamond': return <Diamond key={d.id} d={d} selected={p.selectedId === d.ticketId || p.selectedId === d.id} onPick={p.onPick} />;
+          case 'stub': return <Stub key={d.id} d={d} selected={p.selectedId === d.ticketId || p.selectedId === d.id} onPick={p.onPick} />;
           case 'connector': return <div key={d.id} data-draw-id={d.id} className="gn-tlg-connector" data-dashed={d.dashed} style={box(d.b)} />;
           case 'heading': return <div key={d.id} data-draw-id={d.id} className="gn-tlg-heading" style={box(d.b)}>{d.text}</div>;
           case 'strip': return <div key={d.id} data-draw-id={d.id} className="gn-tlg-strip" style={box(d.b)}>{d.text}</div>;
