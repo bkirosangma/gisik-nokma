@@ -4,6 +4,7 @@ import { readFlow, toFlowAnswer } from './flow-answer.js';
 import { hasEffects, planTickets, previewSentence, toDecidePlan } from './decision.js';
 import { DECIDE_PATH, decideDoorPlanSchema, decideFiledSchema, isDraftDetail, parseWire, postDecide } from './flow-seams.js';
 import { confirmOrPreview } from './preview.js';
+import { MAX_PUBLISH_SET, publishAll, publishOrder, publishPreview, tooManyDraftsSentence } from './publish-order.js';
 import { readOrNotFound } from './reads.js';
 import { isIsoDay, readTimeline, windowError } from './timeline-window.js';
 import type { ToolDefinition } from './read-tools.js';
@@ -148,6 +149,24 @@ export function flowTools(session: Session): ToolDefinition[] {
         const written = parseWire(decideFiledSchema, await postDecide(session, door, body), 'decide');
         // pass and revised are the door's own answer (ruling P2): no re-read.
         return { filed: written.filed, pass: written.pass, revised: written.revised, cascade: hasEffects(plan) ? 'pending' : 'none', finish: finishAnswer(ticket, { outcome: a.outcome, close }, written.filed, candidates) };
+      },
+    },
+    {
+      name: 'publish_flow',
+      description:
+        'Publish every draft in the flow a ticket belongs to, all or nothing, in flow order with a draft parent ahead of its children. Your drafts have no ticket key and are private until published; publishing gives each the next key of its project. ' +
+        'Without confirm: true you get a preview (the drafts, their order) and nothing changes. If any draft is refused, none is published and the refusal names the draft; fix it and call again (drafts already published are skipped). ' +
+        'At most 200 drafts are published at once and a publish is never split: a larger flow is refused, publish it in parts from the app. ' +
+        'Publishing a flow cannot be undone: a published ticket cannot become a draft again, it can only be deleted like any other ticket. The flow may then move tickets by itself (a published step whose predecessors are done is promoted to To do).',
+      inputSchema: { workspaceId: id, ticketId: id, confirm: z.boolean().optional() },
+      handler: async (args) => {
+        const a = z.object({ workspaceId: id, ticketId: id, confirm: z.boolean().optional() }).parse(args);
+        const flow = await readFlow(session, a.workspaceId, a.ticketId);
+        const drafts = publishOrder(flow.nodes.filter((n) => n.draft).map((n) => ({ id: n.id, title: n.title, parentId: n.parentId })));
+        if (drafts.length === 0) return { published: [], nothingToPublish: true, message: 'There are no drafts in this flow, so nothing was published.' };
+        // Before any request beyond the flow read, preview included: one atomic publish of at most 200 (ruling P4).
+        if (drafts.length > MAX_PUBLISH_SET) throw new Error(tooManyDraftsSentence(drafts.length));
+        return a.confirm === true ? publishAll(session, a.workspaceId, drafts) : publishPreview(drafts);
       },
     },
   ];

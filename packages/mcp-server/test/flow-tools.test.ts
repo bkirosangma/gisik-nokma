@@ -37,7 +37,7 @@ describe('29.377 set_wait_for_all', () => {
 
   it('29.377 set_wait_for_all opens the module, its input keys and its description word for word', () => {
     const tools = flowTools(fakeFlow().session);
-    expect(tools.map((t) => t.name)).toEqual(['set_wait_for_all', 'get_flow', 'get_timeline', 'resolve_decision']); // the tool order of the plan: get_flow since Part 5 T2 (29.379), get_timeline since T3 (29.382), resolve_decision since T4 (29.384)
+    expect(tools.map((t) => t.name)).toEqual(['set_wait_for_all', 'get_flow', 'get_timeline', 'resolve_decision', 'publish_flow']); // the tool order of the plan: publish_flow since T5 (29.387), get_flow since Part 5 T2 (29.379), get_timeline since T3 (29.382), resolve_decision since T4 (29.384)
     expect(Object.keys(tools[0]!.inputSchema).sort()).toEqual(['ticketId', 'value', 'workspaceId']);
     expect(tools[0]!.description).toBe(
       'Turn "wait for all incoming" on or off for a ticket in a flow. Off (the default): the ticket moves from Backlog to its first status as soon as ANY ticket that leads to it ' +
