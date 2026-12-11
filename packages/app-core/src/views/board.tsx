@@ -1597,26 +1597,7 @@ function BoardGroupSection({
              */}
             {column.cards.length === 0 ? (
               <div className="gn-board__column-empty">
-                {/* V1: the `+` is the one part of an empty column that reads as
-                    a CONTROL, and it must never render unaccompanied — a glyph
-                    that looks pressable with nothing behind it is the dead
-                    affordance this board refuses elsewhere. Gated on the same
-                    condition the button below is. */}
-                {onCreateTicket !== undefined && column.creatable ? (
-                  <span className="gn-board__column-empty-icon" aria-hidden="true">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <path d="M12 5.5v13M5.5 12h13" />
-                  </svg>
-                  </span>
-                ) : null}
+                {/* R2: no decorative `+` disc here any more; the column's bottom ColumnCreateButton carries its own plus. */}
                 <p className="gn-board__column-empty-copy">
                   {column.epicsHidden === true ? EMPTY_COLUMN_EPICS_COPY : EMPTY_COLUMN_COPY}
                 </p>
