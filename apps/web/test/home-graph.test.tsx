@@ -299,7 +299,7 @@ describe('27.646 Home mounts the view in its configuration, the hops following t
 });
 
 describe('27.647 Start from: Me | Everyone', () => {
-  it('27.647 AMENDED (WTG4 T7, 29.335): the radio group Me | Everyone defaults to Me; Me centres "person:u_kiro" and Everyone "workspace:ws_647"; control: the lit number and its set are unchanged across the switch', async () => {
+  it('27.647 AMENDED (WTG4 T7, 29.335): the radio group Me | Everyone defaults to Me; Me centres "person:u_kiro" and Everyone "workspace:ws_647"; control: the lit number clears across the switch (a new scope key resets the numbers)', async () => {
     const user = userEvent.setup();
     renderHome('ws_647', undefined, undefined, 'me');
     await mounted();
@@ -316,8 +316,9 @@ describe('27.647 Start from: Me | Everyone', () => {
 
     await user.click(within(startFrom).getByRole('radio', { name: 'Everyone' }));
     expect(last().centre).toBe('workspace:ws_647');
-    expect(last().highlight).toEqual(lit);
-    expect(tile('2 Past due')).toHaveAttribute('aria-pressed', 'true');
+    // AMENDED (FIX 1): a new scope key is a new set of numbers, so the lit number is cleared with the old ones instead of lighting the old scope's ids.
+    await waitFor(() => expect(last().highlight).toBeNull());
+    await waitFor(() => expect(pressedStates()).toEqual(ALL_OFF));
 
     await user.click(within(startFrom).getByRole('radio', { name: 'Me' }));
     expect(last().centre).toBe('person:u_kiro');
