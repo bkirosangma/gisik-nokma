@@ -10865,6 +10865,21 @@ button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
 .gn-wf-input { min-height: 44px; }
 .gn-wf-inspector .gn-wf-link { display: inline-flex; align-items: center; }
 
+/* WTG3 T9: creating steps and publishing (apps/web/src/workflow-graph). */
+.gn-wf-form { display: flex; flex-direction: column; gap: 12px; width: min(28rem, 100%); }
+.gn-wf-form__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gn-wf-form__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gn-wf-form__type { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.gn-wf-form__type legend { padding: 0; margin-bottom: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--gn-text-muted); }
+.gn-wf-form__type label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.gn-wf-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-radius: var(--gn-radius-card); background: var(--gn-fill-quaternary); border: 1px dashed var(--gn-flow-note-line); }
+.gn-wf-banner__text { flex: 1 1 16rem; margin: 0; font-size: 0.8125rem; color: var(--gn-text); }
+.gn-wf-banner__refusal { flex: 1 1 100%; }
+.gn-wf-inspector__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 40rem) {
+  .gn-wf-form__dates { grid-template-columns: 1fr; }
+}
+
 /* ── LOADING PLACEHOLDERS (smoothness release, 2026-10-02; spec §4, amendment S-R1) ──
    Appended after every earlier rule ON PURPOSE: a block inserted earlier would move every line range the plans cite.
    The keyframe lives beside its ONE consumer (the header's rule for keyframes).

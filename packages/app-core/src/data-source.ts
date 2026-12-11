@@ -496,7 +496,7 @@ export type DataSourceQuery = {
   getFlow(workspaceId: string, ticketId: string): Promise<FlowRead>;
   /**
    * Publish a flow's drafts in the order given, all or none (Drafts R47 to R49). Online: `POST /v1/workspaces/:ws/drafts/publish`.
-   * A refusal the route words (`409 draft.publish-refused`) is an ANSWER here, `{ ok: false }`, because the caller shows it; every
+   * A refusal the route words (`409 draft.publish-refused`) is an ANSWER here (`ok: false`), because the caller shows it; every
    * other failure throws. Replica: rejects with `ReplicaGapError` (publishing is one atomic server transaction).
    */
   publishFlow(workspaceId: string, ticketIds: string[]): Promise<PublishFlowResult>;
