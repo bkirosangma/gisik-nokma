@@ -60,7 +60,7 @@ function remember(workspaceId: string): void {
 }
 function renderHome(workspaces: () => Promise<WorkspaceRef[]>) {
   return render(
-    <Providers services={stubServices({ getMyWorkspaces: workspaces, getHome: () => new Promise(() => undefined) }, NOTIFICATIONS)}>
+    <Providers services={stubServices({ getMyWorkspaces: workspaces, getHomeSummary: () => new Promise(() => undefined) }, NOTIFICATIONS)}>
       <HomeScreen />
     </Providers>,
   );
@@ -177,7 +177,7 @@ describe('27.679 the fallback is recorded once per resolution, not on every rend
     await settled('Kalita Tea');
     await waitFor(() => expect(navWorkspace()).not.toBeNull());
     view.rerender(
-      <Providers services={stubServices({ getMyWorkspaces: async () => [FIRST, SECOND], getHome: () => new Promise(() => undefined) }, NOTIFICATIONS)}>
+      <Providers services={stubServices({ getMyWorkspaces: async () => [FIRST, SECOND], getHomeSummary: () => new Promise(() => undefined) }, NOTIFICATIONS)}>
         <HomeScreen />
       </Providers>,
     );

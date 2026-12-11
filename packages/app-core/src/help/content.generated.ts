@@ -1131,7 +1131,56 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " at the far left of the bar to come home. Home shows six numbers for your workspace — "
+                    "text": " at the far left of the bar to come home. Home has one scope bar above its numbers: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workspaces"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Projects"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (each opens a list of checkboxes; at least one workspace always stays chosen) and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Start from"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Me"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Everyone"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Me counts the tickets you are assigned to or collaborate on; Everyone adds the others. Members and Notes are the same either way. Home remembers your choice in this browser."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Six numbers sit under it — "
                   },
                   {
                     "kind": "bold",
@@ -1179,7 +1228,31 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " — counting only what you can see, and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first."
+                    "text": " — counting only what you can see, across everything you chose. When the workspaces you chose use different due windows the fourth reads "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Due soon"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Under the numbers, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " picks what Home draws."
                   }
                 ]
               },
@@ -1187,8 +1260,12 @@ export const HELP_CONTENT: HelpContent = [
                 "kind": "paragraph",
                 "spans": [
                   {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
                     "kind": "text",
-                    "text": "The note under the numbers says how many are lit. Items further out than the graph shows are counted there too, with "
+                    "text": " is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are counted too, with "
                   },
                   {
                     "kind": "bold",
@@ -1196,15 +1273,28 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " to bring them in (up to four hops). "
-                  },
+                    "text": " (up to four hops)."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
                   {
                     "kind": "bold",
-                    "text": "Start from"
+                    "text": "Timeline"
                   },
                   {
                     "kind": "text",
-                    "text": " puts the workspace, or you, at the centre of the graph; the numbers stay the workspace's either way."
+                    "text": " lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn (undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Nothing in view"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " offers a jump to the next or previous bar."
                   }
                 ]
               },
@@ -1213,7 +1303,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does everywhere on a phone, so there is no Show more hops."
+                    "text": "On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the page with one column per project."
                   }
                 ]
               }

@@ -194,17 +194,27 @@ the contents list to jump to it, or just keep scrolling.
 
 ### Home
 
-Click **Gisik Nokma** at the far left of the bar to come home. Home shows six numbers for your workspace —
-**Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** — counting only what you can see,
-and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything
-else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first.
+Click **Gisik Nokma** at the far left of the bar to come home. Home has one scope bar above its numbers:
+**Workspaces** and **Projects** (each opens a list of checkboxes; at least one workspace always stays chosen) and
+**Start from**, **Me** or **Everyone**. Me counts the tickets you are assigned to or collaborate on; Everyone adds the
+others. Members and Notes are the same either way. Home remembers your choice in this browser.
 
-The note under the numbers says how many are lit. Items further out than the graph shows are counted there too,
-with **Show more hops** to bring them in (up to four hops). **Start from** puts the workspace, or you, at the
-centre of the graph; the numbers stay the workspace's either way.
+Six numbers sit under it — **Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** —
+counting only what you can see, across everything you chose. When the workspaces you chose use different due windows
+the fourth reads **Due soon**. Under the numbers, **Knowledge** or **Timeline** picks what Home draws.
 
-On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does
-everywhere on a phone, so there is no Show more hops.
+**Knowledge** is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click
+a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a
+list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are
+counted too, with **Show more hops** (up to four hops).
+
+**Timeline** lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars
+fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn
+(undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, **Nothing in
+view** offers a jump to the next or previous bar.
+
+On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the
+page with one column per project.
 
 ### Light or dark
 

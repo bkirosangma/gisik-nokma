@@ -1,16 +1,16 @@
 'use client';
-import type { HomeNumberKey, HomeResponse } from '@gisik-nokma/domain';
+import type { HomeNumberKey } from '@gisik-nokma/domain';
 import { Button, Skeleton, SkeletonRegion } from '@gisik-nokma/ui';
-import { HOME_NUMBERS } from './home-copy.js';
+import { HOME_NUMBERS, type HomeNumbersData } from './home-copy.js';
 
 export type HomeNumbersProps = {
-  home: HomeResponse | null;
+  home: HomeNumbersData | null;
   failed: boolean;
   onRetry: () => void;
   pressed: HomeNumberKey | null;
   onToggle: (key: HomeNumberKey) => void;
   /** The last known `dueSoonDays`, for a failed load; `undefined` when none has ever arrived (planner ruling 2026-10-04 Q2). */
-  dueSoonDays?: number;
+  dueSoonDays?: number | null;
 };
 
 /**
@@ -34,7 +34,8 @@ export function HomeNumbers({ home, failed, onRetry, pressed, onToggle, dueSoonD
     );
   }
   // Never `?? 0`: that reads "Due today" on a failed load (planner ruling 2026-10-04 Q2).
-  const dueSoonDays = home?.dueSoonDays ?? lastKnownDueSoonDays;
+  // `null` on an answer is mixed windows (HM-2): it is an answer, so it does not fall back to a last known N.
+  const dueSoonDays = home !== null ? home.dueSoonDays : lastKnownDueSoonDays;
   return (
     <>
       <div className="gn-home__numbers">

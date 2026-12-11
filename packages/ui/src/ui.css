@@ -10197,6 +10197,13 @@ button.gn-tlg-tray-head { min-height: 44px; cursor: pointer; }
 .gn-tlg-swatch[data-style='notTaken'] { background: var(--gn-surface-sunken); border: 1.3px dashed var(--gn-border-strong); }
 .gn-tlg-swatch[data-style='stub'] { width: 6px; margin: 0 9px 0 6px; background: var(--gn-border-strong); border-radius: 3px; }
 /* WTG4 T6 end */
+/* WTG4 T7: Home's Timeline lights (WTG Part 4 T7; `packages/app-core/src/timeline-graph/{timeline-graph,painter}.tsx`; cases 29.340, 29.344).
+   `data-dim-kind` on the canvas says WHY a primitive is dimmed: a pressed Home number (`lit`: bars 25%, edges 12%, the Knowledge view's own
+   levels) or a selected bar's flow (`flow`: 32%). Opacity here is the lit set's one meaning; a ghost never uses it (spec section 13). */
+.gn-tlg-canvas[data-dim-kind='lit'] [data-dim='true'] { opacity: 0.25; }
+.gn-tlg-canvas[data-dim-kind='lit'] .gn-tlg-edges [data-dim='true'] { opacity: 0.12; }
+.gn-tlg-canvas[data-dim-kind='flow'] [data-dim='true'] { opacity: 0.32; }
+/* WTG4 T7 end */
 
 /* ── DRAFTS (drafts plan, Task 8) ──
    The "draft colour" is the neutral outline: a dashed edge says "not yet", with no hue of its own, so a draft never

@@ -4,7 +4,7 @@ import { dayNumber } from './days.js';
 import { attachDriver, packLanes, router, scrollTo, type Windowed } from './bridge.js';
 import { DrawIndex } from './draw-index.js';
 import type { View } from './draw-types.js';
-import { ZOOM, anchorScroll, clampPpd, type ZoomName } from './geometry.js';
+import { HEADING_H, ZOOM, anchorScroll, clampPpd, windowDays, type ZoomName } from './geometry.js';
 import { TimelineLegend } from './legend.js';
 import { readFlag, writeFlag } from './model.js';
 import { TimelinePainter } from './painter.js';
@@ -30,6 +30,14 @@ export type TimelineGraphProps = {
   /** localStorage key of the Planned vs actual switch ("per browser"). */
   storageKey: string;
   onMoreTray?: () => void;
+  /** What the lit set means (Home, WTG4 T7): `lit` for a pressed number, `flow` for a selected bar's flow. Forwarded as `data-dim-kind` on the canvas. */
+  dimKind?: 'lit' | 'flow';
+  /** Glide so `day` sits a quarter of the viewport in. A new `nonce` is a new request; the same nonce again is not (a re-render must not re-scroll). */
+  glideTo?: { day: string; nonce: number } | null;
+  /** The IST days the quantised window covers, each time it changes. */
+  onVisibleDays?: (from: string, to: string) => void;
+  /** The days to have loaded: the window widened by one viewport each side. Home loads its chunks from this. */
+  onNeedWindow?: (from: string, to: string) => void;
   className?: string;
 };
 
@@ -133,6 +141,33 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
     setPlanned(v);
     writeFlag(p.storageKey, v);
   };
+  // Home's callbacks ride refs: a new function identity per render must not re-fire the window effects.
+  const onVisibleRef = useRef(p.onVisibleDays);
+  onVisibleRef.current = p.onVisibleDays;
+  const onNeedRef = useRef(p.onNeedWindow);
+  onNeedRef.current = p.onNeedWindow;
+  const anyHeading = lanes.some((l) => l.heading !== null);
+  useEffect(() => {
+    if (view.x1 === 0 && view.y1 === 0) return; // not attached yet
+    const pad = portrait && anyHeading ? HEADING_H : 0;
+    const seen = windowDays(view, ppd, extent.originDay, p.orientation, pad);
+    onVisibleRef.current?.(seen.from, seen.to);
+    if (onNeedRef.current !== undefined) {
+      const size = portrait ? view.y1 - view.y0 : view.x1 - view.x0;
+      const wide = portrait ? { ...view, y0: view.y0 - size, y1: view.y1 + size } : { ...view, x0: view.x0 - size, x1: view.x1 + size };
+      const need = windowDays(wide, ppd, extent.originDay, p.orientation, pad);
+      onNeedRef.current(need.from, need.to);
+    }
+  }, [view.x0, view.x1, view.y0, view.y1, ppd, extent.originDay, p.orientation, anyHeading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const glideNonce = p.glideTo?.nonce ?? null;
+  const glideDay = p.glideTo?.day ?? null;
+  useEffect(() => {
+    const el = host.current;
+    if (glideNonce === null || glideDay === null || win.current === null || el === null) return;
+    scrollTo(win.current, { day: dayNumber(glideDay), leadPx: (portrait ? el.clientHeight : el.clientWidth) / 4 }, true);
+  }, [glideNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const waitsForAll = p.entries.some((e) => e.waitForAll === true);
   // The legend lists a Not-taken row only when the scene draws one (derived from the draws, so the stub a ghost replaces does not count).
   const notTaken = useMemo(() => ({
@@ -145,7 +180,7 @@ export function TimelineGraph(p: TimelineGraphProps): ReactElement {
       <TimelineToolbar ppd={ppd} onZoom={onZoom} onToday={() => todayTo(true)} plannedVsActual={planned} onTogglePlanned={toggle} linkCount={scene.linkCount} />
       <TimelineLegend waitsForAll={waitsForAll} notTaken={notTaken} />
       <div ref={host} className="gn-tlg-scroller gn-tlg-panel" tabIndex={0} role="region" aria-label="Timeline">
-        <TimelinePainter draws={scene.draws} index={index} view={view} overscan={OVERSCAN_PX} width={scene.width} height={scene.height} selectedId={p.selectedId} onPick={p.onSelect} />
+        <TimelinePainter draws={scene.draws} index={index} view={view} overscan={OVERSCAN_PX} width={scene.width} height={scene.height} selectedId={p.selectedId} onPick={p.onSelect} dimKind={p.dimKind} />
       </div>
       <TimelineTray items={p.tray} total={p.trayTotal ?? p.tray.length} onOpenField={p.onOpenField} onMore={p.onMoreTray} disclosure={portrait} />
     </div>
