@@ -252,16 +252,18 @@ describe('13.1409 collapsed hides the COLUMNS, not merely the cards', () => {
     // a `hidden` subtree, so a case that counted the copy would pass over a
     // collapsed group. The copy is here to be LOST in the measurement below; the
     // button count is what can see that happen.
-    expect(screen.getAllByRole('button', { name: /^Create ticket in / })).toHaveLength(3);
+    // R2 (2026-12-11, 13.2400): the control now ends EVERY creatable column, empty or holding cards, so this
+    // count also includes Errand's non-empty `Doing` (it was 3 when only empty columns carried the button).
+    expect(screen.getAllByRole('button', { name: /^Create ticket in / })).toHaveLength(4);
 
     await user.click(toggleFor('Onboarding'));
     expect(railOf(container, 'Onboarding').hasAttribute('hidden')).toBe(true);
     expect(screen.queryByRole('region', { name: 'Intake' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Review' })).toBeNull();
-    // Three became one, and the survivor belongs to the group that did not collapse.
+    // Four became two (Errand's creatable columns), and every survivor belongs to the group that did not collapse.
     const survivors = screen.getAllByRole('button', { name: /^Create ticket in / });
-    expect(survivors).toHaveLength(1);
-    expect(railOf(container, 'Errand').contains(survivors[0] ?? null)).toBe(true);
+    expect(survivors).toHaveLength(2);
+    for (const survivor of survivors) expect(railOf(container, 'Errand').contains(survivor)).toBe(true);
     // And the sibling group is untouched by the other group's collapse.
     expect(screen.queryByRole('region', { name: 'To do' })).not.toBeNull();
   });

@@ -641,7 +641,7 @@ describe('GET /v1/projects/:projectId/board', () => {
           name: 'Done',
           category: 'terminal',
           blocked: false,
-          creatable: false,
+          creatable: true, // a finished state takes a new ticket since born finished (29.460)
           cards: [],
         },
       ],

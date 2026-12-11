@@ -202,6 +202,7 @@ export {
   type NewTicketDraft,
 } from './views/new-ticket-dialog.js';
 export { CreateTicketFlow, type CreateTicketFlowProps } from './views/create-ticket-flow.js';
+export { ColumnCreateButton, type ColumnCreateButtonProps } from './views/column-create-button.js';
 export { usePendingCreates, type PendingCreate } from './views/board-move-state.js';
 export { useOptimisticTicket, type TicketOverlay } from './views/optimistic-ticket.js';
 export { OutsiderFinder } from './views/outsider-finder.js';
