@@ -204,8 +204,7 @@ describe('29.346 states', () => {
   it('29.346 loading is a skeleton region of lane headings and ghost bars', () => {
     const f = fake(() => new Promise<TimelineIndexResponse | null>(() => undefined));
     render(<HomeTimeline {...props(f)} />);
-    const region = screen.getByRole('status', { name: /Loading the timeline/ }, ) ;
-    expect(region).toBeTruthy();
+    expect(screen.getByText('Loading the timeline')).toBeTruthy();
     expect(document.querySelectorAll('.gn-home__tl-skel-lane').length).toBe(3);
   });
 

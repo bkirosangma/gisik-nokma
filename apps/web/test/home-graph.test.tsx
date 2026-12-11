@@ -4,13 +4,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { scheduleReload, type WorkspaceRef } from '@gisik-nokma/app-core';
+import type { WorkspaceRef } from '@gisik-nokma/app-core';
 import { GRAPH_CHIP_ORDER, type GraphItemKind, type GraphItemView, type HomeResponse } from '@gisik-nokma/domain';
 import type { GraphZonesSummary, KnowledgeGraphProps } from '@gisik-nokma/knowledge-graph';
 import { ruleExactly, valueOf } from '../../../packages/ui/test/helpers/css-rules.js';
 import { Providers, resetLastKnownUser } from '../src/providers.js';
 import { PHONE_QUERY } from '../src/use-is-phone.js';
-import { summaryOf } from './helpers/home-summary.js';
+import { eventFrame, frameBus, summaryOf } from './helpers/home-summary.js';
 import { stubServices } from './helpers/stub-services.js';
 
 /**
@@ -90,15 +90,20 @@ function home(workspaceId: string, over: { counts?: Partial<HomeResponse['counts
  */
 function renderHome(
   workspaceId: string,
-  answer: () => HomeResponse | Promise<HomeResponse> = () => home(workspaceId),
+  answer: () => HomeResponse | null | Promise<HomeResponse | null> = () => home(workspaceId),
   getMyWorkspaces?: () => Promise<WorkspaceRef[]>,
   start: 'me' | 'everyone' = 'everyone',
 ) {
   window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: [workspaceId], projectIds: [], start, view: 'knowledge' }));
   const services = stubServices(
-    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHomeSummary: async () => summaryOf(await answer()) },
+    { getMyWorkspaces: getMyWorkspaces ?? (async () => [workspace(workspaceId)]), getHomeSummary: async () => {
+        const a = await answer();
+        return a === null ? null : summaryOf(a);
+      },
+    },
     NOTIFICATIONS,
   );
+  services.dataSource.subscribe = bus.subscribe;
   render(
     <Providers services={services}>
       <HomeScreen />
@@ -134,6 +139,8 @@ function flipPhone(next: boolean): void {
   });
 }
 
+/** The stream the cases push frames into (a reload is a `ticket.transitioned` above the answer's `asOf`, which is 1). */
+let bus = frameBus();
 const calls = (): KnowledgeGraphProps[] => h.calls as KnowledgeGraphProps[];
 function last(): KnowledgeGraphProps {
   const props = calls()[calls().length - 1];
@@ -155,6 +162,7 @@ function item(kind: GraphItemKind, id: string, workspaceId: string | null = 'ws_
 }
 
 beforeEach(() => {
+  bus = frameBus();
   h.calls.length = 0;
   h.withSelect = false;
   h.push.mockClear();
@@ -343,24 +351,28 @@ describe('27.648 a pressed number lights its items on the graph', () => {
     // A reload (a stream frame) with new Past due ids, the count still above 0 (Review Focus 5).
     await user.click(tile('2 Past due'));
     answer = home('ws_648', { counts: { pastDue: 1 }, ids: { pastDue: ['t_pd3'] } });
-    act(() => scheduleReload('ws_648', 0));
+    act(() => bus.push('ws_648', eventFrame('ws_648', 6, 'ticket.transitioned')));
     await waitFor(() => expect(last().highlight).toEqual(new Set(['ticket:t_pd3'])));
     expect(last().highlight!.has('ticket:t_pd1')).toBe(false);
   });
 
-  it('27.648 a lit number whose answer is withdrawn (a cached answer, then a refused read) passes null and the page stays up; control: lit before the refusal', async () => {
+  it('27.648 AMENDED (WTG4 T7): a refused reload keeps the lit numbers (the hook holds its last answer); an answer withdrawn because nothing is readable passes null and the page stays up; control: lit before each', async () => {
     const user = userEvent.setup();
-    renderHome('ws_648w');
-    await mounted();
-    // Remount: the cached answer is served first, then the read is refused and the stale answer withdrawn (`home` null).
-    cleanup();
-    let refuse: (error: Error) => void = () => undefined;
-    renderHome('ws_648w', () => new Promise<HomeResponse>((_, reject) => (refuse = reject)));
+    let answer: 'ok' | 'refuse' | 'none' = 'ok';
+    renderHome('ws_648w', () => {
+      if (answer === 'refuse') throw new Error('HTTP 500 for /v1/home/summary');
+      return answer === 'none' ? null : home('ws_648w');
+    });
     await mounted();
     await user.click(tile('2 Past due'));
     expect(last().highlight).toEqual(new Set(['ticket:t_pd1', 'ticket:t_pd2']));
-    act(() => refuse(new Error('HTTP 500 for /v1/workspaces/ws_648w/home')));
-    expect(await screen.findByText("Couldn't load the numbers.")).toBeInTheDocument();
+    answer = 'refuse';
+    act(() => bus.push('ws_648w', eventFrame('ws_648w', 6, 'ticket.transitioned')));
+    await new Promise((r) => setTimeout(r, 700)); // the debounce, then the rejection
+    expect(last().highlight).toEqual(new Set(['ticket:t_pd1', 'ticket:t_pd2']));
+    expect(screen.queryByText("Couldn't load the numbers.")).toBeNull();
+    answer = 'none';
+    act(() => bus.push('ws_648w', eventFrame('ws_648w', 7, 'ticket.transitioned')));
     await waitFor(() => expect(last().highlight).toBeNull());
   });
 
