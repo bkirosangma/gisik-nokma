@@ -22,6 +22,14 @@
       "types": "./dist/workflow-builder/index.d.ts",
       "default": "./dist/workflow-builder/index.js"
     },
+    "./workflow-graph": {
+      "types": "./dist/workflow-graph/index.d.ts",
+      "default": "./dist/workflow-graph/index.js"
+    },
+    "./workflow-graph/testing": {
+      "types": "./dist/workflow-graph/testing.d.ts",
+      "default": "./dist/workflow-graph/testing.js"
+    },
     "./online": {
       "types": "./dist/online/index.d.ts",
       "default": "./dist/online/index.js"
@@ -41,6 +49,7 @@
   },
   "dependencies": {
     "@gisik-nokma/domain": "workspace:*",
+    "@gisik-nokma/flow-graph": "workspace:*",
     "@gisik-nokma/rule-engine": "workspace:*",
     "@gisik-nokma/sync-client": "workspace:*",
     "@gisik-nokma/ui": "workspace:*",

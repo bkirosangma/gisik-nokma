@@ -3986,6 +3986,8 @@ The owner's ten rulings on the neo style (2026-10-02; spec `docs/superpowers/spe
 <!-- wtg-part3-workflow-graph T6 bullet -->
 - ✅ **Graph tab** — the ticket sheet's fourth tab is **Graph** (it was `Knowledge Graph` while that view was its only one): it opens a wide panel (`min(1240px, 94vw)`) holding a Knowledge | Workflow | Timeline switch for the views mounted (none drawn for one view), remembered per browser; the selected node is shared by the views; on a draft the Knowledge view is left out (Workflow and Timeline stay); the Workflow view loads as its own chunk behind `next/dynamic`. `packages/app-core/src/views/graph-tab.tsx`, `graph-slots.ts`, `packages/ui/src/components/sheet.tsx` (`wide`), `apps/web/src/workflow-graph/`. Cases 29.255–29.259.
 <!-- wtg-part3-workflow-graph T7 bullet -->
+- ✅ **Workflow view** — the Graph tab's Workflow view draws the ticket's whole flow (boxes, diamonds, labelled branches, loops, Start and End), with a header of link counts, a legend of this flow's states, the list "This flow, in order", an empty state, a retry on a failed read, and live updates (a new step is placed without moving the rest; a changed card is ringed). Online only. `apps/web/src/workflow-graph/`, `packages/app-core/src/workflow-graph/`, `packages/flow-graph/src/scene/pipeline.ts`
+- ⚙️ **Scene pipeline** — `nextScene` reuses the previous layout when only a status changed, places a lone new leaf beside its source, and otherwise lays out and glides what moved. `packages/flow-graph/src/scene/pipeline.ts`
 <!-- wtg-part3-workflow-graph T8 bullet -->
 <!-- wtg-part3-workflow-graph T9 bullet -->
 <!-- wtg-part3-workflow-graph T10 bullet -->

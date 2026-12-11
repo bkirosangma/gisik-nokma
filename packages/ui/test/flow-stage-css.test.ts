@@ -20,4 +20,11 @@ describe('the Workflow graph stage CSS', () => {
     const pad = ruleExactly(CSS, '.gn-flow__add::before');
     expect(valueOf(pad, 'inset')).toBe('-11px');
   });
+
+  it('29.262 the zoom buttons and the list rows are 44px touch targets (2.75rem)', () => {
+    const zoom = ruleExactly(CSS, '.gn-wf-zoom__button');
+    expect(valueOf(zoom, 'width')).toBe('2.75rem');
+    expect(valueOf(zoom, 'height')).toBe('2.75rem');
+    expect(valueOf(ruleExactly(CSS, '.gn-wf-list__row'), 'min-height')).toBe('2.75rem');
+  });
 });

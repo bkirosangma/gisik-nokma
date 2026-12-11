@@ -11,3 +11,4 @@ export { roundedPath } from './scene/geometry.js';
 export { FlowStage, GLIDE_MS, type FlowCamera, type StageEvents, type StageOptions } from './render/stage.js';
 export { fitCamera, centreCamera, isVisible, ZOOM, type Camera } from './render/fit.js';
 export { pickAt, nodeAt, handleRect, type Pick } from './render/pick.js';
+export { nextScene, layoutKey, type SceneMode, type SceneMemory, type SceneStep } from './scene/pipeline.js';

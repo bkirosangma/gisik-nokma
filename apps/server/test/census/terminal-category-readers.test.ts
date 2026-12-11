@@ -33,7 +33,7 @@ export function scanTerminalReaders(root: string, dirs: readonly string[]): Map<
 /** definition: authors or validates a workflow. invariant: "terminal" means finished, and a Not-taken ticket parked there IS finished (parent close, attention, sweeps, the board column). done-meaning: a count or sentence that means DONE; T17 makes each exclude a not-taken resolution. */
 type Reader = 'definition' | 'invariant' | 'done-meaning';
 export const TERMINAL_READERS: Record<string, Reader> = {
-  // definition (18)
+  // definition (19)
   // wtg2 T13: AP-1 skips a promotion whose workflow's INITIAL state is terminal (the Start edge would finish it).
   'apps/server/src/flow/promote.ts': 'definition',
   'apps/server/src/routes/builder-reads.ts': 'definition',
@@ -42,6 +42,8 @@ export const TERMINAL_READERS: Record<string, Reader> = {
   'packages/app-core/src/workflow-builder/templates.ts': 'definition',
   'packages/app-core/src/workflow-builder/ui/builder-panels.tsx': 'definition',
   'packages/app-core/src/workflow-builder/ui/flow-graph.ts': 'definition',
+  // wtg3 T7: a test fixture module under src (like rule-engine's test-support.ts): it builds a sample Done state, reading no meaning.
+  'packages/app-core/src/workflow-graph/testing.ts': 'definition',
   'packages/app-core/src/workflow-builder/ui/state-node.tsx': 'definition',
   'packages/domain/src/flow/node.ts': 'definition',
   'packages/domain/src/simple-kanban.ts': 'definition',
