@@ -50,5 +50,5 @@ export default defineConfig({
   optimizeDeps: { include: ['react/jsx-dev-runtime'] },
   plugins: [results()],
   server: { port: Number(process.env['FG_PW_PORT']) || 3192, strictPort: true },
-  build: { rollupOptions: { input: [resolve(__dirname, 'harness/stress.html'), resolve(__dirname, 'harness/timeline.html'), resolve(__dirname, 'harness/timeline-geometry.html'), resolve(__dirname, 'harness/timeline-stress.html'), resolve(__dirname, 'harness/elk-bars.html')] } },
+  build: { rollupOptions: { input: [resolve(__dirname, 'harness/stress.html'), resolve(__dirname, 'harness/timeline.html'), resolve(__dirname, 'harness/timeline-geometry.html'), resolve(__dirname, 'harness/timeline-stress.html'), resolve(__dirname, 'harness/elk-bars.html'), resolve(__dirname, 'harness/flow-pan.html')] } },
 });

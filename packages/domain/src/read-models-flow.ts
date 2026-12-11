@@ -108,3 +108,22 @@ export type FlowRead = {
   /** The viewer's own drafts in this flow (CR-3). */
   draftCount: number;
 };
+
+/** What a Decide dry run says one choice would do to ONE ticket (Workflow graph, PS-6). */
+export type DecideMoveKind = 'reopen' | 'backlog' | 'not-taken';
+export type DecideMoveRead = { ticketId: string; kind: DecideMoveKind };
+/**
+ * The plan a Decide dry run answers, for ONE viewer. `moves` and `started` name only tickets that viewer can see; `hiddenMoves` says
+ * that more will move, without a name and without a count. `blocked.ticketId` is null when the blocking ticket is hidden; `blocked.reason`
+ * is the planner's code and `blocked.sentence` the engine's words, the same the write's `422 decision.cascade-blocked` gives (D-W3-55).
+ */
+export type DecidePlanRead = {
+  moves: DecideMoveRead[];
+  hiddenMoves: boolean;
+  started: string[];
+  blocked: { ticketId: string | null; reason: string; sentence: string } | null;
+};
+/** The revision ONE Decide write made to the current pass (PS-10), or null. */
+export type DecideRevisionRead = { from: string | null; to: string | null };
+/** A committed Decide write: the event types filed, the pass the outcome belongs to, and the revision it made (D-W3-54). */
+export type DecideWriteRead = { filed: string[]; pass: number; revised: DecideRevisionRead | null };

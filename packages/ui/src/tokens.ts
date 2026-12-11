@@ -1980,6 +1980,9 @@ export const CONTRAST_PAIRS: ReadonlyArray<{ fg: TokenRole; bg: TokenRole; minim
   ]),
   { fg: 'flowNoteLine', bg: 'flowNoteFill', minimum: 3 },
   { fg: 'flowNotTakenLine', bg: 'flowNotTakenFill', minimum: 3 },
+  /** WTG3 T5 (case 29.251): the stage's selection ring, flash ring and Decision ring (`focusRing`) and the "+" handle's disc (`accent`; its glyph is `accentText` on `accent`, already a row) are non-text marks drawn on the canvas. */
+  { fg: 'focusRing', bg: 'flowCanvas', minimum: 3 },
+  { fg: 'accent', bg: 'flowCanvas', minimum: 3 },
   ...(['text', 'textMuted'] as const).flatMap((fg) => [
     { fg, bg: 'flowNoteFill' as const, minimum: 4.5 },
     { fg, bg: 'flowNotTakenFill' as const, minimum: 4.5 },
@@ -2034,7 +2037,7 @@ export const CONTRAST_PAIRS: ReadonlyArray<{ fg: TokenRole; bg: TokenRole; minim
   { fg: 'border', bg: 'surfaceWell', minimum: 3 },
   /**
    * UX fixes T1 (owner rulings U5 and U8, 2026-10-02; cases 23.001, 23.006, 23.007, 23.009). Eight rows, so the
-   * roster was 52 (now 89: the weekend tint's one, 29.104, WTG4 T2's three, 29.303, the Knowledge Graph's 18, 27.257, Home's `warning` row, 27.635, and the Workflow graph's 14, 29.250).
+   * roster was 52 (now 91: the weekend tint's one, 29.104, WTG4 T2's three, 29.303, the Knowledge Graph's 18, 27.257, Home's `warning` row, 27.635, and the Workflow graph's 14, 29.250, and the stage's two, 29.251: `focusRing` and `accent` on `flowCanvas`).
    *
    * - The neo field RING (`fieldRim`, a non-text boundary, 3:1) on the four grounds a field sits on. **RETIRED by HK-4
    *   (2026-10-02, 24.121): the four rows are gone with the role, so the roster is 52 until the Knowledge Graph rows (27.257).** Neo's field boundary is the shadow's

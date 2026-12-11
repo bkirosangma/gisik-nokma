@@ -9,6 +9,7 @@ import {
   type SuggestionListResponse,
 } from '@gisik-nokma/domain';
 import type { DataSource, DataSourceQuery } from '../data-source.js';
+import { decideDoor } from './decide-door.js';
 import type { Actor, FilterSpec, Grouping, ListRow, UserPreferences } from '../view-types.js';
 import { SessionExpiredError } from '../session-expired.js';
 import { readEpoch } from '../read-epoch.js';
@@ -754,6 +755,9 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
       // A refused write throws `HttpError` inside `http.put` (only a GET's 404 comes back as
       // `null`), and a 200 is mapped like the read: it is the document that was STORED.
       mapMyWorkPreferences(await http.put('/v1/me/my-work-preferences', preferences)),
+
+    // Workflow graph, Part 3 T11: the Decide door (a dry run and a write), refusals as data.
+    ...decideDoor(http),
   };
 
   return {
