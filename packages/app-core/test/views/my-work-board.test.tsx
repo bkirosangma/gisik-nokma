@@ -81,7 +81,7 @@ describe('My work board (R3)', () => {
   it('30.070 workspace band, project block with its workflow chip and link, and the states as columns in the workflow order with counts', async () => {
     mount([item(MINE, 'Tag the scans', 'todo', 'To do', { dueDate: { date: '2026-12-18', claim: claim() } })]);
     const band = await screen.findByRole('region', { name: 'Alpha Works workspace' });
-    expect(within(band).getByText('1 project · 1 ticket')).toBeInTheDocument();
+    expect(within(band).getByText('1 project, 1 ticket')).toBeInTheDocument();
     expect(await within(band).findByText('Workflow: Software delivery')).toBeInTheDocument();
     expect(within(band).getByRole('link', { name: 'Open project board →' })).toHaveAttribute('href', `/w/${WS}/p/${PRJ}`);
     const names = within(band).getAllByRole('region').map((r) => r.getAttribute('aria-label'));
@@ -135,7 +135,7 @@ describe('My work board (R3)', () => {
     expect(within(screen.getByRole('region', { name: 'To do' })).queryByText('Overdue')).toBeNull();
   });
 
-  it('30.074 phone: the states are tabs with counts ("Doing · 1"), the chosen state shows its cards and the + at the end', async () => {
+  it('30.074 phone: the states are tabs with counts ("Doing" and its count), the chosen state shows its cards and the + at the end', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
       media: query,
@@ -146,7 +146,7 @@ describe('My work board (R3)', () => {
     const calls: MyWorkBoardCreate[] = [];
     mount([item(MINE, 'Tag the scans', 'todo', 'To do'), item(OTHER, 'Review the brief', 'doing', 'Doing')], { onCreate: (s) => calls.push(s) });
     const tabs = within(await screen.findByRole('tablist', { name: 'States' })).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Backlog · 0', 'To do · 1', 'Doing · 1', 'Done · 0']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Backlog 0', 'To do 1', 'Doing 1', 'Done 0']);
     // The first state holding a card is chosen.
     expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
     await user.click(tabs[2]!);

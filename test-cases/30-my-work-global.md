@@ -100,7 +100,7 @@ The global page `/my-work` (`apps/web/app/my-work/page.tsx`, its `layout.tsx` ti
 - ✅ **30.071 — the Board shows only the viewer's rows:** a ticket on the project board that is not in the set is never drawn. Kills: board shows a ticket outside the Show set. (`my-work-board.test.tsx`)
 - ✅ **30.072 — "+ Create ticket" ends every creatable column and no other,** and passes workspace, project, workflow and state. Kills: a non-creatable column shows the +. (`my-work-board.test.tsx`)
 - ✅ **30.073 — a card carries its due or started line and the strongest attention flag** (`my-work-board.test.tsx`)
-- ✅ **30.074 — phone: the states are tabs with counts ("Doing · 1"), the chosen state's cards and the + at the end** (`my-work-board.test.tsx`)
+- ✅ **30.074 — phone: the states are tabs with counts ("Doing 1"), the chosen state's cards and the + at the end** (`my-work-board.test.tsx`)
 - ✅ **30.075 — a ticket the project board read hides is still drawn in its own state column** (`my-work-board.test.tsx`)
 - ✅ **30.076 — the new-ticket dialog opens on the default assignee and creates the ticket assigned to them.** Kills: create from My work without self-assign. (`new-ticket-dialog-default-assignee.test.tsx`)
 - ✅ **30.077 — the default can be changed to another member, or back to nobody, before creating** (`new-ticket-dialog-default-assignee.test.tsx`)

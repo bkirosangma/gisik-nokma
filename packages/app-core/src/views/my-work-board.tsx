@@ -77,7 +77,7 @@ export function MyWorkBoard({ dataSource, groups, attention, onOpenTicket, onCre
                 <h3 className="gn-my-board__workspace-name">{workspace.workspaceName}</h3>
               </div>
               <span className="gn-my-board__counts">
-                {`${plural(workspace.projects.length, 'project')} · ${plural(tickets, 'ticket')}`}
+                {`${plural(workspace.projects.length, 'project')}, ${plural(tickets, 'ticket')}`}
               </span>
             </header>
             <div className="gn-my-board__projects">
@@ -258,7 +258,7 @@ function Columns({
               className="gn-my-board__tab"
               onClick={() => setPicked(entry.column.stateId)}
             >
-              {`${entry.column.name} · ${entry.items.length}`}
+              {entry.column.name} <span className="gn-my-board__tab-count">{entry.items.length}</span>
             </button>
           ))}
         </div>
