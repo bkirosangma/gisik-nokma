@@ -18,7 +18,9 @@ describe('29.262 the Workflow view draws a flow and says it in words', () => {
     expect(screen.getByText('8 tickets in this flow')).toBeInTheDocument();
     const legend = within(screen.getByLabelText('Legend'));
     for (const word of ['Waits for all incoming', 'Draft', 'Not taken', 'Loop, times taken', 'Done', 'In progress', 'To do']) expect(legend.getByText(word)).toBeInTheDocument();
-    expect(legend.queryByText('Note')).toBeNull();
+    // Show notes is on by default (WG-6), so the two notes of GN-161 are counted and the legend names a note (T10).
+    expect(legend.getByText('Note')).toBeInTheDocument();
+    expect(within(summary).getByText('Notes').closest('li')).toHaveTextContent('Notes 2');
     expect(screen.getByRole('img', { name: 'Flow of 8 tickets with 9 links. The list below gives the same flow in order.' })).toBeInTheDocument();
     const list = screen.getByRole('region', { name: 'This flow, in order' });
     const rows = within(list).getAllByRole('button').map((b) => b.textContent);

@@ -2951,7 +2951,7 @@ describe('sheet prototype parity', () => {
     const Slot: GraphSlotComponent = (props) => {
       seen.push(props);
       return (
-        <button type="button" onClick={props.onShowLinks}>
+        <button type="button" onClick={() => props.onShowLinks()}>
           graph slot: show links
         </button>
       );
@@ -6217,7 +6217,9 @@ describe('the Graph tab (Workflow and Timeline graphs, Part 3 SH-1 to SH-5)', ()
       <div>
         <p>workflow view</p>
         <button type="button" onClick={() => props.onSelect('t-9')}>pick node</button>
-        <button type="button" onClick={props.onShowLinks}>show links</button>
+        <button type="button" onClick={() => props.onShowLinks()}>show links</button>
+        <button type="button" onClick={() => props.onShowLinks({ section: 'notes' })}>show notes</button>
+        <button type="button" onClick={() => props.onShowLinks({ section: 'notes', ticketId: 't-other' })}>notes of t-other</button>
         <span data-testid="wf-selected">{props.selected ?? 'none'}</span>
       </div>
     );
@@ -6325,6 +6327,54 @@ describe('the Graph tab (Workflow and Timeline graphs, Part 3 SH-1 to SH-5)', ()
     await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
     expect(screen.getByTestId('wf-selected')).toHaveTextContent('t-9');
     expect(window.localStorage.getItem('gn.graph.view')).toBe('workflow');
+  });
+
+  // planner ruling 2026-10-04: T10-Q1. jsdom has no `scrollIntoView`; the test installs one that records the element it ran on.
+  it('29.274 asked for a ticket\'s Notes, the sheet goes to Details and scrolls that Notes section into view once; control: show links scrolls nothing, and a request for another ticket waits for that ticket', async () => {
+    const scrolled: Element[] = [];
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const read = ticketRead();
+      const source = sheetSource(read);
+      const sheet = (id: string) => (
+        <TicketSheet dataSource={source} workspaceId={WS} ticketId={id} currentUserId="user_kiro" onClose={vi.fn()} workflowGraphSlot={Workflow} />
+      );
+      const { rerender } = render(sheet(TICKET));
+      await settled();
+      const graph = () => userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+      // control: the plain door goes to Details and scrolls nothing
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+      expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+      expect(scrolled).toEqual([]);
+      // the Notes door: Details, and THIS ticket's Notes section scrolled into view
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show notes' }));
+      expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+      await waitFor(() => expect(scrolled).toHaveLength(1));
+      expect(scrolled[0]).toBe(screen.getByTestId('ticket-notes'));
+      // spent: a later plain return to Details does not scroll again
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+      expect(scrolled).toHaveLength(1);
+      // control: a request for another ticket's Notes does not scroll this ticket's section …
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'notes of t-other' }));
+      await settled();
+      expect(scrolled).toHaveLength(1);
+      // … and scrolls once the sheet is that ticket's (the host's `?ticket=` swap keeps the sheet and its tab, `ticket-sheet.tsx:4635`)
+      rerender(sheet('t-other'));
+      await waitFor(() => expect(scrolled).toHaveLength(2));
+      // the swap remounts the section (a new ticket's read), so the element scrolled is the new sheet's own, not the one now drawn
+      expect(scrolled[1]).toHaveAttribute('data-testid', 'ticket-notes');
+      expect(scrolled[1]).not.toBe(scrolled[0]);
+    } finally {
+      if (had === undefined) delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', had);
+    }
   });
 
   it('29.313 the Timeline slot alone makes the Graph tab (no inner switch); control: no slot, no tab', async () => {

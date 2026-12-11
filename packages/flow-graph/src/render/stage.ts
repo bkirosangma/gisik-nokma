@@ -273,9 +273,23 @@ export class FlowStage {
 
   private drawNote(d: DrawnNote, existing: HTMLElement | null): HTMLElement {
     const node = existing ?? el(this.doc, 'div', 'gn-flow-note');
+    if (existing === null) {
+      // Keyboard (WG-7, WG-10): a note block is a tab stop; Enter or Space picks it as a tap would. The viewport's own Enter is for the selected ticket, so this one stops there.
+      node.tabIndex = 0;
+      node.setAttribute('role', 'button');
+      node.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const more = node.dataset['moreCount'];
+        this.events.onPick?.({ kind: 'note', id: node.dataset['noteId'] ?? '', ticketId: node.dataset['ticketId'] ?? '', more: more === undefined || more === '' ? null : Number(more) });
+      });
+    }
+    node.setAttribute('aria-label', d.lines.join(' '));
     node.dataset['noteId'] = d.id;
     node.dataset['ticketId'] = d.ticketId;
     node.dataset['more'] = d.more === null ? 'false' : 'true';
+    node.dataset['moreCount'] = d.more === null ? '' : String(d.more);
     place(node, d.rect);
     node.replaceChildren(el(this.doc, 'span', 'gn-flow-note__glyph'), el(this.doc, 'span', 'gn-flow-note__title', d.lines.join(' ')));
     return node;

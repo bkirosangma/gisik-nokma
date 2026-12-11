@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import type { NoteSummary } from '@gisik-nokma/domain';
 import { NoteBadge, Popover, Toast } from '@gisik-nokma/ui';
 import type { DataSource } from '../data-source.js';
@@ -26,6 +26,8 @@ export type TicketNotesSectionProps = {
    * queries that could disagree for a moment.
    */
   notes: LiveQueryResult<NoteSummary[]>;
+  /** The Notes `<section>`, for a sheet that scrolls to it (planner ruling 2026-10-04: T10-Q1). */
+  sectionRef?: Ref<HTMLElement>;
 };
 
 /**
@@ -44,6 +46,7 @@ export function TicketNotesSection({
   onNavigate,
   onRefusal,
   notes,
+  sectionRef,
 }: TicketNotesSectionProps) {
   const [toast, setToast] = useState<{ noteId: string; title: string } | null>(null);
   const attachTriggerRef = useRef<HTMLButtonElement>(null);
@@ -87,7 +90,7 @@ export function TicketNotesSection({
   const heading = failed || notes.data === null ? 'Notes' : `Notes (${rows.length})`;
 
   return (
-    <section className="gn-ticket-sheet__notes" data-testid="ticket-notes">
+    <section ref={sectionRef} className="gn-ticket-sheet__notes" data-testid="ticket-notes">
       <h3 className="gn-ticket-sheet__caption">{heading}</h3>
       {failed ? (
         <p className="gn-ticket-sheet__notes-error" role="alert" data-testid="ticket-notes-unavailable">
