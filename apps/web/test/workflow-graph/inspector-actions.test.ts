@@ -32,6 +32,10 @@ describe('29.266 the inspector\'s writes become events and say what went wrong',
     expect(restore).toHaveLength(1);
     expect(restore[0]).toMatchObject({ type: 'ticket.link_added', payload: { kind: 'leads_to', targetId: 'T', label: 'Yes' } });
 
+    // the restore refused too: the person is told the old link is gone
+    const worse = actionsWith([[committed(1), refused('Another branch of this decision already has that name.')], [refused('You cannot edit this ticket.')]]);
+    const lost = await worse.actions.relabel('S>T', 'No');
+    expect(lost).toEqual({ ok: false, message: 'Another branch of this decision already has that name. The old link could not be put back: You cannot edit this ticket.' });
     // the remove itself refused: nothing to put back
     const first = actionsWith([[refused('You cannot edit this ticket.')]]);
     expect(await first.actions.relabel('S>T', 'x')).toEqual({ ok: false, message: 'You cannot edit this ticket.' });
