@@ -91,9 +91,14 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   const before = await read();
   const cdp = await context.newCDPSession(page);
   const { x, y: y0 } = await visiblePanelTouchPoint(page);
-  const saw = await dragUp(page, cdp, { x, y: y0 });
+  // A touch drag moves the panel only if the panel has room to scroll. Wait for the portrait axis to be taller than the panel (the index and the
+  // first window arrive after the bar does) and say how tall it is when it is not: CI run 48851756223 got pointercancel on the scroller and no scroll.
+  const room = (): Promise<number> => page.evaluate(() => { const p = document.querySelector('.gn-tlg-panel'); return p === null ? -1 : p.scrollHeight - p.clientHeight; });
+  await expect.poll(room, { message: 'the portrait panel has vertical room to scroll', timeout: 15_000 }).toBeGreaterThan(100);
+  const beforeDrag = await read(); // after the poll: the axis may have scrolled itself to today meanwhile
+  const saw = await dragUp(page, cdp, { x, y: y0 }) + ` room ${await room()} top ${(await read()).top}`;
   const after = await read();
-  expect(after.top, `the touch drag reached the panel and moved its content (${saw}; page y ${after.y})`).toBeGreaterThan(before.top);
+  expect(after.top, `the touch drag reached the panel and moved its content (${saw}; page y ${after.y})`).toBeGreaterThan(beforeDrag.top);
   expect(after.y).toBe(before.y);
   console.log(`tlg-geometry ${JSON.stringify({ viewport: '390x844', panel: Math.round(panel.height), before, after })} machine ${process.platform}/${process.arch}`);
   await context.close();
