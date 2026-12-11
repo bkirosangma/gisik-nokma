@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSeededBoard } from './helpers/board.js';
 import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
+import { dragUp, visiblePanelTouchPoint } from './helpers/touch.js';
 
 /**
  * WTG Part 4 T5 (case 29.325): the sheet's Timeline view fills the space under its toolbar, in a real browser, on the primary dev stack.
@@ -20,7 +21,7 @@ import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
  */
 const ORIGIN = process.env['TLG_ORIGIN'] ?? '';
 
-async function openTimeline(page: Page): Promise<void> {
+async function openTimeline(page: Page, spanDays = 90): Promise<void> {
   await signIn(page, OWNER_EMAIL);
   const { workspaceId, projectId } = await openSeededBoard(page);
   const firstCard = page.locator('[data-testid^="ticket-card-"]').first();
@@ -30,7 +31,7 @@ async function openTimeline(page: Page): Promise<void> {
   await page.goto(`${ORIGIN}/w/${workspaceId}/p/${projectId}?ticket=${ticketId}`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
   const iso = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-  for (const [label, value] of [['Start date', iso(0)], ['Due date', iso(90)]] as const) {
+  for (const [label, value] of [['Start date', iso(0)], ['Due date', iso(spanDays)]] as const) {
     const field = page.getByLabel(label);
     await field.fill(value);
     await field.blur();
@@ -80,7 +81,10 @@ test('29.325 desktop: the panel fills the space under the toolbar and a wheel pa
 test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch drag never scrolls the page', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await context.newPage();
-  await openTimeline(page);
+  // A year, not 90 days: the portrait axis runs top to bottom, and on CI's fresh seed this ticket is the only dated one in its flow, so 90 days
+  // is shorter than the 506 px panel (run 48856770825: scrollHeight - clientHeight = 0) and a touch drag has nothing to scroll. The dev DB
+  // accumulates dated tickets from earlier runs and never showed it.
+  await openTimeline(page, 400);
   const panel = await box(page, '.gn-tlg-panel');
   expect(panel.height).toBeGreaterThanOrEqual(320);
   expect(await page.locator('.gn-tlg').getAttribute('data-orientation')).toBe('portrait');
@@ -89,14 +93,31 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
   const before = await read();
   const cdp = await context.newCDPSession(page);
-  const x = panel.x + panel.width / 2;
-  const y0 = panel.y + panel.height - 40;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
-  for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(300);
+  const { x, y: y0 } = await visiblePanelTouchPoint(page);
+  // A touch drag moves the panel only if the panel has room to scroll. Wait for the portrait axis to be taller than the panel (the index and the
+  // first window arrive after the bar does) and say how tall it is when it is not: CI run 48851756223 got pointercancel on the scroller and no scroll.
+  const room = (): Promise<number> => page.evaluate(() => { const p = document.querySelector('.gn-tlg-panel'); return p === null ? -1 : p.scrollHeight - p.clientHeight; });
+  const chain = (): Promise<string> =>
+    page.evaluate(() => {
+      const out: string[] = [];
+      for (let el: Element | null = document.querySelector('.gn-tlg-panel'); el !== null && out.length < 9; el = el.parentElement) {
+        const h = el as HTMLElement;
+        const cs = getComputedStyle(h);
+        out.push(`${h.tagName.toLowerCase()}.${String(h.className).split(' ').slice(0, 2).join('.')} client ${h.clientHeight} scroll ${h.scrollHeight} h ${cs.height} flex ${cs.flex} ov ${cs.overflowY}`);
+      }
+      const canvas = document.querySelector('.gn-tlg-canvas') as HTMLElement | null;
+      out.push(`canvas ${canvas?.style.height ?? 'none'} bars ${document.querySelectorAll('.gn-tlg-bar').length} sheetBody ${document.querySelector('.gn-sheet__body')?.scrollTop ?? -1}`);
+      return out.join(' | ');
+    });
+  try {
+    await expect.poll(room, { timeout: 15_000 }).toBeGreaterThan(100);
+  } catch (error) {
+    throw new Error(`the portrait panel has no vertical room to scroll: ${await chain()} (${(error as Error).message.split('\n')[0]})`);
+  }
+  const beforeDrag = await read(); // after the poll: the axis may have scrolled itself to today meanwhile
+  const saw = await dragUp(page, cdp, { x, y: y0 }) + ` room ${await room()} top ${(await read()).top}`;
   const after = await read();
-  expect(after.top, 'the touch drag reached the panel and moved its content').toBeGreaterThan(before.top);
+  expect(after.top, `the touch drag reached the panel and moved its content (${saw}; page y ${after.y})`).toBeGreaterThan(beforeDrag.top);
   expect(after.y).toBe(before.y);
   console.log(`tlg-geometry ${JSON.stringify({ viewport: '390x844', panel: Math.round(panel.height), before, after })} machine ${process.platform}/${process.arch}`);
   await context.close();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSeededBoard } from './helpers/board.js';
 import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
+import { dragUp, visiblePanelTouchPoint } from './helpers/touch.js';
 
 /**
  * WTG Part 4 T7 (cases 29.343, 29.345, 29.349): Home's Timeline in a real browser, on the primary dev stack. LOCAL.
@@ -8,14 +9,14 @@ import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
  * screens at a lane-port `next dev` of a worktree instead; sign-in still happens against the stack).
  *
  * The seed is the stack's own (one workspace, one project, about 26 cards): the spec gives the first two cards dates through the sheet's own fields, one
- * already past due, so Home's Timeline has a bar to light and the Past due number has an id. The 240-ticket, two-workspace and 10,000-interval shapes
+ * already past due and the second due in a few days, so the Due-soon number has exactly one id and Home's Timeline has a bar to light. The 240-ticket, two-workspace and 10,000-interval shapes
  * (`HOME_TIMELINE_PERF=1`) need a seeder this stack does not have; the pan bar there is the Part 4 T2 harness's (29.301).
  *
  * Measured at 1440 x 900 and at 390 x 844 and printed as `home-timeline <json> machine <platform/arch>`; quote them LOCAL:
  *   - lane heading 34 px, a bar 28 px tall, a one-day bar 24 px wide at the default Week zoom;
  *   - the panel fills the height under the numbers, and the page's scrollHeight does not change when the graph loads;
  *   - after a wheel over the panel the PAGE's `scrollY` is unchanged (read after 300 ms; the control is that the panel itself moved);
- *   - pressing Past due dims every other bar to computed opacity 0.25; selecting a bar of a flow draws the flow's arrows, a singleton none;
+ *   - pressing the Due-soon number (the second card) dims every other bar to computed opacity 0.25; selecting a bar of a flow draws the flow's arrows, a singleton none;
  *   - on a phone: columns 112 px, the numbers three per row, no horizontal page scroll, `scrollY` unchanged after a touch pan.
  */
 const ORIGIN = process.env['TLG_ORIGIN'] ?? '';
@@ -43,8 +44,10 @@ async function openHomeTimeline(page: Page): Promise<void> {
   await setDates(page, ids[0] as string, workspaceId, projectId, iso(-10), iso(-3)); // past due
   await setDates(page, ids[1] as string, workspaceId, projectId, iso(2), iso(6));
   await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle' });
-  // Home opens on "Start from: Me" (assigned or collaborating, D-W4-4). `seed:cc` assigns nobody, so on CI's fresh DB Me holds nothing and the view
-  // is the empty sentence with no panel (the dev DB's cards happen to be the owner's). The spec dates unassigned cards, so it asks for Everyone.
+  // Home opens on "Start from: Me" (assigned or collaborating, D-W4-4) and `seed:cc` assigns nobody, so on CI's fresh DB Me holds nothing: the view
+  // is the empty sentence with no panel (run 48827048717). The spec dates unassigned cards, so it asks for Everyone. It does NOT assign the cards
+  // instead: that outlives this spec, and the specs after it (the neo shadow sweep, the 390 px overflow check) assume no seeded card has an assignee
+  // (run 48846883210 showed both red after an assignment).
   await page.getByRole('radio', { name: 'Everyone' }).click();
   await page.getByRole('radio', { name: 'Timeline' }).click();
   await expect(page.locator('.gn-tlg-panel')).toBeVisible({ timeout: 20_000 });
@@ -76,7 +79,10 @@ test('29.343 29.340 desktop: lanes measure, a wheel pan never scrolls the page, 
   expect(await page.evaluate(() => document.scrollingElement?.scrollHeight ?? 0)).toBe(scrollHeight);
   expect(after.mounted).toBeLessThanOrEqual(1200);
 
-  await page.getByRole('button', { name: /Past due/ }).click();
+  // The DUE-SOON number, not Past due: under Everyone the seed has 10 past-due tickets of its own, which light every bar in the window (nothing
+  // dims, CI run 48841797356). This spec's second card is the only ticket due within the window (CI: "1 Due in 7 days"), so it lights one bar
+  // and the rest dim.
+  await page.getByRole('button', { name: /^\d+ Due (in \d+ days?|today|soon)/ }).click();
   await page.waitForTimeout(600); // the glide
   const opacities = await page.locator('.gn-tlg-bar[data-dim="true"]').evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity));
   expect(opacities.length, 'something is dimmed: the lit set is one ticket of two').toBeGreaterThan(0);
@@ -96,18 +102,13 @@ test('29.345 phone: columns are 112 wide, the numbers are three per row, and a t
   const tops = await page.locator('button.gn-home__number').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size, 'two rows of three').toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const panel = await box(page, '.gn-tlg-panel');
   const read = () => page.evaluate(() => ({ y: window.scrollY, top: document.querySelector('.gn-tlg-panel')?.scrollTop ?? 0 }));
   const before = await read();
   const cdp = await context.newCDPSession(page);
-  const x = panel.x + panel.width / 2;
-  const y0 = panel.y + panel.height - 40;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
-  for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(300);
+  const { x, y: y0 } = await visiblePanelTouchPoint(page);
+  const saw = await dragUp(page, cdp, { x, y: y0 });
   const after = await read();
-  expect(after.y).toBe(before.y);
+  expect(after.y, `a touch pan never scrolls the page (${saw}; panel scrollTop ${after.top})`).toBe(before.y);
   console.log(`home-timeline ${JSON.stringify({ viewport: '390x844', before, after })} machine ${process.platform}/${process.arch}`);
   await context.close();
 });

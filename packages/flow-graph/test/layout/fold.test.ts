@@ -71,5 +71,5 @@ describe('folding a strip into bands', () => {
     }
     expect(bad).toEqual([]);
     // thirty ELK runs of up to 150 nodes: slow on a loaded machine, so the case carries its own budget (the package default is 20 s)
-  }, 120_000);
+  }, 300_000); // 30 layouts of up to 150 nodes: pure CPU, 120 s on CI's 2 to 4 core runner (run 48851756223 timed out at the old 120 s)
 });

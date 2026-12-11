@@ -207,15 +207,27 @@ async function run(mode: Mode): Promise<Result> {
   });
   watch.disconnect();
   await settle(canvas);
-  const sx = stage.scrollLeft;
-  const sy = stage.scrollTop;
   const q = (n: number): number => Math.floor(n / quantum) * quantum;
   // firstDay 0: attachDriver's x, `(offset() - firstDay) * scale()`, is the scroller's scrollLeft. The expected set is a brute-force scan of
   // the draw list with the touch rule written out here, NOT the index under test, so an index bug cannot hide in its own oracle.
-  const w = { x0: q(sx) - overscan, x1: q(sx + vw) + quantum + overscan, y0: q(sy) - overscan, y1: q(sy + vh) + quantum + overscan };
-  const model = new Set(scene.draws.filter((d) => d.b.x1 >= w.x0 && d.b.x0 <= w.x1 && d.b.y1 >= w.y0 && d.b.y0 <= w.y1).map((d) => d.id));
-  const dom = new Set([...canvas.querySelectorAll('[data-draw-id]')].map((e) => e.getAttribute('data-draw-id') ?? ''));
-  const settled = { expected: model.size, mounted: dom.size, missing: [...model].filter((id) => !dom.has(id)).length, extra: [...dom].filter((id) => !model.has(id)).length };
+  const readSettled = (): Result['settled'] => {
+    const sx = stage.scrollLeft;
+    const sy = stage.scrollTop;
+    const w = { x0: q(sx) - overscan, x1: q(sx + vw) + quantum + overscan, y0: q(sy) - overscan, y1: q(sy + vh) + quantum + overscan };
+    const model = new Set(scene.draws.filter((d) => d.b.x1 >= w.x0 && d.b.x0 <= w.x1 && d.b.y1 >= w.y0 && d.b.y0 <= w.y1).map((d) => d.id));
+    const dom = new Set([...canvas.querySelectorAll('[data-draw-id]')].map((e) => e.getAttribute('data-draw-id') ?? ''));
+    return { expected: model.size, mounted: dom.size, missing: [...model].filter((id) => !dom.has(id)).length, extra: [...dom].filter((id) => !model.has(id)).length };
+  };
+  // `settle` stops after ten frames with no commit. On a slow runner (CI run 48846883210: 17 fps, renders over 200 ms) the deferred window's
+  // render can still be pending after ten quiet frames, and the DOM is then the window of an earlier scroll position (extra 181, missing 169).
+  // That is "not yet", not "never": give the deferred window up to 20 s to land and report what is there then. A window that never catches
+  // up still reports its miss, so the 29.303 leg can still fail.
+  let settled = readSettled();
+  for (const deadline = performance.now() + 20_000; (settled.missing > 0 || settled.extra > 0) && performance.now() < deadline; ) {
+    await settle(canvas);
+    await frames(3);
+    settled = readSettled();
+  }
   const round = (n: number): number => Math.round(n * 10) / 10;
   const sorted = gaps.map((g) => g.ms).sort((a, b) => a - b);
   const renderIn = (g: { now: number; ms: number }): number => renders.filter((r) => r.at > g.now - g.ms && r.at <= g.now).reduce((t, r) => t + r.ms, 0);
