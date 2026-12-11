@@ -69,6 +69,7 @@ export const TOOL_NAMES_BY_MODULE = {
     'get_flow',
     'get_timeline',
     'resolve_decision',
+    'publish_flow',
     // flow end
   ],
   graph: [
