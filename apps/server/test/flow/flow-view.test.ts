@@ -236,9 +236,8 @@ describe('29.243 the flow read for one viewer', () => {
     const eff = (await requireMember(db.pool, read.world.owner, read.world.workspaceId))!;
     const small = counter();
     await readFlowView(small.db, { workspaceId: read.world.workspaceId, seedId: id.b, viewerId: read.world.owner, eff });
-    // 34 more tickets FANNED out of E, all in the ring E's other successors are in. Part 2's walk is one statement per
-    // RING (FL-2), so a chain would add a statement per ticket and pass FLOW_MAX_RINGS (30) at 34 deep: what must not
-    // grow is the count per ring and every query after the walk.
+    // 34 more tickets FANNED out of E. The walk is two statements whatever the depth (29.292), so what must not grow is the
+    // count per ticket and every query after the walk; flow-walk-once.test.ts pins the exact count and the depth-independence.
     const ws = { workspaceId: read.world.workspaceId, actorId: read.world.owner };
     const fan = Array.from({ length: 34 }, () => newUlid());
     const events: LedgerEvent[] = [];
