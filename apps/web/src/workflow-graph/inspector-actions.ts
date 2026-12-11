@@ -63,7 +63,10 @@ export function makeInspectorActions(deps: { dataSource: DataSource; make: Make;
       const sent = await send(dataSource, relabelEvents(make, workspaceId, link, next));
       if (sent.ok) return { ok: true };
       // The remove committed and the add was refused: put the old link back, so a refused rename never deletes a branch.
-      if (sent.results[0]?.status === 'committed') await send(dataSource, restoreLinkEvents(make, workspaceId, link));
+      if (sent.results[0]?.status === 'committed') {
+        const back = await send(dataSource, restoreLinkEvents(make, workspaceId, link));
+        if (!back.ok) return { ok: false, message: `${sent.message} The old link could not be put back: ${back.message}` };
+      }
       return { ok: false, message: sent.message };
     },
     async removeLink(edgeId) {

@@ -172,10 +172,43 @@ describe('29.266 the inspector writes, and says why when a write is refused', ()
     await userEvent.clear(field);
     await userEvent.tab();
     expect(actions.setReworkEstimate).toHaveBeenLastCalledWith('E', null);
-    const again = actions.setReworkEstimate as ReturnType<typeof vi.fn>;
-    again.mockClear();
-    await userEvent.type(field, '2');
+  });
+
+  it('29.266 an unchanged estimate writes nothing; Enter then blur files ONE claim; a refused estimate puts the field back', async () => {
+    const setReworkEstimate = vi.fn(async () => ({ ok: true as const }));
+    const read = decisionRead();
+    read.nodes = read.nodes.map((n) => (n.id === 'E' ? { ...n, reworkEstimate: 2 } : n));
+    const first = mountView(read, { selected: 'E', actions: fakeActions({ setReworkEstimate }) });
+    await drawn(first.container, 8);
+    const field = panel().getByLabelText('Rework estimate (days)');
+    await userEvent.click(field);
     await userEvent.tab();
-    expect(again).not.toHaveBeenCalled();
+    expect(setReworkEstimate).not.toHaveBeenCalled();
+    await userEvent.click(field);
+    await userEvent.clear(field);
+    await userEvent.type(field, '4{Enter}');
+    await userEvent.tab();
+    expect(setReworkEstimate).toHaveBeenCalledTimes(1);
+    expect(setReworkEstimate).toHaveBeenCalledWith('E', 4);
+    first.unmount();
+    // refused: the text returns to the read's value
+    const refuse = vi.fn(async () => ({ ok: false as const, message: 'You cannot edit this ticket.' }));
+    const second = mountView(read, { selected: 'E', actions: fakeActions({ setReworkEstimate: refuse }) });
+    await drawn(second.container, 8);
+    const box = within(second.container).getByLabelText('Rework estimate (days)');
+    await userEvent.clear(box);
+    await userEvent.type(box, '9{Enter}');
+    await waitFor(() => expect(box).toHaveValue('2'));
+  });
+
+  it('29.266 saving a branch name that did not change sends nothing', async () => {
+    const actions = fakeActions();
+    const { container } = mountView(decisionRead(), { selected: 'D', actions });
+    await drawn(container, 8);
+    const leads = () => within(panel().getByLabelText('Leads to'));
+    await userEvent.click(leads().getByRole('button', { name: 'Rename the link to GN-163' }));
+    await userEvent.click(leads().getByRole('button', { name: 'Save' }));
+    expect(actions.relabel).not.toHaveBeenCalled();
+    await waitFor(() => expect(leads().queryByLabelText('Branch name')).toBeNull());
   });
 });
