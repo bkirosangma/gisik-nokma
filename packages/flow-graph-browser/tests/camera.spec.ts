@@ -21,16 +21,33 @@ test('29.045 a mouse drag pans the world with the pointer, then momentum carries
   await page.goto('/camera.html');
   const view = page.locator('#view');
   const box = (await view.boundingBox())!;
+  // The page's own record of when each pointermove arrived: Chromium hands moves to the page once per frame, so on a slow runner
+  // (CI run 48837072378: after === during, no momentum) the last two moves can be further apart than the 80 ms velocity window
+  // (`VELOCITY_WINDOW_MS`, packages/viewport/src/momentum.ts), and a release with fewer than two samples in it is a REST, not a flick.
+  await page.evaluate(() => {
+    const w = window as unknown as { __moves: number[] };
+    w.__moves = [];
+    document.getElementById('view')!.addEventListener('pointermove', () => w.__moves.push(performance.now()), true);
+  });
   await page.mouse.move(box.x + 500, box.y + 250);
   await page.mouse.down();
   await page.mouse.move(box.x + 300, box.y + 250, { steps: 10 });
   const during = await cam(page);
   expect(during.x).toBeCloseTo(200, 0);
+  const releaseAt = await page.evaluate(() => performance.now());
   await page.mouse.up();
+  const moves = await page.evaluate(() => (window as unknown as { __moves: number[] }).__moves);
   await settled(page);
   const after = await cam(page);
-  // the release velocity carried the camera further than the pointer went (strictly: with no momentum after === during), and it came to rest
-  expect(after.x).toBeGreaterThan(during.x);
+  const recent = moves.filter((t) => releaseAt - t <= 80).length; // an upper bound on the release's samples (the release itself is later than releaseAt)
+  if (recent >= 3) {
+    // the release velocity carried the camera further than the pointer went (strictly: with no momentum after === during), and it came to rest
+    expect(after.x).toBeGreaterThan(during.x);
+  } else {
+    // the machine delivered the drag too slowly to have a release velocity: the documented rest rule holds instead (momentum.ts: fewer than two samples is 0)
+    test.info().annotations.push({ type: 'slow frames', description: `only ${recent} pointermoves within 80 ms of the release; the flick leg needs a frame cadence under 80 ms` });
+    expect(after.x).toBe(during.x);
+  }
   expect(after.y).toBeCloseTo(0, 0);
   const rest = await cam(page);
   await page.waitForTimeout(200);
