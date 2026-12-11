@@ -36,3 +36,14 @@ A page run posts its record to `/__results`, which appends a line to `test-resul
 | `flow-pan.html?n=` | the product's `FlowStage` under the real `CameraAdapter`, fitted, on a synthetic flow of `n` nodes (13 is the mockup, 300 desktop, 100 phone), panned for three seconds; `window.__flowPan` holds the frame record and how many ticks really moved the layer. `&still=1&select=<id>&theme=light\|dark` draws the approved mockup's scene with one node selected and does not pan (the comparison page for `wtg-preview/Main.png`). `tests/flow-pan.spec.ts` checks the record's shape headless; `BARS.flow` is judged on the owner's `FG_HEADED=1` run and on the real phone (case 29.254; added by Part 3 T5) |
 | `timeline-geometry.html` | the product's `TimelineView` over a fixed seed (a keyless one-day draft row, keyed one-day bars), for the layout case 29.089 (`tests/timeline.spec.ts`); added by the ERRATA E11 follow-up, moved off `timeline.html` by Part 1 T10 |
 | `camera.html` | a `CameraAdapter` over a transformed layer (`tests/camera.spec.ts`); added by Part 1 T7 |
+
+## Records
+
+Headless numbers are a floor (LOCAL, Chromium 151 headless, Apple M2 Pro, macOS 26.5); the bars are read from a headed desktop and the owner's phone, which are pending (cases 29.016, 29.118: the owner's commands are on those lines).
+
+| Case | Scene | Device | fps | worst frame | p95 | click to settle | mounted |
+|---|---|---|---|---|---|---|---|
+| 29.016 (before the lift, commit `14c47cec6`, load1 4.6-4.8) | `view`, 2,000 tickets | headless desktop, median of 3 | 120 | 10.4 ms | 9.9 ms | 33.7 ms (Later) | 183 bars |
+| 29.118 (after the lift, tip `33e81e634`, load1 3.5-4.1) | `view`, 2,000 tickets | headless desktop, median of 3 | 118 | 25.8 ms | 9.4 ms | 14.8 ms (Today) | 400 bars |
+| 29.016 and 29.118, headed desktop | `view`, 2,000 tickets | pending: the owner | | | | | |
+| 29.016 and 29.118, phone | `view`, 2,000 tickets | pending: the owner | | | | | |
