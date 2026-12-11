@@ -63,6 +63,10 @@ export const TERMINAL_READERS: Record<string, Reader> = {
   'apps/server/src/flow/settle.ts': 'invariant',
   // wtg2 T16: a Decision's move into a terminal state is the finish that makes its stored choice take effect (PS-9), so the gate plans it.
   'apps/server/src/gates/decision-gates.ts': 'invariant',
+  // wtg3 T11: the Decide door plans a Decision as FINISHED (terminal) once its batch commits, and a named finish state must be terminal.
+  'apps/server/src/flow/decide-preview.ts': 'invariant',
+  // wtg3 T11: the decide route files the finishing transition only for a Decision that is not terminal yet.
+  'apps/server/src/routes/flow.ts': 'invariant',
   'apps/server/src/notifications/sweep.ts': 'invariant',
   'apps/server/src/routes/attention.ts': 'invariant',
   'apps/server/src/routes/home.ts': 'invariant',

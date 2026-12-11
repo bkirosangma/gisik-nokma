@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { evaluateEvent } from '@gisik-nokma/rule-engine';
+import type { SubmittedEvent } from '@gisik-nokma/domain';
+import { buildServerGates } from '../../src/gates/index.js';
 import { type SecurityOptions, buildApp, type AppDeps } from '../../src/app.js';
 import { createAuth } from '../../src/auth/auth.js';
 import { LogMagicLinkSender } from '../../src/auth/magic-link-sender.js';
@@ -136,6 +138,8 @@ export type BuildTestAppOverrides = {
    * listener (28.107); a function replaces it.
    */
   onDraftDiscarded?: ((ticketId: string) => Promise<void>) | null;
+  /** Wire Part 2 T16's settler on `serverAtomic` (this app's own `ingest.ingestAtomic`) and the production server gates, as `src/index.ts` does. Absent: no settler runs. */
+  settler?: boolean;
   /** Called with the assembled ingest BEFORE `buildApp` subscribes to it, so a test can count or spy on the listeners (28.107). */
   observeIngest?: (ingest: IngestService) => void;
 };
@@ -182,6 +186,7 @@ export function buildTestApp(
     pool: db.pool,
     evaluate: evaluateEvent,
     projections,
+    ...(overrides.settler === true ? { gates: buildServerGates() } : {}),
   });
   overrides.observeIngest?.(ingest);
   const app = buildApp(
@@ -194,6 +199,7 @@ export function buildTestApp(
       // passes it: `ingest` reaches the app narrowed to `ClientIngest`, so this
       // is the only route into `ingestBatch` any handler has.
       serverAppend: (events) => ingest.ingestBatch(events),
+      ...(overrides.settler === true ? { serverAtomic: (events: SubmittedEvent[]) => ingest.ingestAtomic(events) } : {}),
       webOrigin: TEST_WEB_ORIGIN,
       mcpPublicUrl: overrides.mcpPublicUrl,
       inviteMailer: overrides.inviteMailer,

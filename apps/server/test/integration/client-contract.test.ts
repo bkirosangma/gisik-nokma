@@ -17,7 +17,7 @@ import { buildTestApp } from '../helpers/app.js';
 // `no-http-in-views.test.ts` enforces a seam between views and HTTP code, and
 // the mappers live behind it — so this import uses the door the package already
 // provides instead of widening its root surface for a test.
-import { mapFlow, mapListPage, mapTicketRead } from '@gisik-nokma/app-core/online';
+import { createOnlineDataSource, mapFlow, mapListPage, mapTicketRead, type FetchLike } from '@gisik-nokma/app-core/online';
 import { createTestDatabase, type TestDatabase } from '../helpers/db.js';
 import { signInWithPhone } from '../helpers/session.js';
 import { fakeSocket } from '../helpers/stream-socket.js';
@@ -1851,6 +1851,65 @@ describe('GET /v1/workspaces/:ws/tickets/:id/flow vs FlowRead', () => {
     // control, same run: the same body without its nodes is refused by name
     const { nodes: _nodes, ...spineless } = body;
     expect(() => mapFlow(spineless)).toThrow(new Error('mapFlow: nodes is missing or not an array'));
+  });
+});
+
+describe('POST /v1/workspaces/:ws/tickets/:id/decide vs previewDecide and decide', () => {
+  /**
+   * 29.279 — AGREEMENT, executed through the REAL transport: `createOnlineDataSource` over a `FetchLike` that is `app.inject`
+   * (the seam `list-narrowing-roundtrip.test.ts` uses), so the door's body, its `dryRun` flag, the refusals as data and the
+   * mappers all meet the real route. A dry run and a stale `from` write nothing; the real write files the batch.
+   */
+  const injectFetch = (headers: { authorization: string }): FetchLike =>
+    (async (input: string, init?: RequestInit) => {
+      const rawBody = init?.body;
+      const res = await app.inject({
+        method: (init?.method ?? 'GET') as 'GET' | 'POST',
+        url: input,
+        headers: typeof rawBody === 'string' ? { ...headers, 'content-type': 'application/json' } : headers,
+        ...(typeof rawBody === 'string' ? { payload: rawBody } : {}),
+      });
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => res.json() as unknown } as Response;
+    }) as FetchLike;
+  const ledgerCount = async (): Promise<number> =>
+    (await db.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM events WHERE workspace_id = $1', [workspaceId])).rows[0]!.n;
+
+  it('29.279 the real route and the real door agree: plan, refusals as data, the not-found answer, the write and the record-only write', async () => {
+    const make = async (title: string, typeId: string): Promise<string> => {
+      const id = newUlid();
+      await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id }, type: 'ticket.created', payload: { typeId, projectId, parentId: null, title }, actorId: owner.userId });
+      return id;
+    };
+    const link = (from: string, to: string, label: string) =>
+      post(owner.headers, { workspaceId, entity: { kind: 'ticket', id: from }, type: 'ticket.link_added', payload: { kind: 'leads_to', targetId: to, label }, actorId: owner.userId });
+    const d1 = await make('Pick a supplier', 'decision');
+    const yes1 = await make('Order from Lee', 'task');
+    const no1 = await make('Order from Ama', 'task');
+    await link(d1, yes1, 'Yes');
+    await link(d1, no1, 'No');
+    const d2 = await make('Pick a venue', 'decision');
+    const yes2 = await make('Book the hall', 'task');
+    await link(d2, yes2, 'Yes');
+    const ds = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(owner.headers) }).query;
+
+    const before = await ledgerCount();
+    const preview = await ds.previewDecide(workspaceId, d1, { outcome: 'Yes' });
+    expect(preview).toEqual({ ok: true, plan: { moves: [{ ticketId: no1, kind: 'not-taken' }], hiddenMoves: false, started: [], blocked: null } });
+    const stale = await ds.decide(workspaceId, d1, { outcome: 'Yes', from: 'No' });
+    expect(stale).toMatchObject({ ok: false, rule: 'decision.stale-from' });
+    expect(await ledgerCount()).toBe(before); // a dry run and a refusal write nothing
+
+    const stranger = await signedIn();
+    const strangerDs = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(stranger.headers) }).query;
+    expect(await strangerDs.decide(workspaceId, d1, { outcome: 'Yes' })).toEqual({ ok: false, rule: 'decision.not-found', reason: 'That decision is no longer here.' });
+    expect(await ledgerCount()).toBe(before);
+
+    // the default workflow has no To do -> Done edge: the finishing transition is the engine's to refuse, and it is data
+    expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toMatchObject({ ok: false, rule: 'illegal-transition' });
+    expect(await ledgerCount()).toBe(before);
+    await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id: d1 }, type: 'ticket.transitioned', payload: { to: 'doing' }, actorId: owner.userId });
+    expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toEqual({ ok: true, filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null });
+    expect(await ds.decide(workspaceId, d2, { outcome: 'Yes', finishStateId: null })).toEqual({ ok: true, filed: ['ticket.decided'], pass: 1, revised: null });
   });
 });
 
