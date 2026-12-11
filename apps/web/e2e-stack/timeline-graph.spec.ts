@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSeededBoard } from './helpers/board.js';
 import { OWNER_EMAIL, signIn } from './helpers/sign-in.js';
-import { visiblePanelTouchPoint } from './helpers/touch.js';
+import { dragUp, visiblePanelTouchPoint } from './helpers/touch.js';
 
 /**
  * WTG Part 4 T5 (case 29.325): the sheet's Timeline view fills the space under its toolbar, in a real browser, on the primary dev stack.
@@ -91,12 +91,9 @@ test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch 
   const before = await read();
   const cdp = await context.newCDPSession(page);
   const { x, y: y0 } = await visiblePanelTouchPoint(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
-  for (let i = 1; i <= 12; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 20 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(300);
+  const saw = await dragUp(page, cdp, { x, y: y0 });
   const after = await read();
-  expect(after.top, 'the touch drag reached the panel and moved its content').toBeGreaterThan(before.top);
+  expect(after.top, `the touch drag reached the panel and moved its content (${saw}; page y ${after.y})`).toBeGreaterThan(before.top);
   expect(after.y).toBe(before.y);
   console.log(`tlg-geometry ${JSON.stringify({ viewport: '390x844', panel: Math.round(panel.height), before, after })} machine ${process.platform}/${process.arch}`);
   await context.close();
