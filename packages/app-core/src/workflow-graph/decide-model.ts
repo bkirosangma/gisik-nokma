@@ -13,7 +13,7 @@ export const CLOSE_NOT_TAKEN = 'Close as Not taken';
 export const HIDDEN_MOVES_COPY = "Some steps you can't see will also move.";
 export const PASSES_HEADING = 'Passes';
 export const RECORD_ONLY = 'Record the choice only';
-export const RECORD_ONLY_NOTE = 'Only the decision is recorded. Nothing else will move.';
+export const RECORD_ONLY_NOTE = 'Only the decision is recorded. Nothing else moves until this decision is finished.';
 
 export type DecideChoice = { label: string; chosen: boolean };
 export type DecideModel = {

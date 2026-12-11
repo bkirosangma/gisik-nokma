@@ -273,7 +273,7 @@ describe('29.285 a Decision that cannot reach its usual finished state asks wher
     expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled(); // the started ticket is still unanswered
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Record the choice only' }));
     expect(within(dialog).getAllByRole('group')).toHaveLength(1);
-    expect(within(dialog).getByText('Only the decision is recorded. Nothing else will move.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Only the decision is recorded. Nothing else moves until this decision is finished.')).toBeInTheDocument();
     expect(within(dialog).queryByText('This closes GN-163 as Not taken.')).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(decide).toHaveBeenCalledWith('D', 'Yes', [], null));
