@@ -70,4 +70,15 @@ describe('29.294 segmentsFor', () => {
     const wire = segmentsFor({ periods: [], planned: [{ pass: 1, start: day, end: '2026-10-07', basis: 'explicit', pruned: false }], notTaken: null, closedDay: null, today: day });
     expect(wire).toEqual([{ start: day, end: '2026-10-07', pass: 1, type: 'planned' }]);
   });
+
+  it('29.329 keeps the 8 most recent passes and summarises older ones as one "+N earlier" segment; control: 8 are all kept', () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ start: `2026-09-${String(i * 2 + 1).padStart(2, '0')}`, end: `2026-09-${String(i * 2 + 2).padStart(2, '0')}`, pass: i + 1 }));
+    const ten = segmentsFor({ periods: mk(10), planned: [], notTaken: null, closedDay: null, today: '2026-10-03' });
+    expect(ten.filter((s) => s.pass >= 3).length).toBe(8);
+    const summary = ten.find((s) => s.pass === 0);
+    expect(summary).toMatchObject({ type: 'actual', earlier: 2, start: '2026-09-01', end: '2026-09-04' });
+    const eight = segmentsFor({ periods: mk(8), planned: [], notTaken: null, closedDay: null, today: '2026-10-03' });
+    expect(eight.find((s) => s.pass === 0)).toBeUndefined();
+    expect(eight).toHaveLength(8);
+  });
 });

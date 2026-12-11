@@ -1131,7 +1131,56 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " at the far left of the bar to come home. Home shows six numbers for your workspace — "
+                    "text": " at the far left of the bar to come home. Home has one scope bar above its numbers: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workspaces"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Projects"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (each opens a list of checkboxes; at least one workspace always stays chosen) and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Start from"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Me"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Everyone"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Me counts the tickets you are assigned to or collaborate on; Everyone adds the others. Members and Notes are the same either way. Home remembers your choice in this browser."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Six numbers sit under it — "
                   },
                   {
                     "kind": "bold",
@@ -1179,7 +1228,31 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " — counting only what you can see, and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first."
+                    "text": " — counting only what you can see, across everything you chose. When the workspaces you chose use different due windows the fourth reads "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Due soon"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Under the numbers, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " picks what Home draws."
                   }
                 ]
               },
@@ -1187,8 +1260,12 @@ export const HELP_CONTENT: HelpContent = [
                 "kind": "paragraph",
                 "spans": [
                   {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
                     "kind": "text",
-                    "text": "The note under the numbers says how many are lit. Items further out than the graph shows are counted there too, with "
+                    "text": " is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are counted too, with "
                   },
                   {
                     "kind": "bold",
@@ -1196,15 +1273,28 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " to bring them in (up to four hops). "
-                  },
+                    "text": " (up to four hops)."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
                   {
                     "kind": "bold",
-                    "text": "Start from"
+                    "text": "Timeline"
                   },
                   {
                     "kind": "text",
-                    "text": " puts the workspace, or you, at the centre of the graph; the numbers stay the workspace's either way."
+                    "text": " lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn (undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Nothing in view"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " offers a jump to the next or previous bar."
                   }
                 ]
               },
@@ -1213,7 +1303,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does everywhere on a phone, so there is no Show more hops."
+                    "text": "On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the page with one column per project."
                   }
                 ]
               }
@@ -12050,6 +12140,16 @@ export const HELP_CONTENT: HelpContent = [
                   [
                     {
                       "kind": "bold",
+                      "text": "Flows and timelines."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Connect tickets with \"leads to\" arrows (with a label such as \"Yes\" or \"No\"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
                       "text": "Notes."
                     },
                     {
@@ -12851,7 +12951,196 @@ export const HELP_CONTENT: HelpContent = [
                       "kind": "text",
                       "text": ". The panel widens for it. The ticket is in the middle."
                     }
-                  ],
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A switch under the tabs, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Graph views"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", chooses what the panel shows: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workflow"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". The ticket you pick in one is still picked when you change to another. A draft has no Knowledge view, because a draft is not in the Knowledge Graph."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after another touches it. A thin line marks today. A bar that is done carries a tick and the word "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Done"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", one in progress a triangle and "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "In progress"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", and one not started has no mark and reads "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not started"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", so colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", with the number of passes when there were several). The chip at the right of the bar above the chart counts the arrows ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "3 links"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ")."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Above the chart, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Today"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " brings today into view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Day"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Week"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Month"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " zoom (the chart keeps the day you were looking at under the same spot), and the switch "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Planned vs actual"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " adds, behind the real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys. Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Not on the timeline yet\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add dates"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add an estimate"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " takes you to that field, and a ticket that a Decision's outcome leads to says which Decision and which outcome (for example, "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Reached when GN-151 Client decides chooses Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "). On a phone time runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it, and the "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not on the timeline yet"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " list is a drawer at the bottom."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
                   [
                     {
                       "kind": "bold",

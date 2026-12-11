@@ -194,17 +194,27 @@ the contents list to jump to it, or just keep scrolling.
 
 ### Home
 
-Click **Gisik Nokma** at the far left of the bar to come home. Home shows six numbers for your workspace —
-**Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** — counting only what you can see,
-and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything
-else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first.
+Click **Gisik Nokma** at the far left of the bar to come home. Home has one scope bar above its numbers:
+**Workspaces** and **Projects** (each opens a list of checkboxes; at least one workspace always stays chosen) and
+**Start from**, **Me** or **Everyone**. Me counts the tickets you are assigned to or collaborate on; Everyone adds the
+others. Members and Notes are the same either way. Home remembers your choice in this browser.
 
-The note under the numbers says how many are lit. Items further out than the graph shows are counted there too,
-with **Show more hops** to bring them in (up to four hops). **Start from** puts the workspace, or you, at the
-centre of the graph; the numbers stay the workspace's either way.
+Six numbers sit under it — **Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** —
+counting only what you can see, across everything you chose. When the workspaces you chose use different due windows
+the fourth reads **Due soon**. Under the numbers, **Knowledge** or **Timeline** picks what Home draws.
 
-On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does
-everywhere on a phone, so there is no Show more hops.
+**Knowledge** is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click
+a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a
+list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are
+counted too, with **Show more hops** (up to four hops).
+
+**Timeline** lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars
+fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn
+(undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, **Nothing in
+view** offers a jump to the next or previous bar.
+
+On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the
+page with one column per project.
 
 ### Light or dark
 
@@ -2140,6 +2150,7 @@ do it yourself.
   me* works — and add, move, comment on and assign them. A ticket shows the notes attached to it. You can have
   several tickets closed at once: the assistant first tells you how many it is about to close and waits for you to
   say that number, then closes the ones that can be closed and tells you which could not and why.
+- **Flows and timelines.** Connect tickets with "leads to" arrows (with a label such as "Yes" or "No"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone.
 - **Notes.** Read, write and change notes — the whole body, one section under a heading, or a few lines at the end —
   move them, attach them to tickets, and delete or bring them back. It can also put an earlier version of a note
   back: the stored text is copied exactly, nothing is lost, and the version it replaces stays in the note's history.
@@ -2274,6 +2285,30 @@ and notes themselves, so it changes when they do, and it shows only what you cou
 
 - **On a ticket:** open the ticket and choose **Graph**, the fourth tab beside **Details**,
   **History** and **Attachments**. The panel widens for it. The ticket is in the middle.
+
+  A switch under the tabs, **Graph views**, chooses what the panel shows: **Knowledge**, **Workflow** or
+  **Timeline**. The ticket you pick in one is still picked when you change to another. A draft has no
+  Knowledge view, because a draft is not in the Knowledge Graph.
+
+  **Timeline** lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its
+  last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after
+  another touches it. A thin line marks today. A bar that is done carries a tick and the word *Done*, one
+  in progress a triangle and *In progress*, and one not started has no mark and reads *Not started*, so
+  colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start
+  of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round
+  (*Needs rework*, with the number of passes when there were several). The chip at the right of the bar above
+  the chart counts the arrows (*3 links*).
+
+  Above the chart, **Today** brings today into view, **Day**, **Week** and **Month** zoom (the chart keeps
+  the day you were looking at under the same spot), and the switch **Planned vs actual** adds, behind the
+  real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is
+  remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys.
+  Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as
+  *"Not on the timeline yet"*; **Add dates** or **Add an estimate** takes you to that field, and a ticket
+  that a Decision's outcome leads to says which Decision and which outcome (for example,
+  *Reached when GN-151 Client decides chooses Needs rework*). On a phone time
+  runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it,
+  and the *Not on the timeline yet* list is a drawer at the bottom.
 - **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the
   **⋯** menu there). The graph opens in a panel with the note in the middle; close the panel to go back to
   the note. Opening a ticket from it closes the panel and opens the ticket over the note.

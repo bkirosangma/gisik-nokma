@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { scheduleReload, type WorkspaceRef } from '@gisik-nokma/app-core';
+import type { ScopeArg } from '@gisik-nokma/app-core/timeline-graph';
+import type { WorkspaceRef } from '@gisik-nokma/app-core';
 import type { HomeResponse } from '@gisik-nokma/domain';
 import { HttpError } from '@gisik-nokma/app-core/online';
 import { Providers, resetLastKnownUser } from '../src/providers.js';
 import { EXPIRED_SESSION_COPY, signInWithNext } from '../src/expired-session.js';
+import { eventFrame, frameBus, summaryOf } from './helpers/home-summary.js';
 import { stubServices } from './helpers/stub-services.js';
 
 /**
@@ -134,10 +136,10 @@ describe('27.626 signed out: Home sends the viewer to sign in and brings them ba
   });
 
   // H11 (p11) + Q2 (planner ruling 14:44): the numbers' read is lifted into HomeScreen's expired-session check.
-  it('27.626 a 401 from getHome pushes signInWithNext("/") with no numbers refusal beside the notice; control: a 500 does not push and shows the refusal', async () => {
+  it('27.626 a 401 from getHomeSummary pushes signInWithNext("/") with no numbers refusal beside the notice; control: a 500 does not push and shows the refusal', async () => {
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_h11' })],
-      getHome: () => Promise.reject(new HttpError(401, '/v1/workspaces/ws_h11/home')),
+      getHomeSummary: () => Promise.reject(new HttpError(401, '/v1/home/summary')),
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith(signInWithNext('/')));
     expect(await screen.findByText(EXPIRED_SESSION_COPY)).toBeInTheDocument();
@@ -147,7 +149,7 @@ describe('27.626 signed out: Home sends the viewer to sign in and brings them ba
     push.mockClear();
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_h11b' })],
-      getHome: () => Promise.reject(new HttpError(500, '/v1/workspaces/ws_h11b/home')),
+      getHomeSummary: () => Promise.reject(new HttpError(500, '/v1/home/summary')),
     });
     expect(await screen.findByText("Couldn't load the numbers.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
@@ -209,8 +211,8 @@ describe('27.628 which workspace Home shows (D-E4)', () => {
     mockSessionUser = null;
     mockPending = true;
     // Task 3: the numbers' read is asked only for the workspace Home settles on.
-    const getHome = vi.fn(async (workspaceId: string): Promise<HomeResponse> => ({ ...HOME, workspaceId }));
-    const services = stubServices({ getMyWorkspaces: async () => [ws1, ws2], getHome }, NOTIFICATIONS);
+    const getHome = vi.fn(async (scope: ScopeArg) => summaryOf({ ...HOME, workspaceId: scope.workspaceIds[0] ?? '' }));
+    const services = stubServices({ getMyWorkspaces: async () => [ws1, ws2], getHomeSummary: getHome }, NOTIFICATIONS);
     // A FRESH element per render: re-rendering the same element object would let React bail out, and the mocked
     // session (an external store here) would never be read again.
     const tree = () => (
@@ -252,61 +254,65 @@ describe('27.628 which workspace Home shows (D-E4)', () => {
     // Control: the observer DID record a change, "Home" being the text the h1 held before ws_2's name.
     expect([...seen]).toContain('Home');
     expect([...seen]).not.toContain('First Workspace');
-    await waitFor(() => expect(getHome).toHaveBeenCalledWith('ws_2'));
-    expect(new Set(getHome.mock.calls.map(([id]) => id))).toEqual(new Set(['ws_2']));
+    await waitFor(() => expect(getHome).toHaveBeenCalledWith(expect.objectContaining({ workspaceIds: ['ws_2'] })));
+    expect(new Set(getHome.mock.calls.map(([scope]) => scope.workspaceIds.join(',')))).toEqual(new Set(['ws_2']));
   });
 });
 
 describe('27.637–27.639 the numbers through HomeScreen (Task 3)', () => {
   // H9a (p11)
-  it('27.637 through HomeScreen: a pending getHome is the skeleton, not the failure', async () => {
+  it('27.637 through HomeScreen: a pending getHomeSummary is the skeleton, not the failure', async () => {
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_h9a' })],
-      getHome: () => new Promise<HomeResponse>(() => undefined),
+      getHomeSummary: () => new Promise<never>(() => undefined),
     });
     expect(await screen.findByText('Loading the numbers')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load the numbers.")).not.toBeInTheDocument();
   });
 
   // H9b (p11)
-  it('27.638 through HomeScreen: a reload that fails after an answer keeps the numbers', async () => {
+  it('27.638 through HomeScreen: a reload that fails after an answer keeps the numbers (and their window)', async () => {
     let calls = 0;
-    renderHome({
-      getMyWorkspaces: async () => [workspace({ id: 'ws_h9b' })],
-      getHome: async () => {
-        calls += 1;
-        if (calls === 1) return { ...HOME, workspaceId: 'ws_h9b' };
-        throw new Error('boom');
+    const bus = frameBus();
+    const services = stubServices(
+      {
+        getMyWorkspaces: async () => [workspace({ id: 'ws_h9b' })],
+        getHomeSummary: async () => {
+          calls += 1;
+          if (calls === 1) return summaryOf({ ...HOME, workspaceId: 'ws_h9b' }, 5);
+          throw new Error('boom');
+        },
       },
-    });
+      NOTIFICATIONS,
+    );
+    services.dataSource.subscribe = bus.subscribe;
+    render(
+      <Providers services={services}>
+        <HomeScreen />
+      </Providers>,
+    );
     expect(await screen.findByRole('button', { name: '12 Tickets' })).toBeEnabled();
-    act(() => scheduleReload('ws_h9b', 0));
-    await waitFor(() => expect(calls).toBe(2));
+    // News above the answer's asOf: one debounced refetch, which fails.
+    act(() => bus.push('ws_h9b', eventFrame('ws_h9b', 6, 'ticket.transitioned')));
+    await waitFor(() => expect(calls).toBe(2), { timeout: 3_000 });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));
     }); // let the rejection land
     expect(screen.getByRole('button', { name: '12 Tickets' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '2 Due in 3 days' })).toBeEnabled();
     expect(screen.queryByText("Couldn't load the numbers.")).not.toBeInTheDocument();
   });
 
-  // Planner ruling 2026-10-04 Q2, the HomeBody side of "last known" (AMEND p11 "The Q2 arm": reachable).
-  it('27.638 through HomeScreen: a read that fails after a cached answer keeps that answer\'s window on the Due label', async () => {
+  // Planner ruling 2026-10-04 Q2: a first load that fails never reads "Due today". AMENDED (WTG4 T7, 29.337): the summary hook keeps the last answer itself,
+  // so a failure after an answer keeps the numbers (above); the label arm that remains is the never-answered one.
+  it('27.638 through HomeScreen: a read that never answered fails to dashes and a Due label that reads Due soon, never Due today', async () => {
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_q2' })],
-      getHome: async () => ({ ...HOME, workspaceId: 'ws_q2', dueSoonDays: 3 }),
-    });
-    expect(await screen.findByRole('button', { name: '2 Due in 3 days' })).toBeEnabled();
-
-    // Remount: the cached `home:ws_q2` answer is served first (and its window stored), then the read rejects, the
-    // stale answer is withdrawn (`data` null) and the load has failed.
-    cleanup();
-    renderHome({
-      getMyWorkspaces: async () => [workspace({ id: 'ws_q2' })],
-      getHome: () => Promise.reject(new HttpError(500, '/v1/workspaces/ws_q2/home')),
+      getHomeSummary: () => Promise.reject(new HttpError(500, '/v1/home/summary')),
     });
     expect(await screen.findByText("Couldn't load the numbers.")).toBeInTheDocument();
     const labels = [...document.querySelectorAll('.gn-home__number-label')].map((el) => el.textContent);
-    expect(labels[3]).toBe('Due in 3 days');
+    expect(labels[3]).toBe('Due soon');
     expect([...document.querySelectorAll('.gn-home__number-value')].map((el) => el.textContent)).toEqual(['–', '–', '–', '–', '–', '–']);
   });
 
@@ -317,10 +323,10 @@ describe('27.637–27.639 the numbers through HomeScreen (Task 3)', () => {
     let calls = 0;
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_f1' })],
-      getHome: async () => {
+      getHomeSummary: async () => {
         calls += 1;
-        if (calls === 1) throw new HttpError(500, '/v1/workspaces/ws_f1/home');
-        return { ...HOME, workspaceId: 'ws_f1' };
+        if (calls === 1) throw new HttpError(500, '/v1/home/summary');
+        return summaryOf({ ...HOME, workspaceId: 'ws_f1' });
       },
     });
     expect(await screen.findByText("Couldn't load the numbers.")).toBeInTheDocument();
@@ -338,7 +344,7 @@ describe('27.637–27.639 the numbers through HomeScreen (Task 3)', () => {
     const user = userEvent.setup();
     renderHome({
       getMyWorkspaces: async () => [workspace({ id: 'ws_f2' })],
-      getHome: async () => ({ ...HOME, workspaceId: 'ws_f2' }),
+      getHomeSummary: async () => summaryOf({ ...HOME, workspaceId: 'ws_f2' }),
     });
     const pastDue = await screen.findByRole('button', { name: '3 Past due' });
     // The six tiles only: `AppNav` draws buttons of its own.

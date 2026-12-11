@@ -1,12 +1,14 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { GRAPH_CHIP_ORDER, type GraphGroup, type GraphItemView, type HomeNumberKey, type HomeResponse } from '@gisik-nokma/domain';
+import { GRAPH_CHIP_ORDER, type GraphGroup, type GraphItemView, type HomeNumberKey } from '@gisik-nokma/domain';
 // Types only: erased at build, so nothing from the package root reaches the server (27.657).
 import type { GraphSource, GraphZonesSummary, HopChoice, KnowledgeGraphProps, ScopeChoices } from '@gisik-nokma/knowledge-graph';
 import { kgNodeId } from '@gisik-nokma/knowledge-graph/ids'; // C's sigma-free entry (planner ruling 2026-10-04 Q6)
-import { Button, SegmentedControl } from '@gisik-nokma/ui';
+import { Button } from '@gisik-nokma/ui';
 import { HomeGraphCanvas } from './home-graph-canvas.js';
+import type { HomeNumbersData } from './home-copy.js';
 import { highlightNote } from './home-highlight-note.js';
+import type { StartFrom } from './home-scope.js';
 
 const KIND: Record<HomeNumberKey, 'ticket' | 'person' | 'note'> = {
   tickets: 'ticket',
@@ -27,16 +29,15 @@ export function homeNodeIds(key: HomeNumberKey, ids: readonly string[]): Set<str
  */
 const HOME_GROUPS: readonly GraphGroup[] = GRAPH_CHIP_ORDER;
 
-type StartFrom = 'workspace' | 'me';
-const START_FROM = [
-  { value: 'workspace', label: 'This workspace' },
-  { value: 'me', label: 'Me' },
-] as const;
-
 export type HomeGraphProps = {
+  /** The centre workspace for Everyone: the first workspace of the scope (D-W4-14). */
   workspaceId: string;
+  /** Every workspace of the scope: the graph's own Workspaces picker starts from these (HM-1). */
+  workspaceIds: readonly string[];
+  /** The scope bar's Start from (D-W4-22): Me centres the person, Everyone the first workspace. */
+  start: StartFrom;
   viewerId: string;
-  home: HomeResponse | null;
+  home: HomeNumbersData | null;
   pressed: HomeNumberKey | null;
   onEscape: () => boolean;
   phone: boolean;
@@ -55,8 +56,7 @@ export type HomeGraphProps = {
  * form (`config: 'phone'`: one clear hop, the folded bar, the inspector card), as the mockup's phone Home does; the
  * view forces one hop there, and Home offers no hop control.
  */
-export function HomeGraph({ workspaceId, viewerId, home, pressed, onEscape, phone, source, scope, onOpen, canOpen, renderConceptPanel }: HomeGraphProps) {
-  const [from, setFrom] = useState<StartFrom>('workspace');
+export function HomeGraph({ workspaceId, workspaceIds, start, viewerId, home, pressed, onEscape, phone, source, scope, onOpen, canOpen, renderConceptPanel }: HomeGraphProps) {
   // The default follows the CURRENT breakpoint (phone 1, desktop 2) until the user picks; then the pick holds
   // across resizes (planner ruling 2026-10-04 Q8). Never `useState(phone ? 1 : 2)`: that reads the breakpoint once.
   const [picked, setPicked] = useState<HopChoice | null>(null);
@@ -90,19 +90,13 @@ export function HomeGraph({ workspaceId, viewerId, home, pressed, onEscape, phon
             <Button onClick={() => setPicked((hops + 1) as HopChoice)}>Show more hops</Button>
           ) : null}
         </p>
-        <div className="gn-home__from">
-          <span className="gn-home__from-label" aria-hidden="true">
-            Start from
-          </span>
-          <SegmentedControl<StartFrom> aria-label="Start from" options={START_FROM} value={from} onChange={setFrom} />
-        </div>
       </div>
       <HomeGraphCanvas
-        centre={from === 'me' ? kgNodeId('person', viewerId) : kgNodeId('workspace', workspaceId)}
+        centre={start === 'me' ? kgNodeId('person', viewerId) : kgNodeId('workspace', workspaceId)}
         config={phone ? 'phone' : 'home'}
         source={source}
         scope={scope}
-        defaultWorkspaceIds={[workspaceId]}
+        defaultWorkspaceIds={workspaceIds}
         groups={HOME_GROUPS}
         showHops={false}
         listBox

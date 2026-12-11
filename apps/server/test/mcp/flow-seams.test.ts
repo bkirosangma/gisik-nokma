@@ -115,3 +115,77 @@ describe('SEAM probes (Part 5 T3)', () => {
     for (const k of ['id', 'key', 'title', 'reason']) expect(first, `S7 tray item.${k}`).toHaveProperty(k);
   });
 });
+
+describe('SEAM probes (Part 5 T4)', () => {
+  it('SEAM S5 + S9 (Graph Part 3 T11): the Decide door previews without writing, records an outcome only on finishStateId null, files the outcome and the finish as one batch as the caller with origin mcp, answers pass and revised, and refuses a stale from with 409', async () => {
+    const w = await buildDoorWorld(db, '3781');
+    const decision = await mk(w, w.owner, 'Client decides', { typeId: 'decision' });
+    const yes = await mk(w, w.owner, 'Pitch');
+    const no = await mk(w, w.owner, 'Rework');
+    await rawEvents(w, w.owner, [
+      { entityId: decision, type: 'ticket.link_added', payload: { kind: 'leads_to', targetId: yes, label: 'Yes' } },
+      { entityId: decision, type: 'ticket.link_added', payload: { kind: 'leads_to', targetId: no, label: 'No' } },
+      { entityId: decision, type: 'ticket.transitioned', payload: { to: 'todo' } },
+      { entityId: decision, type: 'ticket.transitioned', payload: { to: 'doing' } }, // one move from the finished status
+    ]);
+    const door = (extra: Record<string, unknown>, token = w.owner.token) => w.app.inject({
+      method: 'POST', url: `/v1/workspaces/${w.workspaceId}/tickets/${decision}/decide`,
+      headers: { authorization: `Bearer ${token}` }, payload: { outcome: 'Yes', from: null, closeStarted: [], ...extra },
+    });
+    const dry = await door({ dryRun: true });
+    expect(dry.statusCode, 'S5: the Decide route exists').toBe(200);
+    const plan = dry.json<{ plan: Record<string, unknown> }>().plan;
+    for (const k of ['moves', 'hiddenMoves', 'started', 'blocked']) expect(plan, `S5 plan.${k}`).toHaveProperty(k);
+    // `blocked` carries {ticketId, reason, sentence} when set (Part 3 T11, ruling P3); the schema in flow-seams.ts fails by naming a missing member
+    expect(plan['moves'], 'S5: a move is {ticketId, kind}').toContainEqual({ ticketId: no, kind: 'not-taken' });
+    const before = await db.pool.query(`SELECT count(*)::int AS n FROM events WHERE entity_id = $1 AND type = 'ticket.decided'`, [decision]);
+    expect(before.rows[0].n, 'S5: a dry run writes nothing').toBe(0);
+    const stale = await door({ from: 'Maybe' });
+    expect(stale.statusCode, 'S5: a stale from is a 409').toBe(409);
+    expect(stale.json<{ rule: string; reason: unknown }>()).toMatchObject({ rule: 'decision.stale-from', reason: expect.any(String) });
+    expect((await door({ origin: 'web' })).statusCode, 'S5: the body is closed').toBe(400);
+    const badFinish = await door({ finishStateId: 'todo' }); // not a terminal state
+    expect(badFinish.statusCode, 'S5: a finishStateId that is not a reachable terminal state').toBe(422);
+    expect(badFinish.json<{ rule: string }>().rule).toBe('decision.bad-finish-state');
+    const recordOnly = await door({ outcome: 'No', finishStateId: null });
+    expect(recordOnly.statusCode, `S5: ${recordOnly.body}`).toBe(200);
+    expect(recordOnly.json(), 'S5: null records the outcome only').toEqual({ filed: ['ticket.decided'], pass: 1, revised: null });
+    const real = await door({ from: 'No' }); // finishStateId omitted: the first-declared terminal state, one move away
+    expect(real.statusCode, `S5: ${real.body}`).toBe(200);
+    expect(real.json(), 'S5: the write answers what it filed, the pass and the revision').toEqual({ filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: { from: 'No', to: 'Yes' } });
+    // the stranger is answered like any unknown ticket (the door runs the read gate first)
+    expect((await door({ dryRun: true }, w.stranger.token)).statusCode, 'S5: a stranger').toBe(404);
+    // S9: the batch is the caller's, origin mcp when the bearer is an MCP token (Part 3 T11: authKind)
+    const rows = await db.pool.query<{ type: string; origin: string; actor_id: string }>(
+      `SELECT type, origin, actor_id FROM events WHERE entity_id = $1 AND type IN ('ticket.decided', 'ticket.transitioned') ORDER BY seq DESC LIMIT 2`, [decision]);
+    expect(rows.rows.map((r) => r.type).sort()).toEqual(['ticket.decided', 'ticket.transitioned']);
+    expect(rows.rows.every((r) => r.actor_id === w.owner.userId), 'S9: filed as the caller').toBe(true);
+    expect(rows.rows.every((r) => r.origin === 'mcp'), 'S9: authKind mcp-token files origin mcp').toBe(true);
+  });
+});
+
+describe('SEAM probes (Part 5 T5)', () => {
+  it('SEAM S6 (Drafts R48-R53): the publish route takes ordered ids, answers keys in order, refuses 409 naming the draft, and files as the caller with origin mcp', async () => {
+    const w = await buildDoorWorld(db, '3805');
+    const first = await mk(w, w.owner, 'First step', { draft: true });
+    const second = await mk(w, w.owner, 'Second step', { draft: true });
+    const publish = (ids: string[]) => w.app.inject({
+      method: 'POST', url: `/v1/workspaces/${w.workspaceId}/drafts/publish`,
+      headers: { authorization: `Bearer ${w.owner.sessionToken}` }, payload: { ticketIds: ids, origin: 'mcp' }, // Drafts T5b decision 8: origin rides the body
+    });
+    const parent = await mk(w, w.owner, 'Epic', { draft: true, typeId: 'epic' });
+    const child = await mk(w, w.owner, 'Child', { draft: true, parentId: parent });
+    const refused = await publish([child]);
+    expect(refused.statusCode, 'S6: a child ahead of its unpublished parent is a 409').toBe(409);
+    expect(refused.json<{ rule: string; ticketId: string; cause: { rule: string; reason: string } }>()).toMatchObject({ rule: 'draft.publish-refused', ticketId: child, cause: { rule: 'draft.parent-unpublished' } });
+    const ok2 = await publish([first, second]);
+    expect(ok2.statusCode, `S6: ${ok2.body}`).toBe(200);
+    expect(ok2.json<{ results: Array<{ ticketId: string; key: string }> }>().results.map((r) => r.ticketId)).toEqual([first, second]);
+    const row = await db.pool.query<{ origin: string; actor_id: string }>(`SELECT origin, actor_id FROM events WHERE entity_id = $1 AND type = 'ticket.published'`, [first]);
+    expect(row.rows[0], 'S9: the publish door files as the caller').toMatchObject({ actor_id: w.owner.userId, origin: 'mcp' });
+  });
+
+  it('SEAM (Graph Part 2): SYSTEM_ACTOR_FLOW is exported for the D2 attribution test', () => {
+    expect(typeof domain.SYSTEM_ACTOR_FLOW, 'SYSTEM_ACTOR_FLOW').toBe('string');
+  });
+});

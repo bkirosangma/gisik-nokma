@@ -18,6 +18,11 @@ export type GraphSlotProps = {
   onOpenTicket?: (id: string) => void;
   /** Return the sheet to Details, where the Links section is (the phone's way to add a next step). */
   onShowLinks: () => void;
+  /**
+   * The Timeline view's tray action (`Add dates`, `Add an estimate`): bring the sheet to the field. This ticket's own field is focused on
+   * Details; another ticket of the flow is opened in its own sheet (`onOpenTicket`), which is where its fields are. Absent in a host with no sheet.
+   */
+  onOpenField?: (ticketId: string, field: 'dates' | 'estimate') => void;
 };
 export type GraphSlotComponent = (props: GraphSlotProps) => ReactElement | null;
 export type GraphSlots = Partial<Record<GraphViewId, GraphSlotComponent>>;

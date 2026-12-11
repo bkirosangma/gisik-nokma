@@ -10,6 +10,9 @@ import type { HomeNumberKey, HomeResponse } from '@gisik-nokma/domain';
 import type { GraphSource, ScopeChoices } from '@gisik-nokma/knowledge-graph';
 // The web app's own Home components, unchanged (`next/dynamic` is aliased to `next-dynamic-shim.tsx`).
 import { HomeNumbers } from '../../../apps/web/src/home/home-numbers.js';
+import { HomeScopeBar } from '../../../apps/web/src/home/home-scope-bar.js';
+import { defaultScope, type HomeScope } from '../../../apps/web/src/home/home-scope.js';
+import type { WorkspaceRef } from '@gisik-nokma/app-core';
 import { HomeGraph } from '../../../apps/web/src/home/home-graph.js';
 import { HomeGraphPlaceholder } from '../../../apps/web/src/home/home-graph-canvas.js';
 import { fixtureItems } from './fixture.js';
@@ -46,6 +49,7 @@ const SCOPE: ScopeChoices = {
     { id: 'st', name: 'Studio', projects: [{ id: 'j_web', name: 'Website' }, { id: 'j_br', name: 'Brand' }] },
   ],
 };
+const ROSTER = SCOPE.workspaces.map((w) => ({ id: w.id, name: w.name, prefix: w.id, role: 'owner', archived: false, memberCount: 2, nameRestrictedProjectCount: 0, projects: w.projects.map((p) => ({ ...p, archived: false })) })) as unknown as WorkspaceRef[];
 const phone = window.matchMedia('(max-width: 40rem)').matches;
 /*
  * Home ties its centre and its default scope to ONE workspace id; the fixture names the workspace node `wgn` and its
@@ -72,6 +76,8 @@ window.__home = { release: () => hooks.release() };
 function HomeBody() {
   const [home, setHome] = useState<HomeResponse | null>(params.get('numbers') === 'held' ? null : HOME);
   const [pressed, setPressed] = useState<HomeNumberKey | null>(null);
+  // Start from lives in the scope bar since WTG4 T7 (D-W4-22): the harness mounts the real bar and hands the graph its two scope facts.
+  const [scope, setScope] = useState<HomeScope>({ ...defaultScope('wgn'), start: 'everyone' });
   useEffect(() => {
     hooks.release = () => setHome(HOME);
   }, []);
@@ -84,11 +90,14 @@ function HomeBody() {
       <div className="gn-home">
         <h1 className="gn-page-title">Gisik Nokma</h1>
         <HomeNumbers home={home} failed={false} onRetry={() => undefined} pressed={pressed} onToggle={(k) => setPressed((p) => (p === k ? null : k))} dueSoonDays={7} />
+        <HomeScopeBar workspaces={ROSTER} scope={scope} onChange={setScope} />
         {params.get('scope') === 'held' ? (
           <HomeGraphPlaceholder />
         ) : (
           <HomeGraph
             workspaceId="wgn"
+            workspaceIds={scope.workspaceIds}
+            start={scope.start}
             viewerId="pA"
             home={home}
             pressed={pressed}

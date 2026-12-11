@@ -6,6 +6,7 @@ import type { WorkspaceRef } from '@gisik-nokma/app-core';
 import type { GraphEdgeView, GraphItemView, GraphRingResponse, HomeResponse, IngestResult, SubmittedEvent, WorkspaceRole } from '@gisik-nokma/domain';
 import type { GraphSource, KnowledgeGraphProps } from '@gisik-nokma/knowledge-graph';
 import { Providers, resetLastKnownUser } from '../../src/providers.js';
+import { summaryOf } from '../helpers/home-summary.js';
 import { stubServices } from '../helpers/stub-services.js';
 import { AMA, CENTRE, CONCEPT, SUGGESTION_VIEW, VISIBLE, WS, WS2, conceptView, conceptWorld, recordingRenderer } from './concept-world.js';
 
@@ -84,6 +85,8 @@ const PANEL = 'Concept Scroll position on phone sheets';
 /** `second`: the concept lives in WS2, a second workspace the graph spans, where the viewer holds `second.role`. */
 function mount(host: 'home' | 'ticket', role: WorkspaceRole = 'member', second?: { role: WorkspaceRole }) {
   const conceptWs = second === undefined ? WS : WS2;
+  // AMENDED (WTG4 T7): Home's scope defaults to Me; these cases are centred on the workspace, i.e. Everyone over its one workspace (D-W4-14).
+  window.localStorage.setItem('gn.home.scope.v1', JSON.stringify({ workspaceIds: [WS], projectIds: [], start: 'everyone', view: 'knowledge' }));
   const world = conceptWorld({ conceptWs });
   const rr = recordingRenderer();
   h.createRenderer = rr.createRenderer;
@@ -91,7 +94,7 @@ function mount(host: 'home' | 'ticket', role: WorkspaceRole = 'member', second?:
   const services = stubServices(
     {
       getMyWorkspaces: async () => (second === undefined ? [workspace(role)] : [workspace(role), { ...workspace(second.role), id: WS2, name: 'Second', prefix: 'SW' }]),
-      getHome: async () => HOME,
+      getHomeSummary: async () => summaryOf(HOME),
       // names only for the concept's workspace, so a panel reading another workspace's names says "u_ama"
       getActorNames: async (workspaceId: string) => (workspaceId === conceptWs ? [{ id: AMA, name: 'Ama Rangsa' }] : []),
       getConcept,

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { stateCategorySchema } from '@gisik-nokma/domain';
+import { HttpError } from '../http-client.js';
+import type { Session } from '../session.js';
 
 /**
  * THE SEAM FILE. Every route, wire shape and field name that Graph Parts 2 to 4 and the Drafts plan own is spelled
@@ -78,7 +80,7 @@ export function timelineQuery(scope: TimelineScope, extra: Record<string, string
 }
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const timelineSegment = z.object({ start: day, end: day, pass: z.number().int().nullable(), type: z.enum(['actual', 'planned', 'ghost', 'stub']) }); // 'stub': a never-started Not-taken ticket's close day (owner ruling O3, TG-10)
+const timelineSegment = z.object({ start: day, end: day, pass: z.number().int().nullable(), type: z.enum(['actual', 'planned', 'ghost', 'stub']), earlier: z.number().int().optional() }); // `earlier`: the `+N earlier` summary of a ticket with more than 8 passes (`pass: 0`, TG-9). 'stub': a never-started Not-taken ticket's close day (owner ruling O3, TG-10)
 export const timelineIndexSchema = z.object({
   today: day,
   /** Part 4's PR-0 cut: `null`, or how many older items were dropped and before which day. */
@@ -107,3 +109,47 @@ export const timelineTraySchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type TimelineIndex = z.infer<typeof timelineIndexSchema>;
+
+/** Graph Part 3 T11: the Decide door (see the plan's T4 header). Probe S5. */
+export const DECIDE_PATH = (workspaceId: string, ticketId: string): string => `/v1/workspaces/${enc(workspaceId)}/tickets/${enc(ticketId)}/decide`;
+/** Part 3 T11 `DecidePlanRead`: named only for the caller's own walk; `blocked.ticketId` is null when the blocker is hidden, `blocked.sentence` is the engine's reason text (ruling P3). */
+export const decideDoorPlanSchema = z.object({
+  plan: z.object({
+    moves: z.array(z.object({ ticketId: z.string(), kind: z.enum(['reopen', 'backlog', 'not-taken']) })),
+    hiddenMoves: z.boolean(),
+    started: z.array(z.string()),
+    blocked: z.object({ ticketId: z.string().nullable(), reason: z.string(), sentence: z.string().min(1) }).nullable(),
+  }),
+});
+export type DecideDoorPlan = z.infer<typeof decideDoorPlanSchema>['plan'];
+/** Part 3 T11's write answer (ruling P2): what it filed, the pass the choice landed in, and the revision it made (null for a new pass). */
+export const decideFiledSchema = z.object({
+  filed: z.array(z.string()).min(1),
+  pass: z.number().int().min(1),
+  revised: z.object({ from: z.string().nullable(), to: z.string().nullable() }).nullable(),
+});
+
+/**
+ * POST to the Decide door with its refusals in the server's own words. The door answers `{rule, reason}` with no `status`
+ * (409 for a stale `from`, 422 for the rest, 400 `ingest.<code>`), which `postJson` would print as raw JSON, and the shared
+ * 404 for anything the caller may not see, which `postJson` rethrows. Everything else is rethrown untouched.
+ */
+export async function postDecide(session: Session, path: string, body: unknown): Promise<unknown> {
+  try {
+    return await session.post(path, body);
+  } catch (error) {
+    if (!(error instanceof HttpError)) throw error;
+    if (error.status === 404) throw new Error('ticket not found or not visible to you');
+    const b = (error.body ?? {}) as Record<string, unknown>;
+    if ([400, 409, 422].includes(error.status) && typeof b['rule'] === 'string' && typeof b['reason'] === 'string') throw new Error(`refused by ${b['rule']}: ${b['reason']}`);
+    if (error.status === 400 && typeof b['message'] === 'string') throw new Error(b['message']);
+    throw error;
+  }
+}
+
+/** Drafts R48 to R53: the all-or-nothing publish of an ordered set of drafts. Probe S6. */
+export const PUBLISH_DRAFTS_PATH = (workspaceId: string): string => `/v1/workspaces/${enc(workspaceId)}/drafts/publish`;
+export const publishReplySchema = z.object({ results: z.array(z.object({ ticketId: z.string(), key: z.string() })) });
+export const publishRefusalSchema = z.object({
+  rule: z.literal('draft.publish-refused'), ticketId: z.string(), cause: z.object({ rule: z.string(), reason: z.string() }),
+});
