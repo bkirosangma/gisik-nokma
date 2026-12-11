@@ -21,7 +21,7 @@ import { dragUp, visiblePanelTouchPoint } from './helpers/touch.js';
  */
 const ORIGIN = process.env['TLG_ORIGIN'] ?? '';
 
-async function openTimeline(page: Page): Promise<void> {
+async function openTimeline(page: Page, spanDays = 90): Promise<void> {
   await signIn(page, OWNER_EMAIL);
   const { workspaceId, projectId } = await openSeededBoard(page);
   const firstCard = page.locator('[data-testid^="ticket-card-"]').first();
@@ -31,7 +31,7 @@ async function openTimeline(page: Page): Promise<void> {
   await page.goto(`${ORIGIN}/w/${workspaceId}/p/${projectId}?ticket=${ticketId}`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
   const iso = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-  for (const [label, value] of [['Start date', iso(0)], ['Due date', iso(90)]] as const) {
+  for (const [label, value] of [['Start date', iso(0)], ['Due date', iso(spanDays)]] as const) {
     const field = page.getByLabel(label);
     await field.fill(value);
     await field.blur();
@@ -81,7 +81,10 @@ test('29.325 desktop: the panel fills the space under the toolbar and a wheel pa
 test('29.325 phone: columns are 112 wide, the tray is a disclosure, and a touch drag never scrolls the page', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await context.newPage();
-  await openTimeline(page);
+  // A year, not 90 days: the portrait axis runs top to bottom, and on CI's fresh seed this ticket is the only dated one in its flow, so 90 days
+  // is shorter than the 506 px panel (run 48856770825: scrollHeight - clientHeight = 0) and a touch drag has nothing to scroll. The dev DB
+  // accumulates dated tickets from earlier runs and never showed it.
+  await openTimeline(page, 400);
   const panel = await box(page, '.gn-tlg-panel');
   expect(panel.height).toBeGreaterThanOrEqual(320);
   expect(await page.locator('.gn-tlg').getAttribute('data-orientation')).toBe('portrait');

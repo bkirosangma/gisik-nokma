@@ -276,6 +276,14 @@ test('27.285 momentum: a drag released while moving coasts on in its direction (
       const w = window as unknown as { __atUp: unknown };
       w.__atUp = null;
       window.addEventListener('mouseup', () => { w.__atUp = window.__kg.probe!.camera(); }, { capture: true, once: true });
+      // when the page last saw the pointer move, and when it saw the release: Sigma's inertia needs the release within 100 ms of the last move
+      // (`dragTimeout`), and mouse moves reach the page once per frame, so on a runner whose frames are further apart than that (CI run
+      // 48856770825: 5 fps) the release is a rest by Sigma's own rule, whatever the test did
+      const g = window as unknown as { __lastMove: number; __gap: number };
+      g.__lastMove = 0;
+      g.__gap = 0;
+      window.addEventListener('mousemove', () => { g.__lastMove = performance.now(); }, { capture: true });
+      window.addEventListener('mouseup', () => { g.__gap = performance.now() - g.__lastMove; }, { capture: true, once: true });
     });
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
@@ -289,12 +297,19 @@ test('27.285 momentum: a drag released while moving coasts on in its direction (
     expect(atRelease).not.toBeNull();
     await still(page);
     const end = await camera(page);
-    return { dragged: atRelease.x - c0.x, coast: end.x - atRelease.x };
+    const gap = await page.evaluate(() => (window as unknown as { __gap: number }).__gap);
+    return { dragged: atRelease.x - c0.x, coast: end.x - atRelease.x, gap };
   };
   const moving = await drag(0);
   expect(moving.dragged).toBeLessThan(0); // dragging right moves the camera left
-  expect(Math.sign(moving.coast)).toBe(Math.sign(moving.dragged));
-  expect(Math.abs(moving.coast)).toBeGreaterThanOrEqual(0.2 * Math.abs(moving.dragged));
+  if (moving.gap <= 90) {
+    expect(Math.sign(moving.coast)).toBe(Math.sign(moving.dragged));
+    expect(Math.abs(moving.coast)).toBeGreaterThanOrEqual(0.2 * Math.abs(moving.dragged));
+  } else {
+    // the page saw the release more than Sigma's 100 ms dragTimeout after the last move (slow frames): by its own rule that is a rest
+    test.info().annotations.push({ type: 'slow frames', description: `${Math.round(moving.gap)} ms between the last move and the release; the inertia leg needs under 100` });
+    expect(Math.abs(moving.coast)).toBeLessThan(1e-9);
+  }
   const rested = await drag(150);
   expect(Math.abs(rested.coast)).toBeLessThan(1e-9); // control
   // a drag DURING a running spring: the driver keeps its target while its own loop runs (`raf === 0` clause), so the
