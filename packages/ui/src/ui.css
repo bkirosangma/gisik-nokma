@@ -10118,6 +10118,9 @@ body:has(.workflow-builder-screen[data-fullscreen="true"]) :is(.gn-popover, .gn-
 .gn-tlg-diamond[data-style='done']::before { background: var(--gn-category-terminal); }
 .gn-tlg-diamond[data-style='active']::before { background: var(--gn-category-active); }
 .gn-tlg-diamond > .gn-tlg-mark { position: relative; }
+/* WTG4 T6 FIX 1: a Not-taken Decision is the muted ring (sunken centre, strong edge), never the open blue that reads "not started". */
+.gn-tlg-diamond[data-style='notTaken']::before { background: var(--gn-border-strong); }
+.gn-tlg-diamond[data-style='notTaken']::after { content: ''; position: absolute; inset: 3px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--gn-surface-sunken); }
 .gn-tlg-revised { position: absolute; left: calc(100% + 4px); color: var(--gn-text-muted); white-space: nowrap; }
 .gn-tlg-connector { border-top: 2px solid var(--gn-border-strong); pointer-events: none; }
 .gn-tlg-connector[data-dashed='true'] { border-top-style: dashed; }

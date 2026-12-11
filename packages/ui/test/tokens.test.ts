@@ -2617,6 +2617,10 @@ describe('29.331 / 29.332 the Not-taken, ghost and stub bindings (WTG Part 4 T6)
     for (const sel of styled) expect(body(sel), sel).not.toBe('');
     for (const sel of styled) expect(body(sel), sel).not.toMatch(/opacity/);
     expect(body('.gn-tlg-connector')).toMatch(/opacity: 0\.6/);
+    // a Not-taken Decision's diamond is bound to the same declared roles, not the open blue
+    expect(css).toContain(".gn-tlg-diamond[data-style='notTaken']::before { background: var(--gn-border-strong); }");
+    expect(css).toContain("background: var(--gn-surface-sunken); }");
+    expect(body(".gn-tlg-diamond[data-style='notTaken']::after")).toContain('--gn-surface-sunken');
     // control: the measurement can fail
     expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
   });

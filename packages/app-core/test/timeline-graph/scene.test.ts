@@ -253,6 +253,16 @@ describe('29.332 ghosts', () => {
     expect(clean.draws.some((d) => d.kind === 'strip')).toBe(false);
   });
 });
+describe('29.334 the pin sits on the last period only', () => {
+  it('29.334 a two-period ticket and a two-period Decision carry the pin on exactly one bar / diamond, the last', () => {
+    const pin = { notes: 1, attachments: 0 };
+    const t = buildScene([ent('T', [['2026-10-01', '2026-10-03', 'actual', 1], ['2026-10-08', '2026-10-10', 'actual', 2]], { pin })], [], O, greedy, straight);
+    const tb = t.draws.filter((d) => d.kind === 'bar') as DrawBar[];
+    expect(tb.map((b) => b.pin !== null)).toEqual([false, true]);
+    const d = buildScene([ent('D', [['2026-10-01', '2026-10-01', 'actual', 1], ['2026-10-08', '2026-10-08', 'actual', 2]], { kind: 'decision', pin })], [], O, greedy, straight);
+    expect((d.draws.filter((x) => x.kind === 'diamond') as DrawDiamond[]).map((x) => x.pin !== null)).toEqual([false, true]);
+  });
+});
 describe('29.334 the pin', () => {
   it('29.334 inside on a wide bar, after the key (+14) on a short one, text and a11y; control: no counts, no pin', () => {
     const wide = ent('W', [['2026-10-05', '2026-10-09', 'planned']], { pin: { notes: 2, attachments: 1 } });

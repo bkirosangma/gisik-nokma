@@ -2,6 +2,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Skeleton, SkeletonRegion } from '@gisik-nokma/ui';
 import type { DataSource } from '../data-source.js';
 import { useLiveQuery } from '../views/use-live-query.js';
+import { memberLabel } from '../member-label.js';
 import { COPY } from './labels.js';
 import { fromFlowRead } from './model.js';
 import { TimelineGraph } from './timeline-graph.js';
@@ -25,7 +26,16 @@ export const PLANNED_VS_ACTUAL_KEY = 'gn.timeline.plannedVsActual';
  */
 export function TicketTimeline(p: TicketTimelineProps): ReactElement {
   const flow = useLiveQuery(p.source, p.workspaceId, `flow:${p.ticketId}`, () => p.source.query.getFlow(p.workspaceId, p.ticketId), { cacheKey: `flow:${p.ticketId}` });
-  const model = useMemo(() => (flow.data === null ? null : fromFlowRead(flow.data, p.today)), [flow.data, p.today]);
+  // The revised mark names who revised (PS-6); a reviser outside the roster leaves "by ..." out rather than printing an id.
+  const members = useLiveQuery(p.source, p.workspaceId, p.workspaceId, () => p.source.query.getMembers(p.workspaceId));
+  const model = useMemo(() => {
+    if (flow.data === null) return null;
+    const nameOf = (id: string): string | null => {
+      const m = members.data?.find((x) => x.id === id);
+      return m === undefined ? null : memberLabel(m);
+    };
+    return fromFlowRead(flow.data, p.today, nameOf);
+  }, [flow.data, p.today, members.data]);
   if (model === null) {
     if (flow.error !== null && flow.settled) {
       return (

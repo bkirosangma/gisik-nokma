@@ -78,7 +78,7 @@ export function timelineQuery(scope: TimelineScope, extra: Record<string, string
 }
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const timelineSegment = z.object({ start: day, end: day, pass: z.number().int().nullable(), type: z.enum(['actual', 'planned', 'ghost', 'stub']) }); // 'stub': a never-started Not-taken ticket's close day (owner ruling O3, TG-10)
+const timelineSegment = z.object({ start: day, end: day, pass: z.number().int().nullable(), type: z.enum(['actual', 'planned', 'ghost', 'stub']), earlier: z.number().int().optional() }); // `earlier`: the `+N earlier` summary of a ticket with more than 8 passes (`pass: 0`, TG-9). 'stub': a never-started Not-taken ticket's close day (owner ruling O3, TG-10)
 export const timelineIndexSchema = z.object({
   today: day,
   /** Part 4's PR-0 cut: `null`, or how many older items were dropped and before which day. */
