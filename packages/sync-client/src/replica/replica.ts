@@ -45,7 +45,7 @@ export type Me = { userId: string; workspaceRole: WorkspaceRole; projectIds: str
  * no `ticket.created` / `ticket.transitioned` below its seq to read one from,
  * and `TicketState.transitions` carries `actorId` and `seq` and no clock at all.
  */
-export type SnapshotClaim = { actorId: string; clientTime: string; serverTime: string };
+export type SnapshotClaim = { actorId: string; clientTime: string; serverTime: string; via?: 'created' | 'moved' };
 
 /**
  * The two claims a `TicketState` cannot carry: the state claim and, when there

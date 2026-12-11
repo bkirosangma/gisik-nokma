@@ -21,7 +21,8 @@ import { TICKET_FOLD_VERSION, type EntityKind } from '@gisik-nokma/domain';
  * `null` for `assigned` is a fact (nobody is assigned), not an absence.
  */
 export type SnapshotProvenance = {
-  state: { actorId: string; clientTime: string; serverTime: string };
+  /** `via` (`'created' | 'moved'`) is absent on a row written before it existed; a reader treats absent as `'moved'`. */
+  state: { actorId: string; clientTime: string; serverTime: string; via?: 'created' | 'moved' };
   assigned: { actorId: string; clientTime: string; serverTime: string } | null;
 };
 

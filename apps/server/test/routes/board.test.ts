@@ -260,6 +260,7 @@ describe('GET /v1/projects/:projectId/board — the columns', () => {
       clientTime: '2026-08-01T09:00:00.000Z',
       serverTime: '2026-08-01T09:00:05.000Z',
       cause: null,
+      via: 'moved',
     });
 
     const todo = board.columns.find((c) => c.stateId === 'todo');

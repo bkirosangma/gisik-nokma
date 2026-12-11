@@ -56,7 +56,17 @@ export type StateProvenance = {
   clientTime: string;
   serverTime: string;
   cause: TransitionCause | null;
+  /**
+   * WHICH event made the claim: `'created'` for a creation (in its initial state or born finished) and for a draft's
+   * publish, `'moved'` for a transition. The board card prints "Created in Done by …" or "Moved to Done by …" from it, so
+   * a ticket nobody moved is never said to have been moved. OPTIONAL on the wire — a snapshot written before this field,
+   * or an older server, omits it — and an absent `via` is read as `'moved'`, the only line the card used to print.
+   */
+  via?: StateClaimVia;
 };
+
+/** The event kind behind a state claim; see `StateProvenance.via`. */
+export type StateClaimVia = 'created' | 'moved';
 
 /**
  * A parent's child counts as a viewer is honestly told them — spec §6's

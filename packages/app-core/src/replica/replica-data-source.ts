@@ -837,6 +837,7 @@ function provenanceOf(event: LedgerEvent): ClaimProvenance {
     actorName: null,
     clientTime: event.clientTime,
     serverTime: event.serverTime,
+    ...(event.type === 'ticket.created' ? { via: 'created' as const } : {}),
   };
 }
 
@@ -902,13 +903,14 @@ async function claimsFor(
   // independently, so a newer local claim always wins over an older shipped one
   // — which is the only ordering that cannot serve a stale attribution.
   let block: SnapshotProvenanceBlock | null | undefined;
-  const fromBlock = (c: { actorId: string; clientTime: string; serverTime: string }): ClaimProvenance => ({
+  const fromBlock = (c: { actorId: string; clientTime: string; serverTime: string; via?: 'created' | 'moved' }): ClaimProvenance => ({
     actorId: c.actorId,
     // `null` for the same reason `provenanceOf` gives: this client resolves
     // display names from the roster, never from a stored copy that can go stale.
     actorName: null,
     clientTime: c.clientTime,
     serverTime: c.serverTime,
+    ...(c.via === 'created' ? { via: 'created' as const } : {}),
   });
   const loadBlock = async (): Promise<SnapshotProvenanceBlock | null> => {
     // Read at most once even though both claims may want it.

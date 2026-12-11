@@ -233,6 +233,11 @@ export type ClaimProvenance = {
   actorName: string | null;
   clientTime: string;
   serverTime: string;
+  /**
+   * Which event made a STATE claim: a creation ('created') or a transition ('moved'). Only the state claim fills it; the
+   * board card's line reads it ("Created in Done by …"). Absent (an older server or snapshot) means 'moved'.
+   */
+  via?: 'created' | 'moved';
 };
 
 /**

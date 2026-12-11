@@ -158,6 +158,7 @@ describe('stateProvenanceFor', () => {
       clientTime: '2026-08-10T04:00:00.000Z',
       serverTime: '2026-08-10T04:00:03.000Z',
       cause: null,
+      via: 'created',
     });
     // The positive control for `cause: null` and for every other field: a
     // SECOND ticket in the same call, differing in the actor and in both
@@ -168,6 +169,7 @@ describe('stateProvenanceFor', () => {
       clientTime: '2026-08-11T05:00:00.000Z',
       serverTime: '2026-08-11T05:00:07.000Z',
       cause: null,
+      via: 'created',
     });
   });
 
@@ -207,6 +209,7 @@ describe('stateProvenanceFor', () => {
       clientTime: '2026-08-14T04:00:00.000Z',
       serverTime: '2026-08-14T04:00:09.000Z',
       cause: null,
+      via: 'moved',
     });
   });
 
