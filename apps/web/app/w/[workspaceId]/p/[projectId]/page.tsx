@@ -16,6 +16,7 @@ import {
   BulkCloseDialog,
   CalendarView,
   CreateTicketFlow,
+  DraftSavedToast,
   TicketList,
   EPIC_RANK,
   TicketSheet,
@@ -51,6 +52,8 @@ import {
 } from '@gisik-nokma/app-core';
 import { TicketEditorSlot, prefetchEditor, uploadAttachmentHttp } from '../../../../../src/editor-slot.js';
 import { TicketGraphTab } from '../../../../../src/knowledge-graph/ticket-graph-tab.js';
+import { TicketWorkflowTab } from '../../../../../src/workflow-graph/ticket-workflow-tab.js';
+import { TicketTimelineTab } from '../../../../../src/timeline-graph/ticket-timeline-tab.js';
 import {
   Avatar,
   Button,
@@ -168,7 +171,7 @@ export default function ProjectPage() {
  * a workspace's own types are a superset of these and may be ranked, named and
  * ordered differently (the server's own fixture answers `epic`, `chore`, `task`
  * — see case 7.38), so a ladder shown in place of an answer is a picker
- * asserting four types the workspace was never asked about.
+ * asserting five types the workspace was never asked about.
  *
  * Derived from the DOMAIN's seed list rather than retyped, so the day a built-in
  * is added, renamed or dropped this fallback moves with it instead of becoming a
@@ -194,7 +197,7 @@ const BUILTIN_TYPE_LADDER = BUILTIN_TICKET_TYPE_SEEDS.map((seed) => ({
 }));
 
 export const BUILTIN_LADDER_NOTICE =
-  'Showing the four built-in ticket types while this workspace’s own types load.';
+  'Showing the built-in ticket types while this workspace’s own types load.';
 
 /**
  * THE BACKLOG'S THREE EMPTY SENTENCES (owner ruling, 2026-09-20; the third added
@@ -468,7 +471,7 @@ function ProjectBoard() {
    * **And the axis is `'active'` alone because the WIRE cannot say anything wider.**
    * The first version of this asked for `['open', 'active']` — *"hide done"*, which
    * is the narrowing a person would actually reach for. `toServerFilterSpec`
-   * (`mappers.ts:855-870`, re-pointed 2026-09-17 — the exclude-mode refusal
+   * (`mappers.ts:860-875`, re-pointed 2026-09-17 — the exclude-mode refusal
    * above it shifted this block) throws `UnexpressibleFilterError` on it: the SIX
    * id-shaped axes are LISTS client-side — `assigneeIds`, `collaboratorIds`,
    * `typeIds`, `stateIds`, `stateCategories`, `projectIds` — while
@@ -699,6 +702,8 @@ function ProjectBoard() {
    * `open`/`onOpenChange` props provide.
    */
   const [createOpen, setCreateOpen] = useState(false);
+  /** Drafts T8: the draft the dialog just saved, for its `Draft saved` toast (a draft is on no board, so nothing reloads). */
+  const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
   /**
    * A board column's own identity, when the New-ticket dialog was opened
    * FROM one (starting-status design, 2026-09-23) — `Board`'s
@@ -1209,7 +1214,7 @@ function ProjectBoard() {
    *
    * ⚠ **AND THE PREDICATE HAS A REPLICA EDGE THIS FOLD CANNOT SEE.** A row's
    * `typeRank` comes from the roster the read resolved against, and
-   * `replica-data-source.ts:759` fills an UNKNOWN type with `?? 0` — so an epic
+   * `replica-data-source.ts:1210` fills an UNKNOWN type with `?? 0` — so an epic
    * the replica's own type table does not hold arrives as rank 0 and is drawn on
    * this tab. That is the conservative direction (it draws MORE, never less, and
    * a row whose type nothing can name is one nothing can honestly exclude) and
@@ -2348,6 +2353,7 @@ function ProjectBoard() {
           {...(createSelection === null ? {} : { initialSelection: createSelection })}
           onPending={pendingCreates.add}
           onRefused={pendingCreates.remove}
+          onDraftSaved={(ticketId) => setSavedDraftId(ticketId)}
           onCreated={(ticketId) => {
             // The server committed: the ghost stays until the read shows the id, so ask for the read now.
             pendingCreates.settle(ticketId);
@@ -3762,6 +3768,9 @@ function ProjectBoard() {
           editorSlot={TicketEditorSlot}
           // spec C §1: the fourth tab
           knowledgeGraphSlot={TicketGraphTab}
+          // Workflow graph, Part 3: the Graph tab's Workflow view
+          workflowGraphSlot={TicketWorkflowTab}
+          timelineGraphSlot={TicketTimelineTab}
           queryTickets={queryTickets}
           resolveTicketHref={resolveTicketHref}
           /*
@@ -3943,6 +3952,9 @@ function ProjectBoard() {
         }
         onDismiss={() => setDeleteNotice(null)}
       />
+      {savedDraftId === null ? null : (
+        <DraftSavedToast key={savedDraftId} ticketId={savedDraftId} onOpen={openTicket} onDismiss={() => setSavedDraftId(null)} />
+      )}
 
       {/*
         Rendered unconditionally on `expired` (matching `TicketSheet` just

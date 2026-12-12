@@ -373,6 +373,8 @@ function expectedCard(over: {
       clientTime: 'CLIENT-TIME',
       serverTime: 'SERVER-TIME',
       cause: null,
+      // The parent was only created; the child was moved into `doing` by this file's world.
+      via: over.ticketId === childId ? 'moved' : 'created',
     },
     rollup: over.rollup,
     // None of this file's tickets are ever closed (Task 4, backlog/closed
@@ -387,7 +389,9 @@ function expectedCard(over: {
 
 /**
  * The LIST route's card: `expectedCard` plus the five facts ruling P25 clause 1
- * added to it, and only the list route serves them.
+ * added to it, and only the list route serves them — and the paper pin's counts
+ * (`pin`, Workflow and Timeline graphs Part 1 T12), which the list route adds to
+ * the assembled card.
  *
  * `stateName` is read out of `SIMPLE_KANBAN_TEMPLATE` rather than typed as a
  * literal, for the reason `workflowId` and `stateId` are parameters above: the
@@ -418,6 +422,9 @@ function expectedListCard(
     stateName,
     assignedProvenance: over.assignedProvenance,
     hasRestrictedParent: over.hasRestrictedParent,
+    // The paper pin (Workflow and Timeline graphs Part 1 T12, 29.113): this world has no note and no attachment, so the server's answer is
+    // zeros, spelled out — a card WITHOUT the field would mean the route stopped sending it.
+    pin: { notes: 0, attachments: 0 },
   };
 }
 
@@ -634,7 +641,7 @@ describe('GET /v1/projects/:projectId/board', () => {
           name: 'Done',
           category: 'terminal',
           blocked: false,
-          creatable: false,
+          creatable: true, // a finished state takes a new ticket since born finished (29.460)
           cards: [],
         },
       ],
@@ -792,6 +799,10 @@ describe('GET /v1/workspaces/:workspaceId/tickets/:ticketId — the single read'
     }).ticketState.transitions;
     expect(transitions).toHaveLength(1);
     expect(typeof transitions[0]?.['seq']).toBe('number');
+    // The work period the move into Doing opened (wtg2 T9, WP-1) starts at that move's server clock, the instant
+    // `stateProvenance` names; carried across like the seq, after asserting it IS that instant.
+    const moved = body as unknown as { ticketState: { periods?: Array<Record<string, unknown>> }; stateProvenance: { serverTime: string } };
+    expect(moved.ticketState.periods?.[0]?.['start']).toBe(moved.stateProvenance.serverTime);
 
     expect(freezeClocks(body)).toEqual({
       ticket: {
@@ -867,6 +878,9 @@ describe('GET /v1/workspaces/:workspaceId/tickets/:ticketId — the single read'
         // the dual-client rig compares reducers and the wire against one
         // another.
         deleted: null,
+        // wtg2 T9: the child is in Doing, so its one work period is open. `rounds` is absent (no flow reset), the
+        // reducer's shape, which `rowToTicketState` reads back.
+        periods: [{ start: moved.stateProvenance.serverTime, end: null, pass: 1 }],
       },
       title: 'Count the crates',
       stateProvenance: {
@@ -874,6 +888,7 @@ describe('GET /v1/workspaces/:workspaceId/tickets/:ticketId — the single read'
         clientTime: 'CLIENT-TIME',
         serverTime: 'SERVER-TIME',
         cause: null,
+        via: 'moved',
       },
       // The claim behind `ticketState.assigneeId`, added 2026-09-19 with the
       // sheet's editable assignee — the reader the LIST has always used, called

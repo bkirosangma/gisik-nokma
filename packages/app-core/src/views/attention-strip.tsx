@@ -17,7 +17,7 @@ import { useLiveQuery, type LiveQueryResult } from './use-live-query.js';
  * throws, nothing renders wrong until the new kind is actually emitted — which
  * is exactly why the compiler has to be the one holding it.
  */
-const KIND_TONE: Record<AttentionKind, ChipTone> = {
+export const KIND_TONE: Record<AttentionKind, ChipTone> = {
   // The danger tone — but the WORD carries the meaning, never the colour alone (NP-06).
   overdue: 'blocked',
   blocked: 'blocked',
@@ -26,7 +26,7 @@ const KIND_TONE: Record<AttentionKind, ChipTone> = {
   contested: 'contested',
 };
 
-const KIND_LABEL: Record<AttentionKind, string> = {
+export const KIND_LABEL: Record<AttentionKind, string> = {
   overdue: 'Overdue',
   blocked: 'Blocked',
   stale: 'Stale',
@@ -35,8 +35,8 @@ const KIND_LABEL: Record<AttentionKind, string> = {
 };
 
 /** Strongest first: the order a ticket's reasons are weighed in, and the order the rows are drawn in (NP-05). */
-const SEVERITY: readonly AttentionKind[] = ['overdue', 'blocked', 'stale', 'due-soon', 'contested'];
-const severityOf = (kind: AttentionKind): number => SEVERITY.indexOf(kind);
+export const SEVERITY: readonly AttentionKind[] = ['overdue', 'blocked', 'stale', 'due-soon', 'contested'];
+export const severityOf = (kind: AttentionKind): number => SEVERITY.indexOf(kind);
 
 /** How many rows the strip draws before "Show all N" (NP-05). */
 export const ATTENTION_CAP = 5;
@@ -144,7 +144,7 @@ function fileUnderGroups(groups: WorkspaceGroup<AttentionItem>[], shown: Attenti
  *    an empty list is the honest rendering of that. **This rule used to rest
  *    on a SECOND fact that has expired** — that the strip "cannot presently
  *    contain a contested claim at all (`mapAttention` refuses …)"; where
- *    `mappers.ts:1935-1945` maps a contest's `title` today, so it can.
+ *    `mappers.ts:1940-1950` maps a contest's `title` today, so it can.
  *
  * The list is FLAT rather than sectioned per kind for the same reason: a
  * sectioned strip has to decide what to draw under a heading with no rows, and

@@ -40,15 +40,15 @@ computed "now".
 - **11.52** ✅ A bar requires BOTH the start and due claims (planted defects, invariant 4) — (`timeline-model.test.ts`)
 - **11.53** ✅ The side-list heading is true of every entry rendered under it — (`timeline-model.test.ts`)
 - **11.54** ✅ A claimed day that is not a real day is named, and blanks nothing — (`timeline-model.test.ts`)
-- **11.55** ✅ The rendered window is correct at both of its ends, and one day either side of them — (`timeline-model.test.ts`)
-- **11.56** ✅ Bars carry exact week indices and both of their authors — (`timeline-model.test.ts`)
+- **11.55** 🚫 RETIRED by Workflow and Timeline graphs Part 1 T9 (the rendered window is gone with the paged grid; replaced by 29.094 and 29.096): The rendered window is correct at both of its ends, and one day either side of them — (`timeline-model.test.ts`)
+- **11.56** 🚫 RETIRED by Workflow and Timeline graphs Part 1 T9 (a bar no longer carries week indices; the row carries day numbers; replaced by 29.093): Bars carry exact week indices and both of their authors — (`timeline-model.test.ts`)
 - **11.57** ✅ Grouping by epic ancestor is arrangement, never data — (`timeline-model.test.ts`)
 - **11.58** ✅ Custom date claims ride along on the timeline and change no geometry (owner sign-off 2026-08-20) — (`timeline-model.test.ts`)
 - **11.59** ✅ Filters narrow both the row set and the side list together — (`timeline-model.test.ts`)
 - **11.60** ✅ The timeline view-model reads no clock either — (`clock-free.test.ts`)
 
 ## Calendar view — React component (`packages/app-core`)
-- **11.61** ✅ A marker is a claim, attributed, and opens its ticket on click; the empty timeline NAMES the narrowing it can no longer identify. **⚠ AMENDED 2026-09-20 — THIS CASE LOST GROUND AND THE LOSS IS RECORDED RATHER THAN QUIETLY RESCOPED.** It read "four empty timelines get four distinct sentences that tell them apart", and the distinct-count assertion measured **3**. With `TIMELINE_NARROWED_COPY` deleted (owner ruling, item 10) the count is **2**: a filter that matched nobody, an unmatched lane, and a workless workspace are ONE model again — the exact collapse this case was written to end. What replaces the lost distinction is that the surviving sentence names the filter. The `narrowedAway` guard survives and still keeps the window sentence away, so the window miss is still its own — (`calendar-view.test.tsx`, `timeline-model.test.ts`)
+- **11.61** ✅ A marker is a claim, attributed, and opens its ticket on click; the empty timeline NAMES the narrowing it can no longer identify. **⚠ AMENDED 2026-09-20 — THIS CASE LOST GROUND AND THE LOSS IS RECORDED RATHER THAN QUIETLY RESCOPED.** It read "four empty timelines get four distinct sentences that tell them apart", and the distinct-count assertion measured **3**. With `TIMELINE_NARROWED_COPY` deleted (owner ruling, item 10) the count is **2**: a filter that matched nobody, an unmatched lane, and a workless workspace are ONE model again — the exact collapse this case was written to end. What replaces the lost distinction is that the surviving sentence names the filter. The `narrowedAway` guard survives and still keeps the window sentence away, so the window miss is still its own — (`calendar-view.test.tsx`, `timeline-model.test.ts`). **⚠ AMENDED 2026-10-04 (Workflow and Timeline graphs Part 1 T9, 29.095):** one continuous axis has no window, so the window sentence and the `narrowedAway` guard are gone and the distinct count is **1**: every empty timeline is one model, whose sentence still names the filter, closed tickets being hidden and an epic; dated work far away is drawn, not described. The model test is retitled for 29.095.
 - **11.62** ✅ A bar is drawn only from a claimed pair and spans exactly the days claimed for it; the undated-epic skip fires only when the epic truly has nothing to say — (`calendar-view.test.tsx`, `timeline-model.test.ts`)
 - **11.63** ✅ The empty-month sentences render verbatim in the view, not just the model — **TWO of them since 2026-09-20** (the third was deleted; see 11.50) — (`calendar-view.test.tsx`)
 - **11.64** ✅ "Today" is a prop — the ring never asks the device what day it is — (`calendar-view.test.tsx`)
@@ -70,24 +70,24 @@ computed "now".
 
 ## Timeline view — React component (`packages/app-core`)
 - **11.73** ✅ A bar is drawn only from a claimed pair, with the rest sitting beside the grid — never in both places at once — (`timeline-view.test.tsx`)
-- **11.74** ✅ The window moves four weeks at a time, and Today follows the prop rather than the mount — (`timeline-view.test.tsx`)
-- **11.75** ✅ The empty timelines render the model's own sentences, verbatim, **and the timeline's copy names only controls the TIMELINE has.** The second half is a separate assertion pinning a property the first cannot: `TimelineViewProps` has no hidden-field prop and `buildTimelineModel` has no `hiddenCustomFieldIds`, so the legend switch the CALENDAR's copy names does not exist on this surface. A first draft of the 2026-09-20 change copied that clause across "for symmetry", naming a control no reader here can reach — **the same defect the owner deleted the lane sentence for, one screen over.** Asserted on the WORD (`/legend/i`), so it fails at the clause and not at a comma; mutation-witnessed by re-adding the clause, which reddens **this assertion alone** — (`timeline-view.test.tsx`). **⚠ AMENDED 2026-09-20:** this read "Three empty timelines render as three different sentences"; the narrowing sentence was deleted (owner ruling, item 10), so a filter-emptied chart and an empty one are now the SAME sentence — the naming is what survives the distinction, and the window miss is still its own arm. See 11.61 for the measured collapse.
+- **11.74** 🚫 RETIRED by Workflow and Timeline graphs Part 1 T9 (there is no window to move and no Earlier / Later; Today follows the prop; replaced by 29.099 and 29.101): The window moves four weeks at a time, and Today follows the prop rather than the mount — (`timeline-view.test.tsx`)
+- **11.75** ✅ The empty timelines render the model's own sentences, verbatim, **and the timeline's copy names only controls the TIMELINE has.** The second half is a separate assertion pinning a property the first cannot: `TimelineViewProps` has no hidden-field prop and `buildTimelineModel` has no `hiddenCustomFieldIds`, so the legend switch the CALENDAR's copy names does not exist on this surface. A first draft of the 2026-09-20 change copied that clause across "for symmetry", naming a control no reader here can reach — **the same defect the owner deleted the lane sentence for, one screen over.** Asserted on the WORD (`/legend/i`), so it fails at the clause and not at a comma; mutation-witnessed by re-adding the clause, which reddens **this assertion alone** — (`timeline-view.test.tsx`). **⚠ AMENDED 2026-09-20:** this read "Three empty timelines render as three different sentences"; the narrowing sentence was deleted (owner ruling, item 10), so a filter-emptied chart and an empty one are now the SAME sentence — the naming is what survives the distinction, and the window miss is still its own arm. See 11.61 for the measured collapse. **⚠ AMENDED 2026-10-03 (Workflow and Timeline graphs Part 1 T9, TV-9):** the window-miss arm (`TIMELINE_OUT_OF_WINDOW_COPY`) is retired with the window, so there is one empty sentence and the legend assertion stays; a view that shows no bar while bars exist elsewhere says "Nothing in view", with two jumps to the nearest bar on either side (Part 1 T11, 29.108).
 - **11.76** ✅ The side list renders only when it has entries, under the heading the model chose — (`timeline-view.test.tsx`)
 - **11.77** ✅ All FIVE side-list reasons render, each saying which one it is — (`timeline-view.test.tsx`)
 - **11.78** ✅ A claim still in transit says so, and a settled one does not — (`timeline-view.test.tsx`)
-- **11.79** ✅ A bar occupies exactly the columns it was claimed for, and names which end the window cut off — (`timeline-view.test.tsx`)
+- **11.79** 🚫 RETIRED by Workflow and Timeline graphs Part 1 T9 (no column occupancy; a bar is placed by a start day and a length in days; replaced by 29.097): A bar occupies exactly the columns it was claimed for, and names which end the window cut off — (`timeline-view.test.tsx`)
 - **11.80** ✅ Custom date claims sit beside the ticket rather than across the weeks, and still join the hover — (`timeline-view.test.tsx`)
 - **11.81** ✅ Rows group under the epic that owns them, and under "No epic" when none does — (`timeline-view.test.tsx`)
-- **11.82** ✅ The window width shown is the model's own, stated once — (`timeline-view.test.tsx`)
+- **11.82** 🚫 RETIRED by Workflow and Timeline graphs Part 1 T9 (there is no window width; replaced by 29.097): The window width shown is the model's own, stated once — (`timeline-view.test.tsx`)
 - **11.159** ✅ A workspace's own rank-1 type heads the timeline lane too, and is kept out of the side list — (`timeline-view.test.tsx`)
 - **11.223** ✅ E4-28 (batch B15), the timeline's own half of 11.222: a bar's date span is linked as an `aria-describedby` DESCRIPTION, not folded into its accessible NAME — the name stays exactly the ticket title, and the linked description is the same string the `title` attribute already carried, composed from the model's own `barProvenance`, never hand-typed — (`timeline-view.test.tsx`)
 
 ## Notification formatting & icons (`packages/app-core`)
-- **11.83** ✅ Every notification kind is spoken for by the formatter — a sixth kind would arrive mute — (`format.test.ts`)
+- **11.83** ✅ Every notification kind is spoken for by the formatter — a new kind would arrive mute — (`format.test.ts`)
 - **11.84** ✅ The headline states the claim, attributed — never invented urgency — (`format.test.ts`)
 - **11.85** ✅ PLANTED DEFECT: "since" is the IST day of the instant, not a UTC slice — (`format.test.ts`)
 - **11.86** ✅ The body is the sender's own words, unparaphrased and unredacted — (`format.test.ts`)
-- **11.87** ✅ All five notification kinds reach an icon, and no two kinds reach the same one — (`icons.test.tsx`)
+- **11.87** ✅ All seven notification kinds (the two flow kinds since wtg2 T18) reach an icon, and no two kinds reach the same one — (`icons.test.tsx`)
 
 ## Inbox core components (`packages/app-core`)
 - **11.88** ✅ The unread badge is silent when there is nothing to say, treats its cap as a boundary witnessed on both sides, and carries an accessible name that agrees with itself about the count — an accessible NAME, not merely an attribute nobody must expose — (`unread-badge.test.tsx`)
@@ -250,7 +250,7 @@ it stayed in `apps/web` when the gateway left.*
   `/account` into `AccountMenu`, so the arrays in `app-nav.test.tsx` — not the sentences here — are
   the authority today (without a workspace they are `/workspaces`, `/notes`, `/inbox`); and the new
   link is a prefix match (`/notes/<id>` keeps it current), which is a ROUTE rule and not a link-set
-  one, so it is 18.182's subject rather than this case's. **AMENDED 2026-10-05 (my-work-global T4): My work
+  one, so it is 18.182's subject rather than this case's. **AMENDED 2026-10-05 (drafts T8, spec §12.2): `/w/<id>/drafts` joins right after the My work link in every arm that has a workspace; the no-workspace arm is unchanged.** **AMENDED 2026-10-05 (my-work-global T4): My work
   is ONE global page, so its link in the workspace arms is `/my-work`, no longer `/w/<id>/my-work`.
   The link set is otherwise unchanged, and so is the gate that shows My work only inside a workspace
   (11.171): spec D4 moves the link, it does not lift the owner's gate (planner ruling 20:06).** — (`app-nav.test.tsx`)
@@ -283,7 +283,7 @@ empty scan result would be indistinguishable from a stale or vacuous scanner.
 - **11.178** ✅ CONTROL: both needles match at the declaration site, so an empty scan result means real absence, not a stale needle — (`reporting-scope-guard.test.ts`)
 - **11.179** ✅ CONTROL: every scanned root actually yields source files — a root that silently walked up empty would make its scan vacuous — (`reporting-scope-guard.test.ts`)
 - **11.180** ✅ No source file in any scanned client or server tree speaks the estimation vocabulary (velocity/burndown/forecast) — (`reporting-scope-guard.test.ts`)
-- **11.181** ✅ The notification vocabulary is closed over exactly the five shipped kinds — no room for a computed-urgency kind to creep in unnoticed — (`reporting-scope-guard.test.ts`)
+- **11.181** ✅ The notification vocabulary is closed over exactly the shipped kinds (seven since wtg2 T18) — no room for a computed-urgency kind to creep in unnoticed — (`reporting-scope-guard.test.ts`)
 - **11.182** ✅ No file but `ist-day.ts` writes the IANA zone as a literal — every view imports `IST_TIME_ZONE` instead — (`reporting-scope-guard.test.ts`)
 - **11.183** ✅ No file but `ist-day.ts` re-declares the day shape — everyone imports `IST_DAY_REGEX` instead — (`reporting-scope-guard.test.ts`)
 - **11.184** ✅ The zone string every view actually formats with comes from the domain package, and is the real IANA name — (`reporting-scope-guard.test.ts`)
@@ -314,7 +314,7 @@ global route) and stored in a NEW table (`user_notification_preferences`), never
 `PreferencesDoc`/`user_preferences` — see `packages/domain/src/notification-preferences.ts` for why that
 table's `(user_id, workspace_id)` key and its 30-day sweep-on-revocation make it the wrong home. Muting
 hides a kind from what is READ; it never stops the row from being WRITTEN.*
-- **11.197** ✅ `notificationPreferencesSchema` accepts the empty (everything-on) default and any real subset of the five kinds, refuses an unknown kind, and refuses an unknown top-level key (`.strict()`) — `EMPTY_NOTIFICATION_PREFERENCES` is exactly the empty-list answer — (`packages/domain/test/notification-preferences.test.ts`)
+- **11.197** ✅ `notificationPreferencesSchema` accepts the empty (everything-on) default and any real subset of the kinds, refuses an unknown kind, and refuses an unknown top-level key (`.strict()`) — `EMPTY_NOTIFICATION_PREFERENCES` is exactly the empty-list answer — (`packages/domain/test/notification-preferences.test.ts`)
 - **11.198** ✅ The store answers the empty default for a user with no row, round-trips a written preference, upsert-REPLACES rather than merges on a second write, keeps two users' rows independent, and the database's own `CHECK` refuses a kind outside the five (positive control: a valid kind inserts fine) — (`apps/server/test/notification-preferences/store.test.ts`)
 - **11.199** ✅ `GET`/`PUT /v1/me/notification-preferences`: 401 with no session on both verbs and nothing stored; `GET` answers the empty default for a fresh user; `PUT` then `GET` round-trips and the `PUT` answers what it stored; an unknown kind and an unknown top-level key are both refused `400 {error:'invalid_notification_preferences'}` with nothing partial landed; and one user's write never touches another's row (positive control: the writer's own row did move) — (`apps/server/test/routes/notification-preferences.test.ts`)
 - **11.200** ✅ The read-side filter: `unreadNotificationCount` and `listNotifications` both exclude a muted kind's rows entirely — not merely marking them read — while an unmuted kind's row in the SAME fixture stays visible (the positive control against a query that silently returned nothing at all); an empty muted list changes nothing, the default; and `/v1/me/notifications` and its `/unread-count` sibling actually look the caller's stored preference up and pass it through — the wiring witness that `notifications.test.ts`'s own docblock says a route-registration test alone cannot give, since a store-level pass here is silent about whether the ROUTE ever calls `getNotificationPreferences` at all — (`apps/server/test/notifications/store.test.ts`, `apps/server/test/routes/notifications.test.ts`)
@@ -435,3 +435,8 @@ expected list is also what deleting the links would produce.
 - ✅ **11.243 — a claim made by a person the roster omits (a guest, for a member) is attributed on the project calendar/timeline by the names-only read, not the raw id.** (`apps/web/test/project-calendar-timeline.test.tsx`)
 - ✅ **11.244 — the ticket sheet names the people the roster omits on claims and the assignee from the names-only read; the roster keeps priority.** (`packages/app-core/test/views/ticket-sheet.test.tsx`)
 
+
+## My work in the corner, before Notes (task C, 2026-12-11) — block `11.250`–`11.259`
+
+- ✅ **11.250 — My work sits in the top bar's corner immediately before Notes, shown whenever signed in (with or without a workspace), and the left link group holds no My work.** Kills: nav link still in the left group. (`app-nav.test.tsx`; 11.171, 11.185 and 13.425/13.426/13.429 amended to match)
+- ✅ **11.251 — the phone bottom bar's default is Board, My work, Notes, Inbox, More: My work is next to Notes and the bar keeps its other items;** at that width the corner draws no second My work (23.044 amended). (`bottom-bar.test.tsx`)

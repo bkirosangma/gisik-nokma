@@ -27,7 +27,7 @@ const SAMPLES: Record<string, unknown> = {
   'ticket.ranked': { rank: 'a1' },
   'ticket.closed': {},
   'ticket.reopened': {},
-  'ticket.deleted': {},
+  'ticket.deleted': {}, 'ticket.published': {}, 'ticket.discarded': {}, 'ticket.decided': { outcome: 'Yes', from: null }, // the last three from WG (drafts, decisions)
   'ticket.restored': {},
   'comment.added': { body: {} },
   'comment.edited': { commentId: 'c1', body: {} },

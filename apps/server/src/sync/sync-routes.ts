@@ -1,18 +1,20 @@
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
-import type { LedgerEvent, TicketState, WorkspaceRole } from '@gisik-nokma/domain';
+import { TICKET_FOLD_VERSION, type LedgerEvent, type TicketState, type WorkspaceRole } from '@gisik-nokma/domain';
 import { resolveEffectiveRole } from '../permissions/effective-role.js';
 import { listVisibleTickets } from '../visibility/visible-tickets.js';
-import { canSee } from '../visibility/can-see.js';
-import { targetSight, withholdEvent, withholdLinks, type TargetSight } from '../visibility/withhold-link-targets.js';
+import { canOpen, noteEventVisibleTo } from '../visibility/can-open.js';
+import { targetSight, withholdEvent, withholdState, type TargetSight } from '../visibility/withhold-link-targets.js';
 import { readEntityEvents, rowToEnvelope, type EventRow } from '../ledger/event-store.js';
 import { readLatestSnapshot, type SnapshotProvenance } from '../ledger/snapshot-store.js';
+import { bootRestate } from './snapshot-writer.js';
 import { readStreamSeq } from './stream-seq.js';
 import type { ClientIngest } from '../ingest/ingest-service.js';
 import type { ServerAppend } from '../routes/invites.js';
 import { MAX_BATCH_SIZE } from '../routes/events.js';
 import { toEventView, type LedgerEventView, type LedgerRow } from '../routes/tickets.js';
 import { listNotes } from '../read/notes.js';
+import { listMyDrafts } from '../read/drafts.js';
 import { createSyncService } from './sync-service.js';
 import { registerReconcileRoute } from './reconcile-route.js';
 
@@ -31,12 +33,12 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * **This list plus `TICKET_EVENT_TYPES` must equal the registry's whole
  * `entityKind: 'ticket'` set**, or "snapshot + tail ≡ full replay" is false for
  * any ticket whose stream carries the missing type below its snapshot seq. The
- * registry binds TWENTY-TWO types to that kind (`vocabulary.ts`; twenty until the
- * typed-link pair, eighteen until MCP-everything T2 registered `comment.edited` and
+ * registry binds TWENTY-FIVE types to that kind (`vocabulary.ts`; twenty-four until
+ * `ticket.decided` (wtg2 T5), twenty-two until the draft pair (drafts T1), twenty until the typed-link pair, eighteen until MCP-everything T2 registered `comment.edited` and
  * `comment.deleted` against both ticket and note; the three `purge.*` types name
  * `ticket` among four kinds but are the purge pass's, not a ticket stream's, and
  * are outside this count);
- * `TICKET_EVENT_TYPES` is seventeen of them, and the five it omits —
+ * `TICKET_EVENT_TYPES` is twenty of them, and the five it omits —
  * `visibility.set`, `claim.contested`, `claim.contested_resolved`,
  * `comment.edited`, `comment.deleted` — are exactly the five below that are not
  * also folded. `comment.added` and `attachment.added` appear in both lists on
@@ -45,19 +47,19 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * `comment.added` does (a replica's thread must show the edited text and the
  * deletion), so they travel in full below the cut too (case 26.057).
  *
- * **The pair has moved five times, and both numbers moved together every time but one** (18/15 → 20/15 moved only the first: the two comment events are backfilled, not folded),
+ * **The pair has moved seven times, and both numbers moved together every time but one** (18/15 → 20/15 moved only the first: the two comment events are backfilled, not folded),
  * which is why the arithmetic is restated here rather than left to be
  * re-derived: a reader who trusted an old pair would compute the wrong total for
  * the list below and conclude a type was missing. Measured at each commit, not
  * recalled: thirteen and ten before `253436d0`; fifteen and twelve at `253436d0`
  * (Task 2, the closed flag); sixteen and thirteen at `b26d9cd6` (Task 1,
  * `ticket.ranked`); **eighteen and fifteen at `18d7e391`** (the deleted/restored
- * pair); twenty and fifteen with MCP-everything T2 (the two comment events); **twenty-two and seventeen with typed-links T1** (the link pair, which FOLDS into `TicketState.links` and rides the snapshot, so it is deliberately NOT backfilled below), which is the pair at HEAD. The numbers in the paragraph above are
+ * pair); twenty and fifteen with MCP-everything T2 (the two comment events); twenty-two and seventeen with typed-links T1 (the link pair, which FOLDS into `TicketState.links` and rides the snapshot, so it is deliberately NOT backfilled below); twenty-four and nineteen with drafts T1 (the draft pair, which FOLDS into `TicketState.draft` and rides the snapshot, so it is deliberately NOT backfilled below); **twenty-five and twenty with wtg2 T5** (`ticket.decided`, which FOLDS into `outcome` and `passes`, so it is deliberately NOT backfilled), which is the pair at HEAD. The numbers in the paragraph above are
  * that last pair; the earlier pair stood stale from `18d7e391` until it was
  * corrected. Re-derive them by parsing `vocabulary.ts`'s
  * `domainRegistry.register` blocks for `entityKind: 'ticket'` and by reading
  * `TICKET_EVENT_TYPES`, not by trusting this sentence — the union it describes
- * was checked the same way (twenty-two, empty symmetric difference) and is what
+ * was checked the same way (twenty-five, empty symmetric difference) and is what
  * makes the pair load-bearing.
  *
  * The closed flag's two events (backlog/closed spec §1.2, 2026-09-17) —
@@ -88,7 +90,7 @@ import { registerReconcileRoute } from './reconcile-route.js';
  * this comment and by arithmetic done once, and nothing failed while the pair
  * above went stale by two. It is now held by a check as well: the census
  * `apps/server/test/census/ticket-vocabulary-census.test.ts` (27.004) fails when
- * a ticket-entity type is in neither list. The list itself stays hand-written,
+ * a ticket-entity type is in neither list (extended by 28.005 for the draft pair). The list itself stays hand-written,
  * for 12.94's reason: deriving it from the registry would make 12.94's
  * hardcoded literals and this constant shrink together, which is the property
  * that check exists to deny. Owner: whoever registers the next ticket-entity
@@ -103,6 +105,25 @@ export const BOOTSTRAP_BACKFILL_TYPES = [
   'claim.contested',
   'claim.contested_resolved',
 ] as const;
+
+/** The 503 body both bootstrap routes send for `SnapshotRestatePending`. */
+export const SNAPSHOT_RESTATE_PENDING = 'snapshot_restate_pending';
+
+/**
+ * Thrown by `bootstrapTicket`: a ticket's stored snapshot was written by an older fold and this process's boot
+ * restate pass has not settled yet, or the row was created after that pass read its due set (`bootRestate` in
+ * `snapshot-writer.ts`; wtg2 fold-version bootstrap, ruling D, and overlap, ruling E).
+ * Both bootstrap routes answer it with a 503, never the 404: the client's transport maps only a 404 to
+ * `TicketPullNotFound`, which drops an owed pull, and any other failure leaves the pull owed for the next catch-up
+ * (`http-transport.ts`, `bootstrapTicket`). Any OTHER error in those routes still reaches the app's error handler
+ * (a 500 and an alert; 29.405).
+ */
+export class SnapshotRestatePending extends Error {
+  constructor(readonly ticketId: string) {
+    super(`ticket ${ticketId}: its snapshot awaits the boot restate pass`);
+    this.name = 'SnapshotRestatePending';
+  }
+}
 
 export type BootstrapTicket = {
   ticketId: string;
@@ -202,11 +223,42 @@ export type BootstrapResponse = {
  *
  * **The payload is per viewer** (typed-links T4b, spec A §2.4): `sees` is the
  * caller's `targetSight`, and a link whose target that viewer cannot see is
- * withheld from the snapshot's `state.links` (`withholdLinks`) and from every
- * event, the backfilled contests included (`withholdEvent`).
+ * withheld from the snapshot's `state.links` and from every event, the
+ * backfilled contests included (`withholdEvent`). A flow cause naming a ticket
+ * that viewer cannot see is served with that ticket and its person nulled, on
+ * the snapshot's `closed.cause` (`withholdState`) and on every event that
+ * carries one (wtg-flow-cause-withhold).
+ *
+ * **A snapshot from an older fold waits for the boot restate pass** (wtg2
+ * fold-version bootstrap, planner ruling D of 2026-10-05). A row whose
+ * `foldVersion` is below `TICKET_FOLD_VERSION` lacks members the current fold
+ * derives, and a device that loads it as its baseline keeps it: at local schema 5
+ * it owes no further pull, and a `null` snapshot would not help it either,
+ * because the replica resumes from its OWN stored baseline when none arrives.
+ * So until this process's boot pass has settled (`bootRestate.complete`) such a
+ * row throws `SnapshotRestatePending`, which both routes answer with a 503 and
+ * the client's drain keeps owed; nothing is written on this read. After the pass
+ * a row created later than `bootRestate.dueAt` (the database clock the pass read
+ * before its due query) is refused the same way: the pass never saw it, because
+ * an old instance wrote it during a rolling deploy (wtg2 fold-version overlap,
+ * planner ruling E), and the next interval pass restates it. A row created at or
+ * before `dueAt` is a restate that failed: it is served as stored and named on
+ * `bootRestate.warn`. A ticket with no snapshot, or one whose row is at the
+ * current fold or from a later one, is served as before.
  */
 export async function bootstrapTicket(client: PoolClient, ticketId: string, sees: TargetSight): Promise<BootstrapTicket> {
   const snapshot = await readLatestSnapshot(client, 'ticket', ticketId);
+  // wtg2 fold-version bootstrap (planner ruling D, 2026-10-05): a row written by an older fold lacks members the
+  // current fold derives (work periods since T9). Until the boot restate pass has settled it is refused, retryably, so
+  // the client's pull stays owed and lands on the restated row, and so is one created after the pass read its due set
+  // (an old instance's write, ruling E). Otherwise it is a restate that failed, and it is served as stored, with a
+  // warning, rather than leaving the ticket unreadable.
+  if (snapshot !== null && snapshot.foldVersion < TICKET_FOLD_VERSION) {
+    if (!bootRestate.complete || (bootRestate.dueAt !== null && snapshot.createdAt > bootRestate.dueAt)) throw new SnapshotRestatePending(ticketId);
+    bootRestate.warn(
+      `bootstrap: ticket ${ticketId} is served a snapshot from fold ${snapshot.foldVersion} (current ${TICKET_FOLD_VERSION}): its restate failed`,
+    );
+  }
   const all = await readEntityEvents(client, 'ticket', ticketId);
   const snapSeq = snapshot?.seq ?? 0;
   const backfill: readonly string[] = BOOTSTRAP_BACKFILL_TYPES;
@@ -224,7 +276,7 @@ export async function bootstrapTicket(client: PoolClient, ticketId: string, sees
           // a wrong state downstream, never here.
           {
             seq: snapshot.seq,
-            state: await withholdLinks(snapshot.state as unknown as TicketState, sees),
+            state: await withholdState(snapshot.state as unknown as TicketState, sees),
             // Passed through as read. The server does not recompute it here and
             // could not: the events it was read from are, by definition, below
             // this snapshot's seq and are exactly what this payload omits.
@@ -303,9 +355,11 @@ export type SyncRouteDeps = {
  * the rig call one function, and there is nothing to drift.
  *
  * **The admission checks are NOT in here, deliberately**, and the split is not
- * arbitrary: `resolveEffectiveRole`'s 403 and `canSee`'s 404 are HTTP answers
+ * arbitrary: `resolveEffectiveRole`'s 403 and `canOpen`'s 404 are HTTP answers
  * with reply bodies, and a caller that is not a route has no reply to send. The
- * rig asks `canSee` itself, on the same pool, so the harness does not become a
+ * rig asks `canSee` itself, on the same pool (the route's gate is `canOpen` since drafts T4, which also
+ * admits the caller's own draft; the rig seeds no drafts, so on every world it builds the two agree, and a
+ * narrower gate cannot admit what the product refuses), so the harness does not become a
  * door with a weaker gate than the product's — which is the failure mode
  * `ingestBatch` versus `ingestClientBatch` already cost this rig one finding.
  */
@@ -375,7 +429,7 @@ export function registerSyncRoutes(
    * The membership 403 stays, and is not an exception: `resolveEffectiveRole`
    * answers about the CALLER, not about the ticket, so a stranger learns only
    * that they are a stranger — the same answer `/v1/sync/bootstrap` and
-   * `/v1/sync/reconcile` give, and they give it before `canSee` is ever asked.
+   * `/v1/sync/reconcile` give, and they give it before `canOpen` is ever asked.
    *
    * ## Definitions are shipped WHOLE, deliberately, and it is not laziness
    *
@@ -440,7 +494,9 @@ export function registerSyncRoutes(
           await client.query('ROLLBACK');
           return await reply.code(403).send({ error: 'not_a_member' });
         }
-        if (!(await canSee(client, userId, ticketId))) {
+        // `canOpen` (drafts G3): the author's other devices pull their own draft here; for everyone else a
+        // draft is the not-found answer below, byte-identical to an id that never existed.
+        if (!(await canOpen(client, userId, ticketId))) {
           await client.query('ROLLBACK');
           // See the docblock: this is the answer for "never existed" too.
           return await reply.code(404).send({ error: 'not_found' });
@@ -450,6 +506,8 @@ export function registerSyncRoutes(
         return body;
       } catch (err) {
         await client.query('ROLLBACK');
+        // Answered here, not thrown: the app's error handler turns every 5xx into a 500 and an alert.
+        if (err instanceof SnapshotRestatePending) return await reply.code(503).send({ error: SNAPSHOT_RESTATE_PENDING });
         throw err;
       } finally {
         client.release();
@@ -510,6 +568,12 @@ export function registerSyncRoutes(
         for (const row of visible) {
           tickets.push(await bootstrapTicket(client, row.ticket_id as string, sees));
         }
+        // The author's own drafts ride on the same snapshot (drafts spec G4): `listVisibleTickets` cannot name them (the
+        // predicate is closed for the author too), so the author's other devices get them here. They are the caller's
+        // alone, so nothing here can name another person's draft.
+        for (const draft of await listMyDrafts(client, userId, workspaceId)) {
+          tickets.push(await bootstrapTicket(client, draft.ticketId, sees));
+        }
         // The notes this caller may read, in ONE query rather than a per-note
         // pull: `listNotes` answers the readable (non-deleted) set through
         // `visibleNotesWhere`, and the deleted set through the same function
@@ -526,7 +590,7 @@ export function registerSyncRoutes(
         const readableNotes = await listNotes(client, eff, userId, workspaceId);
         const deletedNotes = await listNotes(client, eff, userId, workspaceId, { deleted: true });
         const noteIds = [...readableNotes, ...deletedNotes].map((n) => n.noteId);
-        const noteRows =
+        const noteLedger =
           noteIds.length === 0
             ? []
             : (
@@ -539,6 +603,12 @@ export function registerSyncRoutes(
                   [noteIds],
                 )
               ).rows;
+        // The notes tail drops a `note.attached` / `note.detached` naming another person's draft (drafts R66)
+        // or an erased draft (planner ruling 2026-10-04, follow-up).
+        const noteRows: LedgerRow[] = [];
+        for (const row of noteLedger) {
+          if (await noteEventVisibleTo(client, userId, row)) noteRows.push(row);
+        }
         const notes = { events: noteRows.map(toEventView) };
         await client.query('COMMIT');
         const me: BootstrapMe = {
@@ -558,6 +628,8 @@ export function registerSyncRoutes(
           // The original error is the one worth throwing; a failed ROLLBACK
           // (e.g. the connection already died) must not mask it.
         }
+        // One stale ticket refuses the whole cut (ruling D): a partial bootstrap is not a consistent one.
+        if (err instanceof SnapshotRestatePending) return await reply.code(503).send({ error: SNAPSHOT_RESTATE_PENDING });
         throw err;
       } finally {
         client.release();

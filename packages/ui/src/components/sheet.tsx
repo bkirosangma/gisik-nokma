@@ -11,7 +11,7 @@ export type SheetProps = {
    * `Full screen` toggle is the only one today.
    *
    * Optional so that no existing caller changes: `Sheet` has exactly ONE product
-   * caller (`ticket-sheet.tsx`, three renders) plus one test, measured rather
+   * caller (`ticket-sheet.tsx`, three renders) plus its tests, measured rather
    * than assumed before adding a prop to a shared component.
    */
   headerActions?: ReactNode;
@@ -23,9 +23,15 @@ export type SheetProps = {
    * "full screen" that is not: the SCRIM goes opaque (`--surface`, so the page
    * is covered rather than dimmed), the PANEL fills the viewport with no radius
    * and no slide, and the BODY becomes a centred column. The body's cap is the
-   * prototype's own 860px.
+   * prototype's own 860px (with `wide`, the Graph tab, there is no cap).
    */
   full?: boolean;
+  /**
+   * The wide panel of the Graph tab (Workflow and Timeline graphs, Part 3 SH-2): `min(1240px, 94vw)` instead of
+   * `min(40rem, 94vw)`, because a flow with branches and note blocks does not fit 640 px. Independent of `full`, which still
+   * fills the viewport (and, with `wide`, drops the body's 53.75rem cap). Optional so every other caller is unchanged.
+   */
+  wide?: boolean;
   /**
    * Replaces the `<h2>` heading with a caller-supplied node — the ticket
    * sheet's editable title and the location breadcrumb above it.
@@ -67,6 +73,7 @@ export function Sheet({
   headerActions,
   titleSlot,
   full = false,
+  wide = false,
 }: SheetProps) {
   const panelRef = useRef<HTMLElement | null>(null);
 
@@ -128,7 +135,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={full ? 'gn-sheet gn-sheet--full' : 'gn-sheet'}
+        className={['gn-sheet', full ? 'gn-sheet--full' : '', wide ? 'gn-sheet--wide' : ''].filter((c) => c !== '').join(' ')}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="gn-sheet__header">
@@ -138,7 +145,7 @@ export function Sheet({
             ×
           </button>
         </header>
-        <div className={full ? 'gn-sheet__body gn-sheet__body--full' : 'gn-sheet__body'}>{children}</div>
+        <div className={['gn-sheet__body', full ? 'gn-sheet__body--full' : '', wide ? 'gn-sheet__body--wide' : ''].filter((c) => c !== '').join(' ')}>{children}</div>
       </section>
       </FocusScope>
     </div>

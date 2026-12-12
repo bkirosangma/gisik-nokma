@@ -209,7 +209,7 @@ describe('21.025 Edit bottom bar', () => {
     await waitFor(() => expect(items()).toEqual(['Board', 'My work', 'Notes', 'Inbox', 'More']));
   });
 
-  it('21.025 the last slot can be removed (an empty bar is just More) and every nine destinations are offered between the two lists', async () => {
+  it('21.025 the last slot can be removed (an empty bar is just More) and all ten destinations are offered between the two lists', async () => {
     const user = userEvent.setup();
     rememberBottomBar(U, ['notes']);
     render(bar());
@@ -225,7 +225,8 @@ describe('21.025 Edit bottom bar', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Edit bottom bar' }));
     const reopened = await screen.findByRole('dialog', { name: 'Edit bottom bar' });
     const offered = within(reopened).getAllByRole('button', { name: /^Add / });
-    expect(offered).toHaveLength(9);
+    // Ten since Drafts joined the catalogue (drafts T8 FIX 1, 28.198).
+    expect(offered).toHaveLength(10);
   });
 });
 
@@ -236,7 +237,7 @@ describe('21.026 More lists what the bar does not carry', () => {
     await user.click(within(phoneNav()).getByRole('button', { name: 'More' }));
     const more = await screen.findByRole('dialog', { name: 'More' });
     const links = within(more).getAllByRole('link').map((a) => a.textContent);
-    expect(links).toEqual(['List', 'Calendar', 'Timeline', 'Backlog', 'Members', 'Settings', 'Account', 'Help']);
+    expect(links).toEqual(['List', 'Calendar', 'Timeline', 'Backlog', 'Drafts', 'Members', 'Settings', 'Account', 'Help']);
     expect(within(more).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(`/settings?workspaceId=${WS}`);
     expect(within(more).getByRole('link', { name: 'Account' }).getAttribute('href')).toBe('/account');
     expect(within(more).getByRole('button', { name: 'Edit bottom bar' })).toBeTruthy();
@@ -442,8 +443,16 @@ describe('21.033 the script and the stylesheet name the same phone width', () =>
   });
 });
 
+describe('11.251 the phone bottom bar carries My work next to Notes and keeps its other items', () => {
+  it('11.251 the default bar is Board, My work, Notes, Inbox, More: My work is immediately before Notes', async () => {
+    render(bar());
+    await waitFor(() => expect(items()).toContain('My work'));
+    expect(items()).toEqual(['Board', 'My work', 'Notes', 'Inbox', 'More']);
+  });
+});
+
 // Keep the destinations type exercised so a renamed id fails typecheck here, not only in the store.
-const _all: readonly BarDestination[] = ['board', 'my-work', 'notes', 'inbox', 'list', 'calendar', 'timeline', 'backlog', 'members'];
+const _all: readonly BarDestination[] = ['board', 'my-work', 'notes', 'inbox', 'list', 'calendar', 'timeline', 'backlog', 'drafts', 'members'];
 void _all;
 void fireEvent;
 
@@ -501,21 +510,21 @@ describe('23.044 the top nav and the bar light My work and Members the same way'
   const topLink = (name: string): HTMLElement =>
     screen.getAllByRole('link', { name }).find((a) => !phoneNav().contains(a)) as HTMLElement;
 
-  it('23.044 /my-work/x lights My work in BOTH, /w/<id>/members/x lights Members in the top nav; a lookalike lights neither; /w/<id> lights nothing in the bar', async () => {
+  it('23.044 /my-work/x lights My work in the bar (the top nav carries it only above the bar width, 11.250), /w/<id>/members/x lights Members in the top nav; a lookalike lights neither; /w/<id> lights nothing in the bar', async () => {
     await renderBoth('/my-work/x');
-    expect(lit(topLink('My work'))).toBe(true);
+    // My work moved to the corner beside Notes (2026-12-11), which the bar replaces at phone width: ONE My work link, the bar's.
+    expect(screen.getAllByRole('link', { name: 'My work' })).toHaveLength(1);
     expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(true);
     expect(lit(topLink('Members'))).toBe(false);
 
     cleanup();
     await renderBoth(`/w/${WS}/members/x`);
     expect(lit(topLink('Members'))).toBe(true);
-    expect(lit(topLink('My work'))).toBe(false);
+    expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(false);
 
     // CONTROL (same `it`): a lookalike segment lights neither surface …
     cleanup();
     await renderBoth('/my-workshop');
-    expect(lit(topLink('My work'))).toBe(false);
     expect(lit(within(phoneNav()).getByRole('link', { name: 'My work' }))).toBe(false);
     cleanup();
     await renderBoth(`/w/${WS}/membersx`);
@@ -605,5 +614,43 @@ describe('23.286 the bar with no user id (the session never loaded) remembers no
     );
     await user.click(within(phoneNav()).getByRole('link', { name: 'Board' }));
     expect(window.localStorage.length).toBeGreaterThan(0);
+  });
+});
+
+describe('28.198 below 1025 px Drafts is reached from More (drafts T8 FIX 1; planner ruled B 09:11)', () => {
+  it('28.198 More lists Drafts, linking to /w/<ws>/drafts, and tapping it closes More; CONTROL: the default slots are unchanged', async () => {
+    const user = userEvent.setup();
+    render(bar());
+    // CONTROL — the default bar is byte-identical: Drafts is offered by More, never slotted by default.
+    await waitFor(() => expect(items()).toEqual(['Board', 'My work', 'Notes', 'Inbox', 'More']));
+    await user.click(within(phoneNav()).getByRole('button', { name: 'More' }));
+    const more = await screen.findByRole('dialog', { name: 'More' });
+    const drafts = within(more).getByRole('link', { name: 'Drafts' });
+    expect(drafts.getAttribute('href')).toBe(`/w/${WS}/drafts`);
+    // The Sheet's panel stops a click's propagation (`sheet.tsx`), so the document-level swallow never sees this one.
+    drafts.addEventListener('click', (event) => event.preventDefault());
+    await user.click(drafts);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull());
+  });
+
+  it('28.198 a bar that pins Drafts draws it as a slot, current on /w/<ws>/drafts', async () => {
+    rememberBottomBar(U, ['drafts', 'notes']);
+    render(bar({ pathname: `/w/${WS}/drafts` }));
+    await waitFor(() => expect(items()).toEqual(['Drafts', 'Notes', 'More']));
+    const slot = within(phoneNav()).getByRole('link', { name: 'Drafts' });
+    expect(slot.getAttribute('href')).toBe(`/w/${WS}/drafts`);
+    expect(slot.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('28.198 at desktop width there is no bar and the top bar still carries the Drafts link', async () => {
+    stubPhoneViewport(false);
+    render(
+      <Providers services={stubServices({ getMyWorkspaces: async () => [] }, { notifications: { unreadCount: async () => 0 } })}>
+        <AppNav workspaceId={WS} />
+      </Providers>,
+    );
+    const link = await screen.findByRole('link', { name: 'Drafts' });
+    expect(link.getAttribute('href')).toBe(`/w/${WS}/drafts`);
+    expect(screen.queryByRole('navigation', { name: 'Phone' })).toBeNull();
   });
 });

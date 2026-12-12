@@ -8,7 +8,8 @@ import { createClientStateCache } from '../../src/cache.js';
 import { formatDate } from '../../src/provenance.js';
 import { ServingGapError, SERVING_GAPS } from '../../src/online/mappers.js';
 import type { AttachmentListEntry } from '../../src/views/attachment-list.js';
-import type { EditorSlotComponent, KnowledgeGraphSlotComponent } from '../../src/views/editor-slot.js';
+import type { EditorSlotComponent } from '../../src/views/editor-slot.js';
+import type { GraphSlotComponent, GraphSlotProps } from '../../src/views/graph-slots.js';
 import type { ListRow, TicketHistoryEvent, TicketRead, TicketVisibility } from '../../src/view-types.js';
 import { HISTORY_PAGE_LIMIT, TicketSheet } from '../../src/views/ticket-sheet.js';
 import { DELETE_NOTE, unansweredLine } from '../../src/trash/copy.js';
@@ -2896,7 +2897,7 @@ describe('the `Subtask of {parent}` chip', () => {
  * run's, which is part of this task rather than an extra.
  */
 describe('sheet prototype parity', () => {
-  it('16.81 / 27.341 the sections are ONE segmented control — the tablist roles kept, and a NAME it never had; a fourth tab, Knowledge Graph, when the host mounts the graph slot', async () => {
+  it('16.81 / 27.341 / 29.256 the sections are ONE segmented control — the tablist roles kept, and a NAME it never had; a fourth tab, Graph, when the host mounts a graph view', async () => {
     const read = ticketRead();
     renderSheet(read, sheetSource(read, [], []));
     await settled();
@@ -2928,21 +2929,29 @@ describe('sheet prototype parity', () => {
     await userEvent.click(within(tablist).getByRole('tab', { name: 'History' }));
     expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('History');
 
-    // The second mount: the same sheet WITH the graph slot draws four tabs, the fourth `Knowledge Graph` (27.341).
+    // The second mount: the same sheet WITH the graph slot draws four tabs, the fourth `Graph` (27.341; renamed from
+    // `Knowledge Graph` by WTG3 T6 / 29.256, because the tab now holds more than one view).
     cleanup();
     renderSheet(read, sheetSource(read, [], []), { knowledgeGraphSlot: () => <p>graph here</p> });
     await settled();
     const withSlot = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
-    expect(withSlot.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Knowledge Graph']);
+    expect(withSlot.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Graph']);
+
+    // 29.256: the same sheet with only a WORKFLOW view mounted has the same fourth tab (16.81 counts both mounts)
+    cleanup();
+    renderSheet(read, sheetSource(read, [], []), { workflowGraphSlot: () => <p>flow here</p> });
+    await settled();
+    const withGraph = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
+    expect(withGraph.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments', 'Graph']);
   });
 
-  it('27.341 the Knowledge Graph tab renders the slot with the sheet\'s workspace and ticket, and its onShowLinks returns to Details; control: no slot, no tab and no Knowledge Graph anywhere', async () => {
+  it('27.341 the Graph tab (Knowledge view alone) renders the slot with the sheet\'s workspace and ticket, and its onShowLinks returns to Details; control: no slot, no tab and no Knowledge Graph anywhere', async () => {
     const read = ticketRead();
-    const seen: Parameters<KnowledgeGraphSlotComponent>[0][] = [];
-    const Slot: KnowledgeGraphSlotComponent = (props) => {
+    const seen: GraphSlotProps[] = [];
+    const Slot: GraphSlotComponent = (props) => {
       seen.push(props);
       return (
-        <button type="button" onClick={props.onShowLinks}>
+        <button type="button" onClick={() => props.onShowLinks()}>
           graph slot: show links
         </button>
       );
@@ -2953,8 +2962,8 @@ describe('sheet prototype parity', () => {
     const tablist = screen.getByRole('tablist', { name: 'Ticket sections' });
     expect(screen.queryByRole('button', { name: 'graph slot: show links' })).toBeNull();
 
-    await userEvent.click(within(tablist).getByRole('tab', { name: 'Knowledge Graph' }));
-    expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Knowledge Graph');
+    await userEvent.click(within(tablist).getByRole('tab', { name: 'Graph' }));
+    expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Graph');
     // Inside the sheet's graph region, the branch's own wrapper (no rule sizes it; the panel's `.gn-kg-panel` rules do).
     expect(screen.getByRole('button', { name: 'graph slot: show links' }).closest('.gn-ticket-sheet__graph')).not.toBeNull();
     expect(seen.at(-1)).toEqual(expect.objectContaining({ workspaceId: WS, ticketId: TICKET }));
@@ -2970,23 +2979,23 @@ describe('sheet prototype parity', () => {
     expect(within(tablist).getByRole('tab', { selected: true })).toHaveTextContent('Attachments');
     expect(screen.queryByRole('button', { name: 'graph slot: show links' })).toBeNull();
 
-    // CONTROL, same it: with no slot the options are EXACTLY the three, and nothing on the screen reads Knowledge Graph.
+    // CONTROL, same it: with no slot the options are EXACTLY the three, and no tab reads Graph.
     cleanup();
     renderSheet(read, sheetSource(read, [], []));
     await settled();
     const plain = within(screen.getByRole('tablist', { name: 'Ticket sections' })).getAllByRole('tab');
     expect(plain.map((t) => t.textContent)).toEqual(['Details', 'History', 'Attachments']);
-    expect(screen.queryByText('Knowledge Graph')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Graph' })).toBeNull();
   });
 
   it('27.685 the sections wear the sheet\'s own track (one-line labels, a phone scroller) with the fade, and a chosen tab past the end scrolls the TRACK back into view', async () => {
-    // jsdom lays nothing out: the tablist is the port [0, 300] and Knowledge Graph's box [280, 420] runs past its end, so
+    // jsdom lays nothing out: the tablist is the port [0, 300] and Graph's box [280, 420] runs past its end, so
     // only `keepSelectedInView` can call the track's `scrollTo` (no scroll-padding in jsdom: the bare port). 27.684 pins the
     // arithmetic, 27.683 the real tap in Chromium.
     const scrollTo = vi.fn();
     (HTMLElement.prototype as unknown as { scrollTo: unknown }).scrollTo = scrollTo;
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const [left, right] = this.getAttribute('role') === 'tablist' ? [0, 300] : this.textContent === 'Knowledge Graph' ? [280, 420] : [0, 60];
+      const [left, right] = this.getAttribute('role') === 'tablist' ? [0, 300] : this.textContent === 'Graph' ? [280, 420] : [0, 60];
       return { left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) } as DOMRect;
     });
     try {
@@ -2996,7 +3005,7 @@ describe('sheet prototype parity', () => {
       const tablist = screen.getByRole('tablist', { name: 'Ticket sections' });
       expect(tablist.className.split(' ')).toEqual(['gn-segmented', 'gn-ticket-sheet__sections', 'gn-scroll-fade']);
       expect(scrollTo).not.toHaveBeenCalled(); // CONTROL, same it: Details is inside the port
-      await userEvent.click(within(tablist).getByRole('tab', { name: 'Knowledge Graph' }));
+      await userEvent.click(within(tablist).getByRole('tab', { name: 'Graph' }));
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(scrollTo.mock.contexts[0]).toBe(tablist);
       expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 120 }));
@@ -3188,6 +3197,7 @@ describe('sheet prototype parity — the details body order and chrome', () => {
       'field-priority',
       'field-due',
       'field-start',
+      'field-estimate',
       'field-type',
       'field-visibility',
       'sheet-subtasks',
@@ -3277,7 +3287,7 @@ describe('sheet prototype parity — the details body order and chrome', () => {
    * exists because **every other case in the file is green over the defect it
    * catches.**
    *
-   * ⚠ **THE HOLE, MEASURED.** The fixed rows take literal indices 0–6, and the
+   * ⚠ **THE HOLE, MEASURED.** The fixed rows take literal indices 0–6 (0–7 since wtg2 T4's Estimate row), and the
    * generic custom-field loop takes `FIXED_FIELD_ROWS + rowIndex` — a constant
    * whose whole purpose is to CONTINUE the alternation past the fixed rows
    * instead of restarting it at zero, which would put two tinted rows side by
@@ -3311,8 +3321,8 @@ describe('sheet prototype parity — the details body order and chrome', () => {
             serverTime: '2026-08-18T08:00:00.000Z',
           },
           // A field the loop does NOT exclude, so `rowIndex` really runs. Its
-          // name is arbitrary: what matters is that it is not one of the seven
-          // fixed rows' ids nor one of the loop's four exclusions.
+          // name is arbitrary: what matters is that it is not one of the eight
+          // fixed rows' ids nor one of the loop's exclusions.
           counterparty: {
             value: 'Anselma Marak',
             actorId: 'user_kiro',
@@ -3331,7 +3341,7 @@ describe('sheet prototype parity — the details body order and chrome', () => {
     // seam to read, and every assertion below would be about the fixed rows
     // only — which is exactly how the constant went unconstrained.
     expect(screen.getByTestId('field-counterparty')).toBeInTheDocument();
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
 
     // (1) The grid alternates END TO END, loop rows included.
     rows.forEach((row, index) => {
@@ -3340,16 +3350,16 @@ describe('sheet prototype parity — the details body order and chrome', () => {
       );
     });
     // (2) AND THE SEAM ITSELF, named rather than left to the loop above: the last
-    // FIXED row (Visibility, index 6) is untinted and the first LOOP row is
-    // tinted. This is the pair a stale `FIXED_FIELD_ROWS` collapses, and it is
+    // FIXED row (Visibility, index 7 since wtg2 T4's Estimate row) is tinted and
+    // the first LOOP row is untinted. This is the pair a stale `FIXED_FIELD_ROWS` collapses, and it is
     // asserted on the two elements by id so a mis-set constant reports the seam
     // rather than an opaque index.
     expect(
       screen.getByTestId('field-visibility').classList.contains('gn-ticket-sheet__field--tinted'),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       screen.getByTestId('field-counterparty').classList.contains('gn-ticket-sheet__field--tinted'),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 
@@ -3741,6 +3751,58 @@ describe('G — Priority, Due and Type as rows', () => {
     const row = screen.getByTestId('field-start');
     expect(within(row).getByLabelText('Start date')).toHaveValue('2026-08-20');
     expect(within(row).getByText('set by Anselma Marak on 18 Aug 2026')).toBeInTheDocument();
+  });
+
+  it('29.164 the Estimate row: between Start and Type; whole days file field_set, blank files null, invalid files nothing', async () => {
+    const source = renderSheet(ticketRead());
+    await settled();
+    const row = screen.getByTestId('field-estimate');
+    expect(row.querySelector('dt')?.textContent).toBe('Estimate');
+    expect(within(row).getByText('No estimate')).toBeInTheDocument(); // the absent copy, exact
+    expect(screen.getByTestId('field-start').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(screen.getByTestId('field-type')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const input = within(row).getByLabelText('Estimate (days)');
+    // The plan's pinned bounds: jsdom enforces none of them, but they drive the browser's spinner and native `:invalid`,
+    // so a drifted bound would offer values `estimateValueSchema` then refuses.
+    expect(input).toHaveAttribute('type', 'number');
+    expect(input).toHaveAttribute('min', '1');
+    expect(input).toHaveAttribute('max', '365');
+    expect(input).toHaveAttribute('step', '1');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    // A blank on a ticket with no estimate is no change, so nothing is filed (a null claim would be a clearing nobody made).
+    fireEvent.change(input, { target: { value: '5' } });
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(source.ingested).toHaveLength(0);
+    fireEvent.change(input, { target: { value: '3' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(source.ingested).toHaveLength(1));
+    expect(source.ingested[0]![0]!.payload).toEqual({ fieldId: 'estimate', value: 3 });
+    for (const bad of ['2.5', '0', '366']) {
+      // Escape abandons the draft and clears the alert, so each value raises its OWN alert (no carry-over).
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(within(row).queryByRole('alert'), `${bad}: cleared first`).toBeNull();
+      fireEvent.change(input, { target: { value: bad } });
+      fireEvent.blur(input);
+      expect((await within(row).findByRole('alert', {}, { timeout: 4_000 })).textContent, bad).toBe('Estimate must be a whole number of days from 1 to 365.');
+    }
+    expect(source.ingested).toHaveLength(1);
+  });
+  it('29.164 a claimed estimate clears with a blank; the flow built-ins draw no generic rows', async () => {
+    const claimOf = (value: unknown) => ({ value, actorId: 'user_anselma', clientTime: '2026-08-18T08:04:00.000Z', serverTime: '2026-08-18T08:05:00.000Z' });
+    const source = renderSheet(ticketRead({ ticket: ticketStateSeed({ fields: { ...ticketRead().ticket.fields, estimate: claimOf(4), reworkEstimate: claimOf(2), waitForAll: claimOf(true), counterparty: claimOf('Anselma Marak') } }) }));
+    await settled();
+    const row = screen.getByTestId('field-estimate');
+    expect(within(row).getByLabelText('Estimate (days)')).toHaveValue(4);
+    expect(within(row).getByText('set by Anselma Marak on 18 Aug 2026')).toBeInTheDocument();
+    expect(screen.queryByTestId('field-reworkEstimate')).toBeNull();
+    expect(screen.queryByTestId('field-waitForAll')).toBeNull();
+    expect(screen.getByTestId('field-counterparty')).toBeInTheDocument(); // control
+    fireEvent.change(within(row).getByLabelText('Estimate (days)'), { target: { value: '' } });
+    fireEvent.blur(within(row).getByLabelText('Estimate (days)'));
+    await waitFor(() => expect(source.ingested).toHaveLength(1));
+    expect(source.ingested[0]![0]!.payload).toEqual({ fieldId: 'estimate', value: null });
   });
 
   /**
@@ -6123,5 +6185,225 @@ describe('TicketSheet: the Links section', () => {
     );
     await pick();
     await waitFor(() => expect(withoutCache.ingested.flat().map((e) => e.type)).toEqual(['ticket.link_added']));
+  });
+
+  it('29.130 the sheet passes isDecision from the ticket type: on a Decision the "Leads to" result is disabled until the branch is labelled; control: on a Task it is enabled', async () => {
+    const user = userEvent.setup();
+    const queryTickets = async () => [{ ticketId: OTHER, projectId: 'p', key: 'GN-133', title: 'Chiller' }];
+    const leadsToResult = async (typeId: string) => {
+      const read = ticketRead({ ticket: ticketStateSeed({ typeId }) });
+      const view = render(
+        <TicketSheet dataSource={sheetSource(read)} workspaceId={WS} ticketId={TICKET} currentUserId="user_kiro" editorSlot={editor} queryTickets={queryTickets} onClose={vi.fn()} />,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Add link' }));
+      await user.click(screen.getByRole('button', { name: /Link type/ }));
+      await user.click(await screen.findByRole('option', { name: 'Leads to' }));
+      await user.type(screen.getByLabelText('Find a ticket'), 'Ch');
+      return { result: await screen.findByRole('button', { name: 'GN-133 Chiller' }), view };
+    };
+    const decision = await leadsToResult('decision');
+    expect(decision.result).toBeDisabled();
+    decision.view.unmount();
+    const task = await leadsToResult('task');
+    expect(task.result).toBeEnabled(); // control: the same add on a Task needs no label
+  });
+});
+
+describe('the Graph tab (Workflow and Timeline graphs, Part 3 SH-1 to SH-5)', () => {
+  const seen: unknown[] = [];
+  const Workflow = (props: GraphSlotProps) => {
+    seen.push(props);
+    return (
+      <div>
+        <p>workflow view</p>
+        <button type="button" onClick={() => props.onSelect('t-9')}>pick node</button>
+        <button type="button" onClick={() => props.onShowLinks()}>show links</button>
+        <button type="button" onClick={() => props.onShowLinks({ section: 'notes' })}>show notes</button>
+        <button type="button" onClick={() => props.onShowLinks({ section: 'notes', ticketId: 't-other' })}>notes of t-other</button>
+        <span data-testid="wf-selected">{props.selected ?? 'none'}</span>
+      </div>
+    );
+  };
+  // `knowledgeGraphSlot` is a `GraphSlotComponent` (T6-Q1), so the Knowledge view takes the full `GraphSlotProps` like the
+  // Workflow view; `GraphTab` hands it the sheet's `selected` (D-W3-16), which the last leg reads.
+  const Knowledge = (props: GraphSlotProps) => <p data-testid="kg-selected">{`knowledge view ${props.selected ?? 'none'}`}</p>;
+
+  it('29.256 with only the Workflow view the tab is Graph, there is no inner switch, the slot gets the ids, and onShowLinks returns to Details; control: no slot, no tab', async () => {
+    const read = ticketRead();
+    seen.length = 0;
+    // control: the same sheet without a slot has no Graph tab
+    renderSheet(read, sheetSource(read));
+    await settled();
+    expect(screen.queryByRole('tab', { name: 'Graph' })).toBeNull();
+    cleanup();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow });
+    await settled();
+    // SH-2: the panel is wide only while the Graph tab is open (Sheet's className is exact: `gn-sheet` unless full/wide)
+    const panel = () => screen.getByRole('dialog', { name: 'File the GST return' });
+    expect(panel().className).toBe('gn-sheet');
+    // the slot renders under Graph only: History is the chain's LAST arm, the one a branch on `hasGraph` alone would steal
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(screen.queryByText('workflow view')).toBeNull();
+    expect(panel().className).toBe('gn-sheet');
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('workflow view')).toBeInTheDocument();
+    expect(panel().className).toBe('gn-sheet gn-sheet--wide');
+    expect(seen[seen.length - 1]).toMatchObject({ workspaceId: WS, ticketId: TICKET, selected: null });
+    expect(screen.queryByRole('tablist', { name: 'Graph views' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+    expect(screen.queryByText('workflow view')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+    expect(panel().className).toBe('gn-sheet');
+  });
+
+  it('29.257 two views draw the switch in spec order; it opens on the first, remembers the choice, and the selected node survives the switch; control: a blocked storage still opens on the first', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    const views = screen.getByRole('tablist', { name: 'Graph views' });
+    expect(within(views).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow']);
+    expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view none');
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'pick node' }));
+    expect(screen.getByTestId('wf-selected')).toHaveTextContent('t-9');
+    expect(window.localStorage.getItem('gn.graph.view')).toBe('workflow');
+    await userEvent.click(within(views).getByRole('tab', { name: 'Knowledge' }));
+    expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view t-9');
+    cleanup();
+    // remembered: a fresh sheet opens on the last choice
+    window.localStorage.setItem('gn.graph.view', 'workflow');
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('workflow view')).toBeInTheDocument();
+    cleanup();
+    // control: storage that throws. `'workflow'` is still stored from the arm above, so opening on Knowledge here is the
+    // fallback and not the memory; keep that order.
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+      await settled();
+      await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+      expect(screen.getByTestId('kg-selected')).toHaveTextContent('knowledge view none');
+      expect(screen.queryByText('workflow view')).toBeNull();
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+
+  const Timeline = (props: GraphSlotProps) => (
+    <div>
+      <p>timeline view</p>
+      <span data-testid="tl-selected">{props.selected ?? 'none'}</span>
+      <button type="button" onClick={() => props.onSelect('t-9')}>pick bar</button>
+      <button type="button" onClick={() => props.onOpenField?.(TICKET, 'dates')}>add own dates</button>
+      <button type="button" onClick={() => props.onOpenField?.(TICKET, 'estimate')}>add own estimate</button>
+      <button type="button" onClick={() => props.onOpenField?.('t-other', 'dates')}>add other dates</button>
+    </div>
+  );
+
+  it('29.313 the switch lists Timeline exactly when timelineGraphSlot is mounted, after Workflow; the selected node is shared with Workflow; control: without the slot there is no Timeline option', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(within(screen.getByRole('tablist', { name: 'Graph views' })).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow']);
+    cleanup();
+    renderSheet(read, sheetSource(read), { workflowGraphSlot: Workflow, knowledgeGraphSlot: Knowledge, timelineGraphSlot: Timeline });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    const views = screen.getByRole('tablist', { name: 'Graph views' });
+    expect(within(views).getAllByRole('tab').map((r) => r.textContent)).toEqual(['Knowledge', 'Workflow', 'Timeline']);
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'pick node' }));
+    await userEvent.click(within(views).getByRole('tab', { name: 'Timeline' }));
+    expect(screen.getByTestId('tl-selected')).toHaveTextContent('t-9'); // chosen in Workflow, read in Timeline
+    await userEvent.click(screen.getByRole('button', { name: 'pick bar' }));
+    await userEvent.click(within(views).getByRole('tab', { name: 'Workflow' }));
+    expect(screen.getByTestId('wf-selected')).toHaveTextContent('t-9');
+    expect(window.localStorage.getItem('gn.graph.view')).toBe('workflow');
+  });
+
+  // planner ruling 2026-10-04: T10-Q1. jsdom has no `scrollIntoView`; the test installs one that records the element it ran on.
+  it('29.274 asked for a ticket\'s Notes, the sheet goes to Details and scrolls that Notes section into view once; control: show links scrolls nothing, and a request for another ticket waits for that ticket', async () => {
+    const scrolled: Element[] = [];
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const read = ticketRead();
+      const source = sheetSource(read);
+      const sheet = (id: string) => (
+        <TicketSheet dataSource={source} workspaceId={WS} ticketId={id} currentUserId="user_kiro" onClose={vi.fn()} workflowGraphSlot={Workflow} />
+      );
+      const { rerender } = render(sheet(TICKET));
+      await settled();
+      const graph = () => userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+      // control: the plain door goes to Details and scrolls nothing
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+      expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+      expect(scrolled).toEqual([]);
+      // the Notes door: Details, and THIS ticket's Notes section scrolled into view
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show notes' }));
+      expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+      await waitFor(() => expect(scrolled).toHaveLength(1));
+      expect(scrolled[0]).toBe(screen.getByTestId('ticket-notes'));
+      // spent: a later plain return to Details does not scroll again
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'show links' }));
+      expect(scrolled).toHaveLength(1);
+      // control: a request for another ticket's Notes does not scroll this ticket's section …
+      await graph();
+      await userEvent.click(screen.getByRole('button', { name: 'notes of t-other' }));
+      await settled();
+      expect(scrolled).toHaveLength(1);
+      // … and scrolls once the sheet is that ticket's (the host's `?ticket=` swap keeps the sheet and its tab, `ticket-sheet.tsx:4635`)
+      rerender(sheet('t-other'));
+      await waitFor(() => expect(scrolled).toHaveLength(2));
+      // the swap remounts the section (a new ticket's read), so the element scrolled is the new sheet's own, not the one now drawn
+      expect(scrolled[1]).toHaveAttribute('data-testid', 'ticket-notes');
+      expect(scrolled[1]).not.toBe(scrolled[0]);
+    } finally {
+      if (had === undefined) delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', had);
+    }
+  });
+
+  it('29.313 the Timeline slot alone makes the Graph tab (no inner switch); control: no slot, no tab', async () => {
+    window.localStorage.removeItem('gn.graph.view');
+    const read = ticketRead();
+    renderSheet(read, sheetSource(read), { timelineGraphSlot: Timeline });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    expect(screen.getByText('timeline view')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Graph views' })).toBeNull();
+  });
+
+  it("29.322 a tray action on this ticket returns to Details and focuses the field; on another ticket it opens that ticket's sheet instead", async () => {
+    window.localStorage.setItem('gn.graph.view', 'timeline');
+    const read = ticketRead();
+    const onOpenTicket = vi.fn();
+    renderSheet(read, sheetSource(read), { timelineGraphSlot: Timeline, onOpenTicket });
+    await settled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add own dates' }));
+    expect(screen.getByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveFocus());
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add own estimate' }));
+    await waitFor(() => expect(screen.getByLabelText('Estimate (days)')).toHaveFocus());
+    expect(onOpenTicket).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Graph' }));
+    await userEvent.click(screen.getByRole('button', { name: 'add other dates' }));
+    expect(onOpenTicket).toHaveBeenCalledWith('t-other'); // the other ticket's fields are in ITS sheet
+    expect(screen.getByRole('tab', { name: 'Graph', selected: true })).toBeInTheDocument(); // this sheet stays where it was
   });
 });

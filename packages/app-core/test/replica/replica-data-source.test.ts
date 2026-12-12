@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   newSubmittedEvent,
   newUlid,
+  resolutionOf,
+  SYSTEM_ACTOR_FLOW,
   type IngestResult,
   type LedgerEvent,
   type SubmittedEvent,
@@ -30,6 +32,7 @@ import {
   type ReplicaDataSource,
 } from '../../src/replica/replica-data-source.js';
 import { describeEvent } from '../../src/views/history-copy.js';
+import { countRows } from '../../src/views/list-model.js';
 
 /**
  * Plan 10 Task 12 — the replica `DataSource`. Cases 12.172–12.187.
@@ -299,11 +302,11 @@ describe('12.172-12.177 the ruling P30 contract: one interface, two implementati
     const columns = board.groups.flatMap((group) => group.columns);
     const byState = new Map(columns.map((column) => [column.stateId, column.creatable]));
     // `wfV1` (this file's own fixture, above): three non-terminal states —
-    // creatable regardless of `blocked` — and one terminal state — not.
+    // creatable regardless of `blocked` — and one terminal state, creatable since born finished (29.460).
     expect(byState.get('todo')).toBe(true);
     expect(byState.get('doing')).toBe(true);
     expect(byState.get('waiting')).toBe(true);
-    expect(byState.get('done')).toBe(false);
+    expect(byState.get('done')).toBe(true);
   });
 
   it('12.176 a rule violation refuses instantly with the named rule, RETURNS a real IngestResult, and queues nothing', async () => {
@@ -488,7 +491,7 @@ describe('12.182-12.184 the replica-only surface, and what it confesses', () => 
 });
 
 describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
-  it('12.185 27.141 27.633 27.520 27.548 TWENTY-TWO methods refuse, enumerated by id rather than counted', async () => {
+  it('12.185 27.141 27.633 27.520 27.548 29.245 29.308 TWENTY-SEVEN methods refuse, enumerated by id rather than counted', async () => {
     const { ds } = await fixture();
     const refusals: Array<[string, () => Promise<unknown>]> = [
       ['getMyWorkspaces', () => ds.query.getMyWorkspaces()],
@@ -536,9 +539,22 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
       ['searchNotes', () => ds.query.searchNotes(WS, 'x', { mode: 'lexical' })],
       ['getMyWork', () => ds.query.getMyWork(WS)],
       ['getAttention', () => ds.query.getAttention(WS)],
+      // Added by the Workflow graph (Part 3 T3, case 29.245), directly under `getAttention` because REPLICA_GAPS gained
+      // the key there: a flow is a walk over tickets, a roster, attachment counts and notes this device does not hold.
+      ['getFlow', () => ds.query.getFlow(WS, newUlid())],
+      // Added by the Workflow graph (Part 3 T9, case 29.269): publishing is one atomic server transaction.
+      ['publishFlow', () => ds.query.publishFlow(WS, [newUlid()])],
+      ['previewDecide', () => ds.query.previewDecide(WS, newUlid(), { outcome: 'Yes' })],
+      ['decide', () => ds.query.decide(WS, newUlid(), { outcome: 'Yes' })],
       // Added by Knowledge Graph E Task 3 (case 27.633), directly under `getAttention`: the position `REPLICA_GAPS`
       // gained the key at. Home's numbers are a computed server read; a local count would disagree with the server's.
       ['getHome', () => ds.query.getHome(WS)],
+      // Added by Workflow and Timeline graphs Part 4 T4 (case 29.308), directly under `getHome`, where `REPLICA_GAPS` gained the four keys: a scope
+      // spans workspaces, a roster and attachment counts the device does not hold.
+      ['getTimelineIndex', () => ds.query.getTimelineIndex({ workspaceIds: [WS], projectIds: [], mine: false })],
+      ['getTimelineChunk', () => ds.query.getTimelineChunk({ workspaceIds: [WS], projectIds: [], mine: false }, { from: '2026-10-05', to: '2026-11-01' })],
+      ['getTimelineTray', () => ds.query.getTimelineTray({ workspaceIds: [WS], projectIds: [], mine: false })],
+      ['getHomeSummary', () => ds.query.getHomeSummary({ workspaceIds: [WS], projectIds: [], mine: false })],
       // Added by second wave Task 6. This list is enumerated rather than
       // counted, and it is compared against `Object.keys(REPLICA_GAPS)` below,
       // so adding the method to the replica WITHOUT adding it here reddens this
@@ -582,9 +598,9 @@ describe('12.185-12.186 the refusals, and the frames subscribe carries', () => {
         // property this line holds is that the owner is a NAMED plan the client
         // must change — widening the set to the plans that will actually do the
         // work keeps the property; hard-coding any one of them would have made
-        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`. The Knowledge Graph series (specs A–E) added the FIFTH, naming the spec letter that does the work.
+        // the sentence false for the others. Prefixes and groups Task 7 added the FOURTH, for `getGroups`. The Knowledge Graph series (specs A–E) added the FIFTH, naming the spec letter that does the work. The Workflow graph (Part 3 T3) added the SIXTH, for `getFlow`. Workflow and Timeline graphs Part 4 Task 4 added the next, for the four timeline reads.
         expect(absence.owner, `${name}: ${absence.field}`).toMatch(
-          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan|Knowledge Graph spec [A-E]): /,
+          /^(Plan 10|Plan 2 of the notes series|Trash series Plan 3|Prefixes and groups plan|Knowledge Graph spec [A-E]|Workflow graph plan|Workflow and Timeline graphs Part [1-5]): /,
         );
       }
       names.push(name);
@@ -1628,6 +1644,31 @@ describe('27.061 typed links offline: both directions from confirmed state', () 
     await replica.applyServerItem(envelope({ kind: 'ticket', id: C }, 'ticket.deleted', {}));
     expect(await ds.query.getTicketLinks(WS, A)).toEqual([]);
   });
+
+  it('29.126 getTicketLinks carries a leads_to label out and in, and writes no label key when there is none', async () => {
+    const { ds, replica } = await fixture();
+    const [A, B, C] = [newUlid(), newUlid(), newUlid()];
+    const titles: Record<string, string> = { [A]: 'Go ahead?', [B]: 'Chiller', [C]: 'Cold room' };
+    for (const id of [A, B, C]) {
+      await replica.applyServerItem(
+        envelope({ kind: 'ticket', id }, 'ticket.created', { typeId: TYPE_TASK, projectId: PROJECT, parentId: null, title: titles[id] }),
+      );
+    }
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: A }, 'ticket.link_added', { kind: 'leads_to', targetId: B, label: 'Yes' }));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: A }, 'ticket.link_added', { kind: 'blocks', targetId: C }));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: C }, 'ticket.link_added', { kind: 'relates', targetId: A }));
+    const ticketOf = (id: string) => ({ id, projectId: PROJECT, key: null, title: titles[id], stateCategory: 'open' });
+    const links = await ds.query.getTicketLinks(WS, A);
+    expect(links).toEqual([
+      { kind: 'leads_to', direction: 'out', ticket: ticketOf(B), label: 'Yes' },
+      { kind: 'blocks', direction: 'out', ticket: ticketOf(C) },
+      { kind: 'relates', direction: 'in', ticket: ticketOf(C) },
+    ]);
+    // control: `toEqual` ignores a member whose value is undefined; the key list does not
+    for (const v of links.filter((l) => l.kind !== 'leads_to')) expect(Object.keys(v).sort()).toEqual(['direction', 'kind', 'ticket']);
+    // from the target's end, through the incoming arm
+    expect(await ds.query.getTicketLinks(WS, B)).toEqual([{ kind: 'leads_to', direction: 'in', ticket: ticketOf(A), label: 'Yes' }]);
+  });
 });
 
 describe('27.090 offline History labels a withheld link event', () => {
@@ -1636,7 +1677,7 @@ describe('27.090 offline History labels a withheld link event', () => {
     // A served copy, never a submitted claim: `envelope` mints through `newSubmittedEvent`, whose
     // door guard (`test/setup.ts`) would refuse `targetId: null`. Its documented escape hatch.
     (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads = true;
-    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.link_added', withheldLinkPayload('blocks')));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.link_added', withheldLinkPayload('blocks', 'out')));
     delete (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads;
     await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.link_added', { kind: 'relates', targetId: epicId }));
     const links = (await ds.query.getTicketHistory(taskId)).filter((e) => e.type === 'ticket.link_added');
@@ -1646,5 +1687,178 @@ describe('27.090 offline History labels a withheld link event', () => {
     expect(describeEvent(withheld!)).toBe("Linked: blocks a ticket you can't see");
     expect('linkTarget' in real!).toBe(false); // control
     expect(describeEvent(real!)).toBe('Linked: relates to another ticket');
+  });
+});
+
+describe("28.196 offline History reads a published draft's from-form links from its own side (drafts T6 FIX 1)", () => {
+  it("28.196 a from entry reads \"is blocked by\" with the replica's keyless label, and \"is blocked by a ticket you can't see\" when its source was withheld ({kind, targetId: null, from: null}); CONTROL: plain links on the same ticket read out", async () => {
+    const { ds, replica, taskId: D, epicId: S } = await fixture();
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', { kind: 'blocks', targetId: D, from: S }));
+    // Served copies, never submitted claims (27.090's escape hatch): a source this device may not see, then a plain target.
+    (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads = true;
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', withheldLinkPayload('blocks', 'in')));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', withheldLinkPayload('blocks', 'out')));
+    delete (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads;
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', { kind: 'duplicates', targetId: S }));
+    const lines = (await ds.query.getTicketHistory(D)).filter((e) => e.type === 'ticket.link_added');
+    expect(lines.map((e) => describeEvent(e))).toEqual([
+      'Linked: is blocked by another ticket',
+      "Linked: is blocked by a ticket you can't see",
+      "Linked: blocks a ticket you can't see", // CONTROL: a withheld plain target reads out
+      'Linked: duplicates another ticket', // CONTROL: a plain link reads out
+    ]);
+    expect(lines.map((e) => e.linkDirection)).toEqual(['in', 'in', 'out', 'out']);
+    expect(lines.map((e) => e.linkTarget)).toEqual([undefined, null, null, undefined]); // the replica holds no key
+    // Link events only, as the server serves them (view-types `linkDirection`): no other event on D carries a direction.
+    const others = (await ds.query.getTicketHistory(D)).filter((e) => !e.type.startsWith('ticket.link_'));
+    expect(others.map((e) => e.type)).toContain('ticket.created'); // CONTROL: the haystack holds non-link events
+    expect(others.filter((e) => 'linkDirection' in e)).toEqual([]);
+  });
+});
+
+describe("29.126 offline History of a served leads_to copy: a hidden source's label is withheld (planner ruling 2026-10-05 00:13)", () => {
+  it("29.126 a from entry whose source was withheld reads \"Linked: comes after a ticket you can't see\" with no label key; CONTROL: a withheld target keeps (Yes), and a visible source's entry keeps it too", async () => {
+    const { ds, replica, taskId: D, epicId: S } = await fixture();
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', { kind: 'leads_to', targetId: D, from: S, label: 'Yes' }));
+    // Served copies, never submitted claims (27.090's escape hatch), built by the one helper the server's doors use.
+    (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads = true;
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', withheldLinkPayload('leads_to', 'in', 'Yes')));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: D }, 'ticket.link_added', withheldLinkPayload('leads_to', 'out', 'Yes')));
+    delete (globalThis as Record<string, unknown>).__gnAllowRefusedPayloads;
+    const lines = (await ds.query.getTicketHistory(D)).filter((e) => e.type === 'ticket.link_added');
+    expect(lines.map((e) => describeEvent(e))).toEqual([
+      'Linked: comes after another ticket (Yes)', // CONTROL: the source visible, its label shown
+      "Linked: comes after a ticket you can't see",
+      "Linked: leads to a ticket you can't see (Yes)", // CONTROL: a hidden TARGET keeps the label (LK-6)
+    ]);
+    expect(JSON.stringify(lines[1]!.payload)).toBe('{"kind":"leads_to","targetId":null,"from":null}');
+    expect(lines.map((e) => e.linkDirection)).toEqual(['in', 'in', 'out']);
+  });
+});
+
+describe('29.207 the replica serves a flow cause as its kind only', () => {
+  it('29.207 a card whose state claim carries a full flow cause serves { kind } and no id; control: reopened-for-child is served whole', async () => {
+    const { ds, replica, taskId, epicId } = await fixture();
+    const [decision, person, decisionEvent, child] = [newUlid(), newUlid(), newUlid(), newUlid()];
+    const reopened = { kind: 'reopened-by-flow', decisionTicketId: decision, outcome: 'No', pass: 2, decidedBy: person, decisionEventId: decisionEvent };
+    // `applyServerItem` replays a fact the server already accepted (this file's idiom); it does not re-run the engine.
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.transitioned', { to: 'todo', cause: reopened }, { actorId: SYSTEM_ACTOR_FLOW }));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: epicId }, 'ticket.transitioned', { to: 'doing', cause: { kind: 'reopened-for-child', childTicketId: child } }));
+    const cards = (await ds.query.getBoard(PROJECT)).groups.flatMap((group) => group.columns.flatMap((column) => column.cards));
+    const flowCard = cards.find((card) => card.ticketId === taskId);
+    expect(flowCard?.cause).toEqual({ kind: 'reopened-by-flow' });
+    expect(JSON.stringify(flowCard)).not.toContain(decision);
+    expect(JSON.stringify(flowCard)).not.toContain(person);
+    expect(cards.find((card) => card.ticketId === epicId)?.cause).toEqual({ kind: 'reopened-for-child', childTicketId: child }); // control
+  });
+});
+
+describe('29.374 the replica list row carries notTaken from the folded close cause', () => {
+  it('29.374 a not-taken ticket is marked and not counted done; a finished one is neither', async () => {
+    const { ds, replica } = await fixture();
+    const [skipped, finished] = [newUlid(), newUlid()];
+    for (const [id, title] of [[skipped, 'Skipped branch'], [finished, 'Finished work']] as const) {
+      await replica.applyServerItem(envelope({ kind: 'ticket', id }, 'ticket.created', { typeId: TYPE_TASK, projectId: PROJECT, parentId: null, title }));
+    }
+    const cause = { kind: 'branch-not-taken', decisionTicketId: newUlid(), outcome: 'Yes', pass: 1, decidedBy: USER_B, decisionEventId: newUlid() };
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: skipped }, 'ticket.transitioned', { to: 'done', cause }));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: skipped }, 'ticket.closed', { cause }));
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: finished }, 'ticket.transitioned', { to: 'done' }));
+    // closed too, by a person (no cause): closed is not Not taken
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: finished }, 'ticket.closed', {}));
+    const rows = (await ds.query.getTickets(PROJECT, {}, 'flat')).rows.filter((r) => (r.ticketId === skipped || r.ticketId === finished));
+    expect(rows.find((r) => r.ticketId === skipped)?.notTaken).toBe(true);
+    expect(rows.find((r) => r.ticketId === finished)).not.toHaveProperty('notTaken');
+    expect(countRows(rows)).toEqual({ total: 2, terminal: 1 });
+  });
+});
+
+describe('29.447 the replica folds a SERVED withheld flow cause', () => {
+  it('29.447 a blind viewer folds the withheld not-taken pair without throwing and still reads Not taken with no decision link; control: the seeing viewer folds the decision id', async () => {
+    const decision = newUlid();
+    const decider = newUlid();
+    const decisionEvent = newUlid();
+    const raw = { kind: 'branch-not-taken', decisionTicketId: decision, outcome: 'Yes', pass: 1, decidedBy: decider, decisionEventId: decisionEvent };
+    // The shape the server's doors serve a viewer who cannot see the Decision (`withholdFlowCause`, T17 AMEND 2): the
+    // Decision and its decider null, and no outcome key, the Decision's branch name gone with it (planner ruling 05:46).
+    const withheld = { kind: 'branch-not-taken', decisionTicketId: null, pass: 1, decidedBy: null, decisionEventId: decisionEvent };
+    const fold = async (cause: unknown) => {
+      const { ds, replica } = await fixture();
+      const skipped = newUlid();
+      await replica.applyServerItem(envelope({ kind: 'ticket', id: skipped }, 'ticket.created', { typeId: TYPE_TASK, projectId: PROJECT, parentId: null, title: 'Skipped branch' }));
+      await replica.applyServerItem(envelope({ kind: 'ticket', id: skipped }, 'ticket.transitioned', { to: 'done', cause }, { actorId: SYSTEM_ACTOR_FLOW }));
+      // The card BEFORE the close: a closed ticket leaves the board.
+      const card = (await ds.query.getBoard(PROJECT)).groups.flatMap((g) => g.columns.flatMap((c) => c.cards)).find((c) => c.ticketId === skipped);
+      await replica.applyServerItem(envelope({ kind: 'ticket', id: skipped }, 'ticket.closed', { cause }, { actorId: SYSTEM_ACTOR_FLOW }));
+      const state = (await replica.getTicket(skipped))?.confirmed ?? null;
+      const row = (await ds.query.getTickets(PROJECT, {}, 'flat')).rows.find((r) => r.ticketId === skipped);
+      return { state, row, card };
+    };
+    const seeing = await fold(raw);
+    expect(seeing.state?.closed?.cause).toEqual(raw); // control: the seeing viewer's fold holds the decision id
+    expect(resolutionOf(seeing.state ?? {})).toEqual({ kind: 'not-taken', decisionTicketId: decision, outcome: 'Yes', pass: 1 });
+    expect(seeing.row?.notTaken).toBe(true);
+    expect(seeing.card?.cause).toEqual({ kind: 'branch-not-taken' }); // precondition for the blind leg: the card is on the board
+
+    // A SERVED copy built on purpose: the setup's door guard (`test/setup.ts`) would refuse it, as the ingest door does (29.446).
+    (globalThis as Record<string, unknown>)['__gnAllowRefusedPayloads'] = true;
+    const blind = await fold(withheld);
+    expect(blind.state).not.toBeNull(); // the fold did not throw and the ticket is there
+    expect(blind.state?.closed?.cause).toEqual(withheld);
+    expect(Object.keys(blind.state?.closed?.cause ?? {}).sort()).toEqual(['decidedBy', 'decisionEventId', 'decisionTicketId', 'kind', 'pass']);
+    expect(resolutionOf(blind.state ?? {})).toEqual({ kind: 'not-taken', decisionTicketId: null, pass: 1 });
+    expect(resolutionOf(blind.state ?? {})).not.toHaveProperty('outcome'); // control above: the seeing viewer's names 'Yes'
+    expect(blind.row?.notTaken).toBe(true);
+    expect(countRows(blind.row === undefined ? [] : [blind.row])).toEqual({ total: 1, terminal: 0 }); // Not taken is never done
+    expect(blind.card?.cause).toEqual({ kind: 'branch-not-taken' }); // the provenance cause, as the server serves it
+    expect(JSON.stringify([blind.row, blind.card])).not.toContain(decision);
+  });
+});
+
+describe('13.2411 the state claim names its event on the replica door too (the card line: created vs moved)', () => {
+  it('13.2411 a ticket from its ticket.created event reads via created; a later transition reads as moved (no via); a snapshot block carries its via and an old block without one reads as moved', async () => {
+    const { ds, replica, taskId } = await fixture();
+    const read = async (id: string) =>
+      (await ds.query.getTickets(PROJECT, {}, 'flat')).rows.find((r) => r.ticketId === id)?.stateProvenance;
+    expect((await read(taskId))?.via).toBe('created');
+    await replica.applyServerItem(envelope({ kind: 'ticket', id: taskId }, 'ticket.transitioned', { to: 'doing' }));
+    // CONTROL: the same ticket after a move is NOT 'created' — a constant 'created' would pass the line above.
+    expect((await read(taskId))?.via).toBeUndefined();
+
+    const block = (via?: 'created' | 'moved') => ({
+      actorId: USER_A,
+      clientTime: CLIENT_TIME,
+      serverTime: SERVER_TIME,
+      ...(via === undefined ? {} : { via }),
+    });
+    const snapshotTicket = (id: string, via?: 'created' | 'moved') => ({
+      ticketId: id,
+      snapshot: {
+        seq: 1,
+        state: {
+          kind: 'ticket', id, workspaceId: WS, projectId: PROJECT, typeId: TYPE_TASK, parentId: null, workflowId: WF,
+          workflowVersion: 1, stateId: wfV1.initialStateId, stateCategory: 'open', assigneeId: null, collaboratorIds: [],
+          fields: { priority: { value: 'P2', actorId: USER_A, clientTime: CLIENT_TIME, serverTime: SERVER_TIME } },
+          transitions: [],
+        },
+        provenance: { state: block(via), assigned: null },
+      },
+      events: [],
+    });
+    const [fromCreated, fromOld, fromMoved] = [newUlid(), newUlid(), newUlid()];
+    const storage = createBetterSqliteStorage();
+    const fresh = await createReplica({ storage });
+    await fresh.loadBootstrap({
+      ...bootstrapOf(),
+      tickets: [snapshotTicket(fromCreated, 'created'), snapshotTicket(fromOld), snapshotTicket(fromMoved, 'moved')] as never,
+    });
+    const outbox = createOutbox({ storage, replica: fresh });
+    const engine = createSyncEngine({ replica: fresh, outbox, transport: idleTransport });
+    const snapDs = createReplicaDataSource({ workspaceId: WS, replica: fresh, outbox, engine, storage });
+    const rows = (await snapDs.query.getTickets(PROJECT, {}, 'flat')).rows;
+    const via = (id: string) => rows.find((r) => r.ticketId === id)?.stateProvenance.via;
+    expect(via(fromCreated)).toBe('created');
+    expect(via(fromOld)).toBeUndefined();
+    expect(via(fromMoved)).toBeUndefined();
   });
 });

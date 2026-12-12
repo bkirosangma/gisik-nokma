@@ -102,6 +102,18 @@ describe('13.1444 the birth start/due date reach ticket.created as {date} object
  * genuinely holds workflow defs this precheck can disagree with
  * `workflowStates` about — this is not a path that only a test can reach.
  */
+describe('29.165 the birth estimate reaches ticket.created as a bare number', () => {
+  it('29.165 the flow sends estimate as a bare number', async () => {
+    const source = createFakeDataSource();
+    renderFlow(source);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renew the trade licence' } });
+    fireEvent.change(screen.getByLabelText('Estimate (days)'), { target: { value: '5' } });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Create ticket' })).getByRole('button', { name: 'Create ticket' }));
+    expect(ticketCreatedPayload(source)['estimate']).toBe(5);
+  });
+});
+
 describe('13.1441a the inline stateRefusal precheck — a cache that disagrees with workflowStates', () => {
   it('refuses locally, submits NOTHING, and renders the reason under the select', async () => {
     const user = userEvent.setup();
@@ -174,6 +186,51 @@ describe('13.1441a the inline stateRefusal precheck — a cache that disagrees w
     // was ever reached. Checked AFTER the reason renders, not before: by this
     // point the precheck has definitely settled, so a `0` here means the
     // branch actually refused rather than merely not having run yet.
+    expect(source.ingested).toHaveLength(0);
+  });
+
+  /**
+   * 29.468 — born finished: the status select offers Done, and a Decision picked into it is told why, under the select,
+   * with the engine's own sentence; nothing is submitted and the dialog stays open.
+   */
+  it('29.468 a Decision born into a finished status is refused under the select, nothing submitted', async () => {
+    const user = userEvent.setup();
+    const source = createFakeDataSource();
+    const cache = createClientStateCache();
+    const def: WorkflowDef = {
+      id: 'wf-errand', version: 1, name: 'Errand', initialStateId: 'todo',
+      states: [{ id: 'todo', name: 'To do', category: 'open' }, { id: 'done', name: 'Done', category: 'terminal' }],
+      transitions: [],
+    };
+    cache.upsertWorkflowDef(def);
+    render(
+      <CreateTicketFlow
+        dataSource={source}
+        cache={cache}
+        workspaceId={WS}
+        projectId="01J9GPRJ000000000000000000"
+        currentUserId="user_kiro"
+        typeOptions={[{ id: 'decision', name: 'Decision', rank: 3, workflowId: 'wf-errand' }]}
+        workflowStates={(workflowId) =>
+          workflowId === 'wf-errand'
+            ? { initialStateId: 'todo', states: [{ id: 'todo', name: 'To do', category: 'open', creatable: true }, { id: 'done', name: 'Done', category: 'terminal', creatable: true }] }
+            : null
+        }
+        parentCandidates={[]}
+        assigneeCandidates={[]}
+        onCreated={() => undefined}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ship or hold' } });
+    // The switch's position is remembered across opens, so turn it OFF only when it is ON.
+    const backlog = screen.getByRole('checkbox', { name: 'Starts in the backlog?' });
+    if ((backlog as HTMLInputElement).checked) await user.click(backlog);
+    await user.click(screen.getByRole('button', { name: /Starting status/ }));
+    await user.click(await screen.findByRole('option', { name: 'Done' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Create ticket' })).getByRole('button', { name: 'Create ticket' }));
+    expect(await screen.findByText('A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Create ticket' })).toBeInTheDocument();
     expect(source.ingested).toHaveLength(0);
   });
 });

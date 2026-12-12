@@ -62,6 +62,8 @@ export type HistoryCopyContext = {
    * who that person is.
    */
   nameOf?: (userId: string) => string;
+  /** The event's round from `historyRounds` (PS-10); a "(pass n)" suffix from 2 on. */
+  round?: number;
   /** Knowledge Graph spec D: a concept's name for `concept.linked`/`merged` sentences; the id when unknown. */
   conceptName?: (conceptId: string) => string;
   /** A tagged item's label (a ticket key + title, a note title); `undefined` when unknown or hidden, so the sentence reads "a ticket" / "a note". */
@@ -107,11 +109,23 @@ function renderValue(value: unknown): string | null {
   return null;
 }
 
+const days = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
+/** The three flow built-ins (wtg2 T4) read by name; anything unrecognised falls through to the generic sentence. */
+function flowFieldSentence(fieldId: string, value: unknown): string | null {
+  if (fieldId === 'estimate' || fieldId === 'reworkEstimate') {
+    const name = fieldId === 'estimate' ? 'Estimate' : 'Rework estimate';
+    if (value === null) return `Cleared ${name}`;
+    return typeof value === 'number' ? `Set ${name} to ${days(value)}` : null;
+  }
+  if (fieldId === 'waitForAll') return value === null ? 'Turned off Wait for all incoming' : value === true ? 'Turned on Wait for all incoming' : null;
+  return null;
+}
+
 /**
  * The sentence for one ledger event. Unrecognised types return `event.type`
  * unchanged — see this file's docblock on why that is the honest fallback.
  */
-export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext = {}): string {
+function sentenceOf(event: TicketHistoryEvent, ctx: HistoryCopyContext): string {
   const payload = asRecord(event.payload);
   const stateName = (id: string): string => ctx.stateName?.(id) ?? id;
   const typeName = (id: string): string => ctx.typeName?.(id) ?? id;
@@ -133,11 +147,24 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
       // No `typeId` at all is a payload this file cannot read — the raw type is
       // then the honest headline, and the fallthrough says so rather than
       // printing "Created as undefined".
-      return typeId === null ? event.type : `Created as ${typeName(typeId)}`;
+      if (typeId === null) return event.type;
+      // Drafts spec §13: a draft's birth reads as drafting. The key is the ONE spelling of "draft".
+      if (payload['draft'] === true) return `Drafted as ${typeName(typeId)}`;
+      // A ticket created in a named status (starting status; born finished, owner ruling 2026-12-11) says where: ONE entry,
+      // never a "Moved to" beside it, because no move happened.
+      const bornIn = str(payload, 'stateId');
+      return bornIn === null ? `Created as ${typeName(typeId)}` : `Created as ${typeName(typeId)} in ${stateName(bornIn)}`;
     }
+    case 'ticket.published':
+      return 'Published';
+    case 'ticket.discarded':
+      // Never shown: a discard erases the stream. Narrated so the census (3.183) holds for every type.
+      return 'Discarded';
     case 'ticket.field_set': {
       const fieldId = str(payload, 'fieldId');
       if (fieldId === null) return event.type;
+      const flow = flowFieldSentence(fieldId, payload['value']);
+      if (flow !== null) return flow;
       const value = renderValue(payload['value']);
       // `null` is the CLEARING claim — see `renderValue`'s docblock.
       if (value === null) return payload['value'] === null ? `Cleared ${fieldId}` : event.type;
@@ -145,7 +172,11 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
     }
     case 'ticket.transitioned': {
       const to = str(payload, 'to');
-      return to === null ? event.type : `Moved to ${stateName(to)}`;
+      if (to === null) return event.type;
+      const cause = causeOf(payload);
+      if (cause === null) return `Moved to ${stateName(to)}`;
+      const how = cause.kind === 'led-to' ? 'automatically' : cause.kind === 'reopened-by-flow' ? 'by the flow' : 'as not taken';
+      return `Moved to ${stateName(to)} ${how}, ${because(cause, event)}`;
     }
     case 'visibility.set': {
       const mode = str(payload, 'mode');
@@ -179,12 +210,27 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
       const rank = str(payload, 'rank');
       return rank === null ? event.type : `Backlog rank set to ${rank}`;
     }
-    // The flag events carry no payload at all — the envelope holds actor and
-    // time, and the row beside this sentence already prints both.
-    case 'ticket.closed':
-      return 'Closed';
-    case 'ticket.reopened':
-      return 'Reopened';
+    // A Decision's outcome (wtg2 T5, DC-4; the wording is PS-6's). Its pass suffix is `describeEvent`'s, as for every event (wtg2 T17).
+    case 'ticket.decided': {
+      // Destructured rather than read through `str`: the views' import census (`board.test.tsx`) takes a quoted key
+      // spelled like the import keyword for a module specifier. Same reading as `str`: a non-empty string, else null.
+      const { outcome, from: seen } = payload;
+      const from = typeof seen === 'string' && seen !== '' ? seen : null;
+      if (outcome === null) return from === null ? 'Cleared the decision' : `Cleared the decision (was ${from})`;
+      if (typeof outcome !== 'string' || outcome === '') return event.type;
+      return from === null ? `Decided: ${outcome}` : `Decision revised: ${from} → ${outcome}`;
+    }
+    // A close or reopen carries at most one flow `cause` (wtg2 T8), phrased here (wtg2 T17); a cause of the other kind
+    // is not this event's and reads as the plain flag.
+    case 'ticket.closed': {
+      const cause = causeOf(payload);
+      return cause?.kind === 'branch-not-taken' ? `Closed as not taken, ${because(cause, event)}` : 'Closed';
+    }
+    case 'ticket.reopened': {
+      const cause = causeOf(payload);
+      return cause?.kind === 'reopened-by-flow' ? `Reopened by the flow, ${because(cause, event)}` : 'Reopened';
+    }
+    // The other flag events carry no payload at all; the envelope holds actor and time, which the row already prints.
     case 'ticket.deleted':
       return 'Deleted';
     case 'ticket.restored':
@@ -235,7 +281,10 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
         event.linkTarget === null ? "a ticket you can't see"
         : event.linkTarget?.key ?? 'another ticket';
       const verb = event.type === 'ticket.link_added' ? 'Linked' : 'Removed link';
-      return `${verb}: ${linkReading(kind as TicketLinkKind, 'out')} ${other}`;
+      // A `leads_to` branch name (workflow-timeline-graphs LK-6), kept on a withheld copy too: "Linked: leads to GN-147 (Yes)".
+      const label = str(payload, 'label');
+      // From THIS ticket's end (drafts T6 FIX 1): a draft-side `from` entry reads in, "is blocked by"; an older server sends no direction, which is out.
+      return `${verb}: ${linkReading(kind as TicketLinkKind, event.linkDirection ?? 'out')} ${other}${label === null ? '' : ` (${label})`}`;
     }
     case 'claim.contested':
       return 'Conflicting claim recorded';
@@ -293,6 +342,68 @@ export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext
   }
 }
 
+/** `sentenceOf` plus the round suffix (PS-10). The raw-type fallback never takes one: `HistoryList` decides on `headline === event.type` whether to show the slug. */
+export function describeEvent(event: TicketHistoryEvent, ctx: HistoryCopyContext = {}): string {
+  const text = sentenceOf(event, ctx);
+  return text !== event.type && ctx.round !== undefined && ctx.round >= 2 ? `${text} (pass ${ctx.round})` : text;
+}
+
+type CauseView =
+  | { kind: 'led-to'; label: string | null }
+  | { kind: 'reopened-by-flow' | 'branch-not-taken'; outcome: string | null; decisionEventId: string | null };
+
+/**
+ * A flow cause off an opaque payload, read defensively and never parsed whole: for a viewer who cannot see the cause's
+ * ticket the route serves its ticket ids and people as `null` (wtg2 T17, AMEND 2), which the domain schema refuses, and
+ * no label or outcome (planner ruling 2026-10-06 05:46): the hidden ticket's branch name goes with it. Such a decision
+ * cause is still the flow's and still read, with `outcome` null; one that names its Decision but no outcome is not.
+ */
+function causeOf(payload: Record<string, unknown>): CauseView | null {
+  const raw = asRecord(payload['cause']);
+  const kind = str(raw, 'kind');
+  if (kind === 'led-to') return { kind, label: str(raw, 'label') };
+  if (kind === 'reopened-by-flow' || kind === 'branch-not-taken') {
+    const outcome = str(raw, 'outcome');
+    return outcome === null && raw['decisionTicketId'] !== null ? null : { kind, outcome, decisionEventId: str(raw, 'decisionEventId') };
+  }
+  return null;
+}
+
+function because(cause: CauseView, event: TicketHistoryEvent): string {
+  const key = event.causeTicket?.key ?? null; // absent and null both mean "cannot name it"
+  if (cause.kind === 'led-to') {
+    const label = cause.label === null ? '' : ` (${cause.label})`;
+    return key === null ? `because an earlier step was finished${label}` : `because ${key} was closed${label}`;
+  }
+  if (cause.outcome === null) return 'because of an earlier decision'; // withheld: neither the Decision nor its branch named
+  return key === null ? `because an earlier decision chose ${cause.outcome}` : `because ${key} was decided ${cause.outcome}`;
+}
+
+/**
+ * Round of each event (PS-10): 1 plus the flow resets so far. The reopen and the transition of one reset share a
+ * `decisionEventId` and count once; it agrees with the domain's `ticketRound` because each reset files exactly one pair.
+ * Precondition: the events start at the ticket's first (`afterSeq` 0, which the History tab sends).
+ */
+export function historyRounds(events: readonly TicketHistoryEvent[]): Map<string, number> {
+  const rounds = new Map<string, number>();
+  const resets = new Set<string>();
+  let round = 1;
+  for (const event of events) {
+    if (event.type === 'ticket.transitioned' || event.type === 'ticket.reopened') {
+      const cause = causeOf(asRecord(event.payload));
+      if (cause !== null && cause.kind === 'reopened-by-flow') {
+        const reset = cause.decisionEventId ?? event.id;
+        if (!resets.has(reset)) {
+          resets.add(reset);
+          round += 1;
+        }
+      }
+    }
+    rounds.set(event.id, round);
+  }
+  return rounds;
+}
+
 /**
  * Every type `describeEvent` has an arm for, in switch order (KG-D T7). The D2 audit reads it to judge each MCP
  * write tool's `history` leg (`apps/server/test/mcp/d2-audit.test.ts`, 27.517). It is DATA copied from the switch,
@@ -302,6 +413,7 @@ export const HISTORY_RENDERED_TYPES: readonly string[] = [
   'ticket.created', 'ticket.field_set', 'ticket.transitioned', 'visibility.set', 'ticket.assigned',
   'ticket.collaborator_added', 'ticket.collaborator_removed', 'ticket.workflow_rebound', 'ticket.reparented',
   'ticket.ranked', 'ticket.closed', 'ticket.reopened', 'ticket.deleted', 'ticket.restored',
+  'ticket.published', 'ticket.discarded', 'ticket.decided',
   'comment.added', 'comment.edited', 'comment.deleted', 'attachment.added',
   'ticket.link_added', 'ticket.link_removed',
   'claim.contested', 'claim.contested_resolved',

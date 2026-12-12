@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   builtinTicketTypeDefs,
   CUSTOM_FIELD_KINDS,
+  DECISION_TYPE_ID,
   newUlid,
   ticketTypeDefSchema,
   type TicketTypeDef,
@@ -21,7 +22,7 @@ import { cloneTemplate, WORKFLOW_TEMPLATES } from '../../src/workflow-builder/te
 import type { BuilderSession } from '../../src/workflow-builder/ui/builder-context.js';
 import { TicketTypeEditorScreen } from '../../src/workflow-builder/ticket-types/ticket-type-editor-screen.js';
 import { IconPicker } from '../../src/workflow-builder/ticket-types/icon-picker.js';
-import { TYPE_ICON_NAMES } from '../../src/workflow-builder/ticket-types/icons.js';
+import { TYPE_ICON_NAMES, TYPE_ICONS, TypeIcon } from '../../src/workflow-builder/ticket-types/icons.js';
 import { TicketTypeListScreen } from '../../src/workflow-builder/ticket-types/ticket-type-list-screen.js';
 
 // The shared Select's panel is portal-rendered to document.body, so the
@@ -134,7 +135,7 @@ describe('TicketTypeListScreen', () => {
    * a workspace whose icon vocabulary has moved on, can name a glyph this build
    * has never heard of. The row must still render. This is the one guarantee in
    * icons.tsx that is written here rather than transcribed from the plan (the
-   * sixteen glyphs are stroke data, not lucide components), so it gets its own
+   * seventeen glyphs are stroke data, not lucide components), so it gets its own
    * test rather than riding on the fixtures, all of which use known names.
    */
   it('an icon name this build has never heard of renders the row anyway — data never crashes the UI', async () => {
@@ -213,7 +214,7 @@ describe('TicketTypeListScreen', () => {
     // The prototype's own strings (`desktop.dc.html:820`, `:823`, `:3150`).
     expect(screen.getByRole('heading', { name: 'Ticket types' })).toHaveClass('ticket-type-list__title');
     expect(screen.getByRole('button', { name: 'New type' })).toBeInTheDocument();
-    expect(screen.getByText('5 types. Rank orders them in every picker.')).toBeInTheDocument();
+    expect(screen.getByText('6 types. Rank orders them in every picker.')).toBeInTheDocument();
 
     // This screen's own singular handling is KEPT — the prototype writes
     // `${n} types.` unconditionally and would say "1 types." here. A second
@@ -236,17 +237,18 @@ describe('TicketTypeListScreen', () => {
     // `<ul>`, in the order rendered, with nothing between them.
     const rows = container.querySelector('.ticket-type-list__rows')!;
     const children = Array.from(rows.children);
-    expect(children).toHaveLength(5);
+    expect(children).toHaveLength(builtins.length + 1);
     expect(children.every((child) => child.tagName === 'LI')).toBe(true);
     const rowTexts = children.map((child) => child.querySelector('.ticket-type-list__row')?.textContent ?? '');
     expect(rowTexts.every((text) => text.length > 0)).toBe(true);
     // The order is `listTicketTypes`'s own — position is what the parity keys
-    // on, so the fifth row is asserted to be the custom type rather than any of
-    // the four seeds.
-    expect(rowTexts[4]).toContain('Invoice');
-    expect(rowTexts.slice(0, 4).some((text) => text.includes('Invoice'))).toBe(false);
+    // on, so the row after the seeds is asserted to be the custom type rather
+    // than any of the seeds (five since wtg2 T5: the Decision), counted from the
+    // seed list rather than spelled as a literal.
+    expect(rowTexts[builtins.length]).toContain('Invoice');
+    expect(rowTexts.slice(0, builtins.length).some((text) => text.includes('Invoice'))).toBe(false);
     // NO "the even rows number two" assertion here, deliberately. It would be
-    // arithmetic off `toHaveLength(5)` two lines up — a control that cannot fail
+    // arithmetic off `toHaveLength(builtins.length + 1)` above — a control that cannot fail
     // independently of the assertion beside it. The parity itself is not this
     // half's to measure: it is read out of `ui.css` in
     // `packages/ui/test/tokens.test.ts`, which is the only place it can be
@@ -270,7 +272,7 @@ describe('TicketTypeListScreen', () => {
  * or a string exists in source** — that is the shape this repo keeps
  * re-finding, and the dispatch says so explicitly.
  *
- * The fixture is `4 built-ins (ranks 1–4) + Invoice (5) + Errand (6)`, in that
+ * The fixture is `5 built-ins (ranks 1–4; the Decision at 3 since wtg2 T5) + Invoice (5) + Errand (6)`, in that
  * order. It is chosen so that ONE row has a control that can actually move:
  * Invoice sits between a built-in above it and Errand below it.
  */
@@ -339,7 +341,7 @@ describe('TicketTypeListScreen — the ↑/↓ reorder (Tasks 6+7, lifted 2026-0
     await screen.findByText('Invoice');
 
     const rows = Array.from(container.querySelectorAll('.ticket-type-list__rows > li'));
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(builtins.length + 2);
 
     const reorder = screen.getByRole('button', { name: 'Reorder Invoice' });
     expect(reorder.tagName).toBe('BUTTON');
@@ -479,7 +481,7 @@ describe('TicketTypeListScreen — the ↑/↓ reorder (Tasks 6+7, lifted 2026-0
     // presence of a row: "Invoice is somewhere on the page" is true before and
     // after a re-order, so it could not fail — found by review, and replaced.
     expect(renderedOrder(container)).toEqual(before);
-    expect(renderedOrder(container).slice(4)).toEqual(['Invoice', 'Errand']);
+    expect(renderedOrder(container).slice(builtins.length)).toEqual(['Invoice', 'Errand']);
   });
 
   /**
@@ -645,12 +647,12 @@ describe('TicketTypeListScreen — the ↑/↓ reorder (Tasks 6+7, lifted 2026-0
     const user = userEvent.setup();
     const { container } = renderReorderableList();
     await screen.findByText('Invoice');
-    expect(renderedOrder(container).slice(4)).toEqual(['Invoice', 'Errand']);
+    expect(renderedOrder(container).slice(builtins.length)).toEqual(['Invoice', 'Errand']);
 
     await openReorder(user, 'Invoice');
     await user.click(menuItem('Move down'));
 
-    expect(renderedOrder(container).slice(4)).toEqual(['Errand', 'Invoice']);
+    expect(renderedOrder(container).slice(builtins.length)).toEqual(['Errand', 'Invoice']);
   });
 
   /**
@@ -682,7 +684,10 @@ describe('TicketTypeListScreen — the ↑/↓ reorder (Tasks 6+7, lifted 2026-0
     const byName = new Map(gateway.submitted.map((event) => [(event.payload as TicketTypeDef).name, event.payload as TicketTypeDef]));
     expect(byName.get('Errand')?.rank).toBe(5);
     expect(byName.get('Invoice')?.rank).toBe(6);
-    expect(renderedOrder(container).slice(0, builtins.length)).toEqual(builtins.map((b) => b.name));
+    // The list sorts by rank, then id (wtg2 T5: the rank-3 Decision draws between Story and Task), not seed order.
+    expect(renderedOrder(container).slice(0, builtins.length)).toEqual(
+      [...builtins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1)).map((b) => b.name),
+    );
     expect(renderedOrder(container).slice(builtins.length)).toEqual(['Errand', 'Invoice']);
   });
 });
@@ -1981,5 +1986,18 @@ describe('23.094 Save is quiet while the form is unchanged', () => {
     renderEditor(null);
     await user.type(await screen.findByRole('textbox', { name: 'Type name' }), 'Site inspection');
     expect(screen.getByRole('button', { name: 'Save ticket type' }).className).toContain('gn-button--primary');
+  });
+});
+
+describe('29.144 the built-in seeds draw their own icons', () => {
+  it('29.144 every built-in seed names an icon this build can draw, and the Decision draws a diamond, not the folder fallback', () => {
+    for (const def of builtinTicketTypeDefs('wf')) expect(TYPE_ICON_NAMES, def.id).toContain(def.icon);
+    const decision = builtinTicketTypeDefs('wf').find((d) => d.id === DECISION_TYPE_ID)!;
+    expect(decision.icon).toBe('diamond');
+    const { container } = render(<TypeIcon name={decision.icon} />);
+    const drawn = container.querySelector('path')?.getAttribute('d');
+    // The diamond's own path, not merely "not the folder": an absent <path> reads `undefined`, which is not the folder either.
+    expect(drawn).toBe(TYPE_ICONS.diamond[0].d);
+    expect(drawn).not.toBe(TYPE_ICONS.folder[0].d);
   });
 });

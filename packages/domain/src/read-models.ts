@@ -31,8 +31,14 @@ import type { NoteScope, NoteScopeMode } from './note-state.js';
  * applied, and both replace a `null`/`0` the plan text carried.
  */
 
-/** Owner decision (coordination doc): a reopen names the child that caused it. */
-export type TransitionCause = { kind: 'reopened-for-child'; childTicketId: string };
+/**
+ * Owner decision (coordination doc): a reopen-for-child names the child that caused it. The three flow kinds (wtg2 T8,
+ * `flow/causes.ts`) name no child, and reach a viewer as their kind only: their ids may name a ticket or a person the
+ * viewer cannot see (spec FL-1, `viewerSafeCause`).
+ */
+export type TransitionCause =
+  | { kind: 'reopened-for-child'; childTicketId: string }
+  | { kind: 'led-to' | 'reopened-by-flow' | 'branch-not-taken' };
 
 /**
  * Who claimed the current state, and when — by both clocks. The provenance
@@ -50,7 +56,17 @@ export type StateProvenance = {
   clientTime: string;
   serverTime: string;
   cause: TransitionCause | null;
+  /**
+   * WHICH event made the claim: `'created'` for a creation (in its initial state or born finished) and for a draft's
+   * publish, `'moved'` for a transition. The board card prints "Created in Done by …" or "Moved to Done by …" from it, so
+   * a ticket nobody moved is never said to have been moved. OPTIONAL on the wire — a snapshot written before this field,
+   * or an older server, omits it — and an absent `via` is read as `'moved'`, the only line the card used to print.
+   */
+  via?: StateClaimVia;
 };
+
+/** The event kind behind a state claim; see `StateProvenance.via`. */
+export type StateClaimVia = 'created' | 'moved';
 
 /**
  * A parent's child counts as a viewer is honestly told them — spec §6's
@@ -76,8 +92,8 @@ export type StateProvenance = {
  * category comes from `proj_tickets`. A child the first knows and the second
  * has no row for has an UNKNOWN category, and counting it as non-terminal
  * would understate "done" while looking exactly like a true count. So it is
- * counted on its own line: `terminalChildren + uncategorizedChildren <=
- * totalChildren`, and a client rendering "5 of 8 done" while
+ * counted on its own line: `terminalChildren + notTakenChildren +
+ * uncategorizedChildren <= totalChildren`, and a client rendering "5 of 8 done" while
  * `uncategorizedChildren > 0` is rendering a number it was told is incomplete.
  *
  * It is 0 whenever BOTH projections are current with the ledger — the condition,
@@ -93,7 +109,13 @@ export type StateProvenance = {
  */
 export type TicketRollup = {
   totalChildren: number;
+  /** Terminal children that were not closed Not taken: a DONE count (wtg2 T17). */
   terminalChildren: number;
+  /**
+   * wtg2 T17 (Q1): terminal children closed Not taken by the flow, counted APART from `terminalChildren`, which is done
+   * only; ABSENT when 0. `terminalChildren + notTakenChildren + uncategorizedChildren <= totalChildren`.
+   */
+  notTakenChildren?: number;
   uncategorizedChildren: number;
   restrictedCount: number;
 };
@@ -221,6 +243,11 @@ export type TicketCard = {
   /** The closed flag (backlog/closed spec §3.3, 2026-09-17); see this type's own docblock. */
   closed: { actorId: string; at: string } | null;
   /**
+   * wtg2 T17 (Q1): this ticket was closed "Not taken" by the flow. ABSENT otherwise; never names the Decision (a card is
+   * served to viewers who may not see it).
+   */
+  notTaken?: true;
+  /**
    * The backlog rank key (spec §8.1, second wave 2026-09-18), or `null` when
    * nobody has ranked this ticket. REQUIRED here for the same reason `closed`
    * above is: every producer of a card is the server's own assembler, reading
@@ -317,7 +344,7 @@ export type BoardResponse = { projectId: string; workspaceId: string; columns: B
  * No `cause`, unlike `StateProvenance`: a reopen names the child that caused it
  * because `ticket.transitioned` carries a `cause` field, and
  * `ticket.assigned`'s payload is `{ assigneeId }` and nothing else
- * (`packages/domain/src/events/ticket-events.ts:50`). A nullable `cause` here
+ * (`packages/domain/src/events/ticket-events.ts:51`). A nullable `cause` here
  * would be a field no event could ever fill.
  */
 export type AssignmentProvenance = {
@@ -328,7 +355,8 @@ export type AssignmentProvenance = {
 
 /**
  * A `TicketCard` plus the five facts the LIST route — and only the list route —
- * also serves (ruling P25 clause 1).
+ * also serves (ruling P25 clause 1), and a sixth the list route adds after
+ * assembly: the paper pin's counts (`pin`, Workflow and Timeline graphs T12).
  *
  * ## Why this is a separate type and not five fields on `TicketCard`
  *
@@ -386,6 +414,12 @@ export type AssignmentProvenance = {
  *   restricted parent there would invent an existence the system has no evidence
  *   for. Strictly less than the `parent: { kind: 'restricted', id }` the single
  *   ticket read already serves for the same viewer over the same rows.
+ * - `pin` — the paper pin (Workflow and Timeline graphs T12, 29.113): the notes
+ *   this viewer may read that are attached to the ticket (homed in the card's
+ *   workspace, live, in a live home project, admitted by `visibleNotesWhere`)
+ *   and the attachments the ticket owns there, as two counts. The list route adds
+ *   it to every card, zeros included, after `assembleListCards`; the other list
+ *   reads that share that assembler leave it off, which is why it is optional.
  */
 export type ListCard = TicketCard & {
   typeRank: number;
@@ -393,7 +427,16 @@ export type ListCard = TicketCard & {
   stateName: string;
   assignedProvenance: AssignmentProvenance | null;
   hasRestrictedParent: boolean;
+  /**
+   * The paper pin (Workflow and Timeline graphs, TG-11 and TV-10): the notes THIS viewer may read in the card's workspace that
+   * are attached to its ticket, and the attachments it owns there. The list route sends it on every card (`routes/list.ts`,
+   * `read/pin-counts.ts`); it is optional in the TYPE only because `assembleListCards` (the other list reads share it) omits it.
+   */
+  pin?: PinCounts;
 };
+
+/** How many notes and attachments a ticket has, counted for one viewer (the paper pin, TG-11). */
+export type PinCounts = { notes: number; attachments: number };
 
 export type ListGroup = { key: string; label: string; cards: ListCard[] };
 

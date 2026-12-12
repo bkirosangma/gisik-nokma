@@ -414,7 +414,7 @@ describe('27.420–27.426 the embedding worker’s items pass (KG-D T2)', () => 
     const nudged: string[] = [];
     const recordingIngest: IngestService = {
       ingestBatch: async () => [],
-      ingestClientBatch: async () => [],
+      ingestClientBatch: async () => [], ingestAtomic: async () => ({ status: 'committed', results: [] }), ingestClientAtomic: async () => ({ status: 'committed', results: [] }),
       onEventCommitted: (listener) => {
         listeners.push(listener);
         return () => {

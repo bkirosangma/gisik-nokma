@@ -37,6 +37,14 @@ export type SegmentedControlProps<T extends string> = {
    */
   fade?: boolean;
   /**
+   * `'tabs'` (the default) is a tablist: `tablist` / `tab` / `aria-selected`, for a choice that switches a panel or a route.
+   * `'radio'` is a radio group: `radiogroup` / `radio` / `aria-checked`, for a choice of ONE value that switches no panel —
+   * the Timeline's Day | Week | Month zoom (spec VP-10; Workflow and Timeline graphs Part 1 T9, case 29.087). Only the roles
+   * change: the classes, the roving tabindex and the arrow keys (which move AND select) are the same, so a radio group looks
+   * and moves exactly like the tab track. Absent, every existing render site is byte-identical.
+   */
+  variant?: 'tabs' | 'radio';
+  /**
    * In a track that scrolls (the caller's CSS makes it one), keep the SELECTED option wholly in view: whenever the choice
    * changes (a tap on an option the track half hides, a host that switches the choice itself) the TRACK scrolls by the
    * least amount that brings that option inside its scrollport, inset by the track's own `scroll-padding` (set it to the
@@ -73,7 +81,9 @@ function revealInTrack(track: HTMLElement, option: HTMLElement): void {
  * HIG's method / view picker. Replaces the bordered `.gn-view-tabs` buttons
  * with a fill track and a raised selected segment, keeping the exact roles the
  * old markup carried — `tablist`, `tab`, `aria-selected` — so the accessible-name
- * ratchet (13.285/13.287) sees no loss.
+ * ratchet (13.285/13.287) sees no loss. `variant="radio"` swaps those three for
+ * `radiogroup`, `radio` and `aria-checked` (29.087); everything below about the
+ * keyboard holds for both.
  *
  * ## P9 — the roles promised a keyboard model that was not there
  *
@@ -115,8 +125,10 @@ export function SegmentedControl<T extends string>({
   'aria-label': ariaLabel,
   className,
   fade = false,
+  variant = 'tabs',
   keepSelectedInView = false,
 }: SegmentedControlProps<T>) {
+  const radio = variant === 'radio';
   const trackRef = useRef<HTMLDivElement | null>(null);
   const edgesRef = useScrollEdges<HTMLDivElement>('x', trackRef);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -169,7 +181,7 @@ export function SegmentedControl<T extends string>({
     // the track rather than replacing it — and `undefined` leaves the attribute
     // byte-identical to what every existing call site already renders.
     <div
-      role="tablist"
+      role={radio ? 'radiogroup' : 'tablist'}
       aria-label={ariaLabel}
       ref={fade ? edgesRef : trackRef}
       className={[
@@ -186,9 +198,9 @@ export function SegmentedControl<T extends string>({
             ref={(element) => {
               tabRefs.current[index] = element;
             }}
-            role="tab"
+            role={radio ? 'radio' : 'tab'}
             type="button"
-            aria-selected={on}
+            {...(radio ? { 'aria-checked': on } : { 'aria-selected': on })}
             tabIndex={index === tabStopIndex ? 0 : -1}
             className={on ? 'gn-segmented__item gn-segmented__item--on' : 'gn-segmented__item'}
             onClick={() => onChange(option.value)}

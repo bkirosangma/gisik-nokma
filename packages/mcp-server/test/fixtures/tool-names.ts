@@ -20,7 +20,7 @@ export const TOOL_NAMES_BY_MODULE = {
   ],
   note: [
     // note begin (T7)
-    'list_notes', 'get_note', 'create_note', 'update_note', 'link_note', 'delete_note', 'restore_note', 'get_note_history',
+    'list_notes', 'get_note', 'create_note', 'update_note', 'link_note', 'delete_note', 'restore_note', 'restore_note_version', 'get_note_history',
     // note end
   ],
   attachment: [
@@ -30,13 +30,13 @@ export const TOOL_NAMES_BY_MODULE = {
   ],
   ticket: [
     // ticket begin (T9)
-    'update_ticket', 'close_ticket', 'reopen_ticket', 'delete_ticket', 'restore_ticket', 'get_ticket_history', 'rank_ticket', 'link_tickets',
+    'update_ticket', 'close_ticket', 'reopen_ticket', 'close_tickets', 'delete_ticket', 'restore_ticket', 'get_ticket_history', 'rank_ticket', 'link_tickets',
     // ticket end
   ],
   discovery: [
     // discovery begin (T10)
     'list_ticket_types', 'list_workflows', 'my_work', 'get_attention',
-    'list_notifications', 'mark_notifications_read', 'list_my_invitations', 'respond_to_invitation',
+    'list_notifications', 'mark_notifications_read', 'get_notification_preferences', 'set_notification_preferences', 'list_saved_filters', 'list_my_invitations', 'respond_to_invitation',
     // discovery end
   ],
   memberAdmin: [
@@ -57,6 +57,20 @@ export const TOOL_NAMES_BY_MODULE = {
     // trash begin (T13)
     'list_deleted',
     // trash end
+  ],
+  draft: [
+    // draft begin (drafts T7)
+    'list_my_drafts', 'publish_draft', 'discard_draft',
+    // draft end
+  ],
+  flow: [
+    // flow begin (wtg-part5 T1 to T5)
+    'set_wait_for_all',
+    'get_flow',
+    'get_timeline',
+    'resolve_decision',
+    'publish_flow',
+    // flow end
   ],
   graph: [
     // graph begin (KG-D T2, T6)

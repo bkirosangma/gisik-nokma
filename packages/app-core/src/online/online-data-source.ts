@@ -9,15 +9,19 @@ import {
   type SuggestionListResponse,
 } from '@gisik-nokma/domain';
 import type { DataSource, DataSourceQuery } from '../data-source.js';
+import { decideDoor } from './decide-door.js';
 import type { Actor, FilterSpec, Grouping, ListRow, UserPreferences } from '../view-types.js';
 import { SessionExpiredError } from '../session-expired.js';
 import { readEpoch } from '../read-epoch.js';
+import { scopeQuery } from '../timeline-graph/scope.js';
+import { mapHomeSummary, mapTimelineChunk, mapTimelineIndex, mapTimelineTray } from './map-timeline.js';
 import { HttpError, createHttpClient, type FetchLike, type HttpClient } from './http.js';
 import {
   boardWorkspaceId,
   mapActorNames,
   mapActors,
   mapAttention,
+  mapFlow,
   mapHome,
   mapPurgedLookup,
   mapWorkspaceSettings,
@@ -33,6 +37,7 @@ import {
   mapListPage,
   listWorkspaceId,
   mapMyWork,
+  mapDraftRows,
   mapMyWorkPreferences,
   mapNoteComments,
   mapNoteDetail,
@@ -47,6 +52,8 @@ import {
   mapTicketComments,
   mapTicketLinks,
   mapTicketRead,
+  mapPublishRefusal,
+  mapPublishSuccess,
   mapTicketTypes,
   mapWorkflowDef,
   mapWorkspaceRefs,
@@ -111,6 +118,8 @@ export function listQueryString(filter: FilterSpec, grouping: Grouping): string 
  * The online implementation of amendment 10's `DataSource`: HTTP + WS.
  *
  * ## ZERO of the THIRTEEN query methods REFUSE — the register is the record
+ *
+ * **⚠ AMENDED 2026-12-10 (WTG Part 4 T4):** THIRTEEN is the count of 2026-09-20; `DataSourceQuery` has 44 members now (the four timeline reads included, all served), and ZERO still refuse.
  *
  * **⚠ CORRECTED 2026-09-20.** This heading read *"FOUR of the THIRTEEN query
  * methods REFUSE, and that is the design"*, and the paragraph under it named the
@@ -555,7 +564,7 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
      * "not a member of this workspace" (`door(..., 'members-only')`,
      * `builder-reads.ts:534`), and `[]` reads as "this workspace defines no
      * ticket types". That is not merely wrong, it is impossible — Plan 4's
-     * bootstrap materialises the four built-ins as real `ticket-type.defined`
+     * bootstrap materialises the built-ins as real `ticket-type.defined`
      * events in every workspace from its first moment — so an empty answer would
      * be a claim no real workspace could ever produce, handed to a New-ticket
      * dialog which would then offer NO types at all. Same argument as
@@ -610,6 +619,8 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
       ]);
       return mapMyWork(raw, roster);
     },
+    /** Drafts T8: the viewer's own drafts (T4's route, `apps/server/src/routes/drafts.ts`). Never a key. */
+    getMyDrafts: async (workspaceId) => mapDraftRows(await http.get(`/v1/workspaces/${workspaceId}/drafts`)),
 
     /**
      * TWO reads, and the join is the fourth item kind.
@@ -643,6 +654,43 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
 
     /** One read, no roster: Home's numbers name no actor. */
     getHome: async (workspaceId) => mapHome(await http.get(`/v1/workspaces/${workspaceId}/home`)),
+
+    /**
+     * The Timeline graph's reads (WTG Part 4 T4). One canonical query per scope (`scopeQuery`: sorted, de-duplicated ids), so two spellings
+     * of a scope are one URL. A 404 is the GET affordance's `null` ("no workspace of this scope is readable"), passed through by each mapper.
+     */
+    getTimelineIndex: async (scope) => mapTimelineIndex(await http.get(`/v1/timeline/index?${scopeQuery(scope)}`)),
+    getTimelineChunk: async (scope, window, cursor) =>
+      mapTimelineChunk(
+        await http.get(`/v1/timeline/chunk?${scopeQuery(scope)}&from=${window.from}&to=${window.to}${cursor === undefined ? '' : `&cursor=${cursor}`}`),
+      ),
+    getTimelineTray: async (scope, cursor) =>
+      mapTimelineTray(await http.get(`/v1/timeline/tray?${scopeQuery(scope)}${cursor === undefined ? '' : `&cursor=${cursor}`}`)),
+    getHomeSummary: async (scope) => mapHomeSummary(await http.get(`/v1/home/summary?${scopeQuery(scope)}`)),
+
+    /**
+     * The Workflow graph's read (Part 3 T3): the route's `FlowRead`, guarded by `mapFlow` and not reshaped. `Promise<FlowRead>`
+     * has no absence value, so the route's one 404 (a deleted ticket, one this viewer cannot see, someone else's draft) is
+     * re-raised as the status it was, `getBoard`'s rule, and never reaches `mapFlow` as a body that was never sent.
+     */
+    getFlow: async (workspaceId, ticketId) => {
+      const path = `/v1/workspaces/${workspaceId}/tickets/${ticketId}/flow`;
+      const raw = await http.get(path);
+      if (raw === null) throw new HttpError(404, path);
+      return mapFlow(raw);
+    },
+
+    publishFlow: async (workspaceId, ticketIds) => {
+      try {
+        return mapPublishSuccess(await http.post(`/v1/workspaces/${workspaceId}/drafts/publish`, { ticketIds }));
+      } catch (cause) {
+        if (cause instanceof HttpError && cause.status === 409) {
+          const refusal = mapPublishRefusal(cause.body);
+          if (refusal !== null) return refusal;
+        }
+        throw cause;
+      }
+    },
 
     /**
      * The SAME route as `getAttention`, one key of it (second wave, Task 6).
@@ -721,6 +769,9 @@ export function createOnlineDataSource(deps: OnlineDataSourceDeps): DataSource {
       // A refused write throws `HttpError` inside `http.put` (only a GET's 404 comes back as
       // `null`), and a 200 is mapped like the read: it is the document that was STORED.
       mapMyWorkPreferences(await http.put('/v1/me/my-work-preferences', preferences)),
+
+    // Workflow graph, Part 3 T11: the Decide door (a dry run and a write), refusals as data.
+    ...decideDoor(http),
   };
 
   return {

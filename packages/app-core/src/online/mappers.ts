@@ -1,4 +1,11 @@
-import type { GroupRow, HomeNumberKey, HomeResponse, LinkedFromPage, LinkedFromRow } from '@gisik-nokma/domain';
+import type {
+  FlowRead,
+  GroupRow,
+  HomeNumberKey,
+  HomeResponse,
+  LinkedFromPage,
+  LinkedFromRow,
+} from '@gisik-nokma/domain';
 import { ATTENTION_SHOW_VALUES, isRankKey, NOTE_SCOPE_MODES, PRIORITIES, TICKET_LINK_KINDS, VISIBILITY_MODES } from '@gisik-nokma/domain';
 import { MappingError, asArray, asDeletedItemKind, asNumber, asRecord, asString, asStringOrNull, mapDeletedItems } from '../wire-readers.js';
 import type {
@@ -11,6 +18,7 @@ import type {
   NoteScopeMode,
   NoteSummary,
   NoteVersion,
+  PassRecord,
   Priority,
   PurgedRef,
   StateCategory,
@@ -36,6 +44,7 @@ import type {
   ListColumnId,
   ListRow,
   MyWorkView,
+  DraftRow,
   // The VIEW model, from `../view-types.js` and not from the domain: it is the
   // one with `source` on it, and `mapNoteSearchHits` is where `source` is made.
   NoteSearchHit,
@@ -50,6 +59,7 @@ import type {
   TicketHistoryEvent,
   TicketLinkView,
   TicketListView,
+  TicketPin,
   TicketRead,
   TicketVisibility,
   TransitionCause,
@@ -61,11 +71,12 @@ import type {
 // What a roster JOIN's value is built with. A REAL runtime import, unlike the
 // two type-only ones below: this module is what resolves an actor id to
 // something printable, and the rule for that is `memberLabel`'s.
+import type { DecideRefusalRead, PublishFlowResult } from '../data-source.js';
 import { memberLabel } from '../member-label.js';
 // The list entry union lives with the component that renders it; see the note
 // on the same import in `../data-source.ts`. Type-only, so no runtime edge.
 import type { AttachmentListEntry } from '../views/attachment-list.js';
-import type { MyWorkPreferences } from '@gisik-nokma/domain';
+import type { DecidePlanRead, DecideWriteRead, MyWorkPreferences } from '@gisik-nokma/domain';
 // The comment view type lives with its component for the same reason, and the
 // same type-only import keeps the dependency erased at runtime.
 import type { TicketComment } from '../views/comments-thread.js';
@@ -339,9 +350,18 @@ function asTicketLinkKind(value: unknown, path: string): TicketLinkKind {
   return text as TicketLinkKind;
 }
 
+/** A typed link's direction, refused by name when it is not `out` or `in` (spec A §2.1). */
+function asLinkDirection(value: unknown, path: string): 'out' | 'in' {
+  const direction = asString(value, path);
+  if (direction !== 'out' && direction !== 'in') throw new MappingError(path, 'one of out/in');
+  return direction;
+}
+
 /**
- * `ticketState.links`: the folded OUTBOUND links, which the detail read serves
- * filtered to targets this viewer can see (typed-links T4). Absent on the wire
+ * `ticketState.links`: the folded links (outbound, plus on a draft the entries
+ * filed from the other end, which carry `from`, drafts R42), which the detail
+ * read serves filtered to the other end this viewer can open (typed-links T4,
+ * drafts T6). Absent on the wire
  * when none remain, and absent here too when the wire sends none or `[]`: the
  * domain's absent-not-empty rule (`TicketState.links?`). Present but not an
  * array is refused by name.
@@ -351,7 +371,14 @@ function mapTicketStateLinks(value: unknown, path: string): { links?: TicketLink
   const links = asArray(value, path).map((entry, index) => {
     const at = `${path}[${index}]`;
     const link = asRecord(entry, at);
-    return { kind: asTicketLinkKind(link['kind'], `${at}.kind`), targetId: asString(link['targetId'], `${at}.targetId`) };
+    return {
+      kind: asTicketLinkKind(link['kind'], `${at}.kind`),
+      targetId: asString(link['targetId'], `${at}.targetId`),
+      // Drafts R42: a draft-side entry names its source; a plain entry has no key at all (absent, never undefined).
+      ...(link['from'] === undefined ? {} : { from: asString(link['from'], `${at}.from`) }),
+      // A `leads_to` branch name (wtg2 T2), absent the same way.
+      ...(link['label'] === undefined ? {} : { label: asString(link['label'], `${at}.label`) }),
+    };
   });
   return links.length > 0 ? { links } : {};
 }
@@ -383,11 +410,14 @@ export function mapProvenance(
 ): ClaimProvenance {
   const record = asRecord(raw, path);
   const actorId = asString(record['actorId'], `${path}.actorId`);
+  const via = record['via'];
   return {
     actorId,
     actorName: roster.get(actorId) ?? null,
     clientTime: asString(record['clientTime'], `${path}.clientTime`),
     serverTime: asString(record['serverTime'], `${path}.serverTime`),
+    // Absent on an older server's payload; any other value is not one this client knows and reads as 'moved' too.
+    ...(via === 'created' ? { via } : {}),
   };
 }
 
@@ -439,6 +469,8 @@ export function mapRollup(raw: unknown, path = 'rollup'): RollupToViewer | null 
   return {
     totalChildren: asNumber(record['totalChildren'], `${path}.totalChildren`),
     terminalChildren: asNumber(record['terminalChildren'], `${path}.terminalChildren`),
+    // wtg2 T17: absent stays absent (the server sends it only when nonzero).
+    ...(record['notTakenChildren'] === undefined ? {} : { notTakenChildren: asNumber(record['notTakenChildren'], `${path}.notTakenChildren`) }),
     restrictedCount: asNumber(record['restrictedCount'], `${path}.restrictedCount`),
   };
 }
@@ -466,7 +498,7 @@ export function mapRollup(raw: unknown, path = 'rollup'): RollupToViewer | null 
  *
  * The route has sent `role` since it first answered
  * (`routes/builder-reads.ts:247`, returned at `:259`), and the wire type is
- * `WorkspaceMember` (`packages/domain/src/read-models.ts:547`).
+ * `WorkspaceMember` (`packages/domain/src/read-models.ts:553`).
  *
  * ## What did NOT change
  *
@@ -581,8 +613,9 @@ export function withActorNames(
 
 /**
  * `StateProvenance.cause` is `TransitionCause | null` — REQUIRED and nullable
- * (`packages/domain/src/read-models.ts`), and `TransitionCause` has exactly one
- * member.
+ * (`packages/domain/src/read-models.ts`), and `TransitionCause` has two members:
+ * `reopened-for-child` with its child, and the three flow kinds (wtg2 T8), which
+ * the server serves as `{ kind }` only and which map to exactly that here.
  *
  * `null` therefore survives and is the TRUTH: the server is saying this
  * transition had no cause, which is what the card renders as an ordinary move.
@@ -593,12 +626,16 @@ export function withActorNames(
  * thing `TransitionCause` was added to prevent, produced by the code meant to
  * carry it.
  */
+const FLOW_KINDS = ['led-to', 'reopened-by-flow', 'branch-not-taken'] as const;
+
 function mapCause(raw: unknown, path: string): TransitionCause | null {
   if (raw === null) return null;
   const record = asRecord(raw, path);
   const kind = asString(record['kind'], `${path}.kind`);
+  const flow = FLOW_KINDS.find((k) => k === kind);
+  if (flow !== undefined) return { kind: flow };
   if (kind !== 'reopened-for-child') {
-    throw new MappingError(`${path}.kind`, `reopened-for-child (got ${kind})`);
+    throw new MappingError(`${path}.kind`, `reopened-for-child, ${FLOW_KINDS.join(', ')} (got ${kind})`);
   }
   return {
     kind: 'reopened-for-child',
@@ -836,6 +873,19 @@ export function mapHistory(raw: unknown): TicketHistoryEvent[] {
                 ? null
                 : { key: asStringOrNull(asRecord(event['linkTarget'], `${path}.linkTarget`), 'key', `${path}.linkTarget.key`) },
           }),
+      // Flow-caused events only (wtg2 T17): `null` is a withheld cause ticket, absent is no flow cause (or an older server).
+      ...(event['causeTicket'] === undefined
+        ? {}
+        : {
+            causeTicket:
+              event['causeTicket'] === null
+                ? null
+                : { key: asStringOrNull(asRecord(event['causeTicket'], `${path}.causeTicket`), 'key', `${path}.causeTicket.key`) },
+          }),
+      // Link events only (drafts T6 FIX 1): absent stays absent, and the copy reads that as `'out'`.
+      ...(event['linkDirection'] === undefined
+        ? {}
+        : { linkDirection: asLinkDirection(event['linkDirection'], `${path}.linkDirection`) }),
     };
   });
 }
@@ -1034,7 +1084,7 @@ export function mapWorkflowDef(raw: unknown): WorkflowDef {
  *
  * Every field the client needs is on the wire, under the client's own spelling:
  * the route's body is typed `TicketTypeListResponse`
- * (`packages/domain/src/read-models.ts:301`) whose `ticketTypes` are the very
+ * (`packages/domain/src/read-models.ts:307`) whose `ticketTypes` are the very
  * `TicketTypeDef` this returns, and `readTicketTypes`
  * (`apps/server/src/routes/builder-reads.ts:172`) builds each entry as
  * `{id, name, icon, rank, workflowId, fields}`. Case 7.38
@@ -1788,6 +1838,31 @@ function mapClosed(raw: unknown, path: string): { actorId: string; at: string } 
   };
 }
 
+/** `TicketState.passes` (wtg2 T5, PS-2), read member by member: a garbled record is refused by path, never cast. */
+function mapPasses(raw: unknown, path: string): PassRecord[] {
+  const nullableString = (value: unknown, at: string): string | null => (value === null ? null : asString(value, at));
+  return asArray(raw, path).map((entry, index) => {
+    const at = `${path}[${index}]`;
+    const record = asRecord(entry, at);
+    return {
+      pass: asNumber(record['pass'], `${at}.pass`),
+      outcome: nullableString(record['outcome'], `${at}.outcome`),
+      by: asString(record['by'], `${at}.by`),
+      at: asString(record['at'], `${at}.at`),
+      revisions: asArray(record['revisions'], `${at}.revisions`).map((raw, r) => {
+        const rat = `${at}.revisions[${r}]`;
+        const revision = asRecord(raw, rat);
+        return {
+          from: nullableString(revision['from'], `${rat}.from`),
+          to: nullableString(revision['to'], `${rat}.to`),
+          by: asString(revision['by'], `${rat}.by`),
+          at: asString(revision['at'], `${rat}.at`),
+        };
+      }),
+    };
+  });
+}
+
 /**
  * The wire's `rank` → `string | null` (spec §8.1, second wave 2026-09-18).
  * `null` survives as the truth — "nobody has ranked this ticket", which is a
@@ -1831,6 +1906,17 @@ function mapRank(raw: unknown, path: string): string | null {
 function mapOptionalInstant(raw: unknown, path: string): string | null {
   if (raw === null || raw === undefined) return null;
   return asString(raw, path);
+}
+
+/**
+ * The list row's optional paper-pin counts (TG-11) as a spread: `{}` when the wire has none (a server that predates the field:
+ * unknown, never zero), `{ pin }` when it has both counts. A half-built object, a string or a non-number count is a refusal
+ * that names the path (case 29.114).
+ */
+function mapPin(raw: unknown, path: string): { pin?: TicketPin } {
+  if (raw === undefined) return {};
+  const record = asRecord(raw, path);
+  return { pin: { notes: asNumber(record['notes'], `${path}.notes`), attachments: asNumber(record['attachments'], `${path}.attachments`) } };
 }
 
 function mapListRow(raw: unknown, path: string, roster: ReadonlyMap<string, string>): ListRow {
@@ -1895,6 +1981,10 @@ function mapListRow(raw: unknown, path: string, roster: ReadonlyMap<string, stri
     // server assembler reads `proj_tickets.rank` (`read/ticket-cards.ts`), the
     // card's `rank` rides the JSON, and this is the client half — case 13.703.
     rank: mapRank(record['rank'], `${path}.rank`),
+    // wtg2 T17 (Q1): the card's mark, absent when the server did not set it.
+    ...(record['notTaken'] === true ? { notTaken: true as const } : {}),
+    // The paper pin (TG-11): absent from a server that predates it, whole when present. A half-built object is refused.
+    ...mapPin(record['pin'], `${path}.pin`),
   };
 }
 
@@ -2135,7 +2225,25 @@ function mapTicketState(raw: unknown, path: string): TicketState {
     // — is strict, and the two are read by the same surfaces.
     deleted: mapClosed(record['deleted'], `${path}.deleted`),
     ...mapTicketStateLinks(record['links'], `${path}.links`),
+    // A Decision's outcome and passes (wtg2 T5). Tolerant: absent when absent, the wire's own shape (`rowToTicketState`
+    // spreads them only when set); the VALUE is still policed.
+    ...(record['outcome'] === undefined || record['outcome'] === null ? {} : { outcome: asString(record['outcome'], `${path}.outcome`) }),
+    ...(record['passes'] === undefined ? {} : { passes: mapPasses(record['passes'], `${path}.passes`) }),
+    // Drafts T8, the SAME lesson a fifth time (13.603): `draft` reaches this body (G7 sends `ticketState.draft`) and a
+    // hand-enumerated mapper drops what it does not name. Strict when present: a draft with no author is not a draft.
+    ...(record['draft'] === undefined ? {} : { draft: mapDraftMarker(record['draft'], `${path}.draft`) }),
+    // A draft's pending children (drafts T6, owner ruling O1), served on its author's read and drawn on its sheet
+    // (AMEND-drafts-t8-pending-children). Tolerant when absent (the server spreads it only when non-empty), strict ids.
+    ...(record['pendingChildren'] === undefined
+      ? {}
+      : { pendingChildren: asArray(record['pendingChildren'], `${path}.pendingChildren`).map((id, index) => asString(id, `${path}.pendingChildren[${index}]`)) }),
   };
+}
+
+/** `TicketState.draft` (drafts T1): `{ authorId, at }`, plus `discarded: true` once discarded (never served: a discarded draft is not read). */
+function mapDraftMarker(raw: unknown, path: string): { authorId: string; at: string } {
+  const marker = asRecord(raw, path);
+  return { authorId: asString(marker['authorId'], `${path}.authorId`), at: asString(marker['at'], `${path}.at`) };
 }
 
 /**
@@ -2290,8 +2398,9 @@ function mapTicketVisibility(raw: unknown, path: string): TicketVisibility {
 
 export function mapTicketRead(raw: unknown, roster: ReadonlyMap<string, string> = new Map()): TicketRead {
   const record = asRecord(raw, 'ticket');
+  const ticket = mapTicketState(record['ticketState'], 'ticket.ticketState');
   return {
-    ticket: mapTicketState(record['ticketState'], 'ticket.ticketState'),
+    ticket,
     title: asString(record['title'], 'ticket.title'),
     stateProvenance: mapProvenance(record['stateProvenance'], 'ticket.stateProvenance', roster),
     // Mapped exactly as the list's card maps it, including the `=== null` arm:
@@ -2324,7 +2433,28 @@ export function mapTicketRead(raw: unknown, roster: ReadonlyMap<string, string> 
     // same three answers the parent does and drops only the `proj_visibility`
     // row that mapper never read anyway.
     epic: mapParentRef(record['epic'], 'ticket.epic'),
+    // Drafts T8 (decision 1): the view's `draft` is the state's marker, not a second wire field.
+    ...(ticket.draft === undefined ? {} : { draft: true as const }),
   };
+}
+
+/** `GET /v1/workspaces/:id/drafts` → `DraftRow[]` (drafts T8). Named fields only: a key must never reach a draft row. */
+export function mapDraftRows(raw: unknown): DraftRow[] {
+  return asArray(asRecord(raw, 'drafts')['items'], 'drafts.items').map((entry, index) => {
+    const at = `drafts.items[${index}]`;
+    const row = asRecord(entry, at);
+    return {
+      ticketId: asString(row['ticketId'], `${at}.ticketId`),
+      projectId: asString(row['projectId'], `${at}.projectId`),
+      projectName: row['projectName'] === null ? null : asString(row['projectName'], `${at}.projectName`),
+      typeId: asString(row['typeId'], `${at}.typeId`),
+      title: asString(row['title'], `${at}.title`),
+      parentId: row['parentId'] === null ? null : asString(row['parentId'], `${at}.parentId`),
+      updatedAt: asString(row['updatedAt'], `${at}.updatedAt`),
+      attachmentCount: asNumber(row['attachmentCount'], `${at}.attachmentCount`),
+      pending: false,
+    };
+  });
 }
 
 /**
@@ -2949,8 +3079,7 @@ export function mapTicketLinks(raw: unknown): TicketLinkView[] {
   return asArray(record['links'], 'links.links').map((entry, index) => {
     const path = `links.links[${index}]`;
     const row = asRecord(entry, path);
-    const direction = asString(row['direction'], `${path}.direction`);
-    if (direction !== 'out' && direction !== 'in') throw new MappingError(`${path}.direction`, 'one of out/in');
+    const direction = asLinkDirection(row['direction'], `${path}.direction`);
     const ticket = asRecord(row['ticket'], `${path}.ticket`);
     return {
       kind: asTicketLinkKind(row['kind'], `${path}.kind`),
@@ -2962,6 +3091,8 @@ export function mapTicketLinks(raw: unknown): TicketLinkView[] {
         title: asString(ticket['title'], `${path}.ticket.title`),
         stateCategory: asStateCategory(ticket['stateCategory'], `${path}.ticket.stateCategory`),
       },
+      // A `leads_to` branch name (wtg2 T2): absent on the wire when none, and absent here too.
+      ...(row['label'] === undefined ? {} : { label: asString(row['label'], `${path}.label`) }),
     };
   });
 }
@@ -3131,3 +3262,131 @@ export function mapPurgedLookup(raw: unknown): PurgedRef[] {
 }
 
 
+
+/**
+ * `FlowRead` as `GET /v1/workspaces/:ws/tickets/:id/flow` sends it (Workflow graph, Part 3 T3). A guard, not a reshape: the wire
+ * IS the view type, and nothing in it is renamed for the client. A body without its spine is an error here, never an empty graph.
+ */
+export function mapFlow(raw: unknown): FlowRead {
+  if (typeof raw !== 'object' || raw === null) throw new Error('mapFlow: the flow body is not an object');
+  const body = raw as Record<string, unknown>;
+  for (const key of ['flowId', 'rootId'] as const) {
+    if (typeof body[key] !== 'string') throw new Error(`mapFlow: ${key} is missing or not a string`);
+  }
+  for (const key of ['nodes', 'edges', 'order', 'start', 'end', 'autoMoves'] as const) {
+    if (!Array.isArray(body[key])) throw new Error(`mapFlow: ${key} is missing or not an array`);
+  }
+  return body as unknown as FlowRead;
+}
+
+/** `finish` from a dry run: the finished states the Decision can reach (possibly none). Absent on the wire when nothing is asked. */
+function mapDecideFinish(raw: unknown): NonNullable<DecidePlanRead['finish']> {
+  const finish = asRecord(raw, 'decide response.plan.finish');
+  return {
+    options: asArray(finish['options'], 'decide response.plan.finish.options').map((row, index) => {
+      const option = asRecord(row, `decide response.plan.finish.options[${index}]`);
+      return { id: asString(option['id'], `decide response.plan.finish.options[${index}].id`), name: asString(option['name'], `decide response.plan.finish.options[${index}].name`) };
+    }),
+  };
+}
+
+/** `{ plan }` from a dry run: every member is checked, because the confirmation lists exactly what this says. */
+export function mapDecidePlan(raw: unknown): DecidePlanRead {
+  const plan = asRecord(raw, 'decide response.plan');
+  const hidden = plan['hiddenMoves'];
+  if (typeof hidden !== 'boolean') throw new MappingError('decide response.plan.hiddenMoves', 'a boolean');
+  const blocked = plan['blocked'];
+  let blockedRead: DecidePlanRead['blocked'] = null;
+  if (blocked !== null) {
+    const record = asRecord(blocked, 'decide response.plan.blocked');
+    const ticketId = record['ticketId'];
+    if (ticketId !== null && typeof ticketId !== 'string') throw new MappingError('decide response.plan.blocked.ticketId', 'a string or null');
+    blockedRead = {
+      ticketId: ticketId as string | null,
+      reason: asString(record['reason'], 'decide response.plan.blocked.reason'),
+      sentence: asString(record['sentence'], 'decide response.plan.blocked.sentence'),
+    };
+  }
+  return {
+    moves: asArray(plan['moves'], 'decide response.plan.moves').map((row, index) => {
+      const move = asRecord(row, `decide response.plan.moves[${index}]`);
+      const kind = move['kind'];
+      if (kind !== 'reopen' && kind !== 'backlog' && kind !== 'not-taken') throw new MappingError(`decide response.plan.moves[${index}].kind`, 'reopen, backlog or not-taken');
+      return { ticketId: asString(move['ticketId'], `decide response.plan.moves[${index}].ticketId`), kind };
+    }),
+    hiddenMoves: hidden,
+    started: asArray(plan['started'], 'decide response.plan.started').map((id, index) => asString(id, `decide response.plan.started[${index}]`)),
+    blocked: blockedRead,
+    ...(plan['finish'] === undefined ? {} : { finish: mapDecideFinish(plan['finish']) }),
+  };
+}
+
+/** `{ filed: ['ticket.decided', …], pass, revised }` from a committed write (D-W3-54). `revised` is `null` or `{from, to}`, each a string or null. */
+export function mapDecideFiled(raw: unknown): DecideWriteRead {
+  const body = asRecord(raw, 'decide response');
+  const pass = body['pass'];
+  if (typeof pass !== 'number' || !Number.isInteger(pass)) throw new MappingError('decide response.pass', 'an integer');
+  const revised = body['revised'];
+  if (revised === undefined) throw new MappingError('decide response.revised', 'null or {from, to}');
+  let revisedRead: DecideWriteRead['revised'] = null;
+  if (revised !== null) {
+    const record = asRecord(revised, 'decide response.revised');
+    const side = (key: 'from' | 'to'): string | null => {
+      const value = record[key];
+      if (value !== null && typeof value !== 'string') throw new MappingError(`decide response.revised.${key}`, 'a string or null');
+      return value as string | null;
+    };
+    revisedRead = { from: side('from'), to: side('to') };
+  }
+  return {
+    filed: asArray(body['filed'], 'decide response.filed').map((type, index) => asString(type, `decide response.filed[${index}]`)),
+    pass,
+    revised: revisedRead,
+  };
+}
+
+/**
+ * The answers of the Decide door that are DATA, not failures: the route's own `{ rule, reason }` at 409 or 422, and its one 404 (a
+ * decision that is gone, hidden or not one is the same answer). Anything else (a 401, a 500, a body that is not a refusal) is `null`
+ * and the caller rethrows.
+ */
+export function mapDecideRefusal(status: number, body: unknown): DecideRefusalRead | null {
+  if (status === 404) return { ok: false, rule: 'decision.not-found', reason: 'That decision is no longer here.' };
+  if (status !== 409 && status !== 422) return null;
+  if (typeof body !== 'object' || body === null) return null;
+  const record = body as Record<string, unknown>;
+  const rule = record['rule'];
+  const reason = record['reason'] ?? record['message'];
+  if (typeof rule !== 'string' || typeof reason !== 'string') return null;
+  return { ok: false, rule, reason };
+}
+
+/** Drafts R49: `200 { results: [{ ticketId, key }] }` in the order given. A body without `results` is an error here, never "nothing published". */
+export function mapPublishSuccess(raw: unknown): PublishFlowResult {
+  const body = asRecord(raw, 'publish response');
+  const results = asArray(body['results'], 'publish response.results');
+  return {
+    ok: true,
+    published: results.map((row, index) => {
+      const record = asRecord(row, `publish response.results[${index}]`);
+      return {
+        ticketId: asString(record['ticketId'], `publish response.results[${index}].ticketId`),
+        key: asString(record['key'], `publish response.results[${index}].key`),
+      };
+    }),
+  };
+}
+
+/** Drafts R49: `409 { rule: 'draft.publish-refused', ticketId, cause: { rule, reason } }`, or `null` when the body is some other refusal. */
+export function mapPublishRefusal(body: unknown): PublishFlowResult | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const record = body as Record<string, unknown>;
+  if (record['rule'] !== 'draft.publish-refused') return null;
+  const cause = typeof record['cause'] === 'object' && record['cause'] !== null ? (record['cause'] as Record<string, unknown>) : {};
+  return {
+    ok: false,
+    ticketId: typeof record['ticketId'] === 'string' ? record['ticketId'] : null,
+    rule: typeof cause['rule'] === 'string' ? cause['rule'] : 'draft.publish-refused',
+    reason: typeof cause['reason'] === 'string' && cause['reason'] !== '' ? cause['reason'] : 'The server refused it.',
+  };
+}

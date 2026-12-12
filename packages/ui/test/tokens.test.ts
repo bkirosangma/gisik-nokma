@@ -1532,12 +1532,12 @@ describe('Step 2c-1 (2026-09-18) — the refreshed export token layer', () => {
       }
     }
     expect(checked).toBe(CONTRAST_PAIRS.length * 6);
-    // The roster only GROWS, except HK-4 (2026-10-02, 24.121), which retired the four fieldRim rows (56 -> 52): 33 until the styling refresh (Plan A Task 1, 2026-09-29) added 11 rows, then 44 until UX fixes T1 (owner U5/U8, 2026-10-02) added 8 (the field ring on four grounds, and textAccent and the accent fill on the stepped track/well; 23.001/23.007; two candidate rows, textAccent and textSubtle on surfaceRaised, were already present). then 52 until prefixes and groups T7 (ruling R5, 2026-10-02) added 4 (level1–level4 on surfaceRaised, 22.143). A floor removed is a guarantee removed, and it would show here first.
+    // The roster only GROWS, except HK-4 (2026-10-02, 24.121), which retired the four fieldRim rows (56 -> 52): 33 until the styling refresh (Plan A Task 1, 2026-09-29) added 11 rows, then 44 until UX fixes T1 (owner U5/U8, 2026-10-02) added 8 (the field ring on four grounds, and textAccent and the accent fill on the stepped track/well; 23.001/23.007; two candidate rows, textAccent and textSubtle on surfaceRaised, were already present). then 52 until prefixes and groups T7 (ruling R5, 2026-10-02) added 4 (level1–level4 on surfaceRaised, 22.143), then 52 until Workflow and Timeline graphs Part 1 T9 (29.104) added 1 (textMuted on timelineWeekend), then 53 until WTG Part 4 T2 (29.303) added 3 (textInverted on the three category fills the Timeline graph's bars use), then 56 until the Knowledge Graph (KV4, 27.257) added 18 (the eight edge roles on surface and surfaceRaised, text on the two concept fills; met at the KG->WG sync 5, 2026-10-05), then 75 until WTG Part 3 T4 (29.250) added 14. A floor removed is a guarantee removed, and it would show here first.
     // No two rows share a pair: a duplicate is a row that guards nothing new but inflates the count below (UX fixes T1
     // fix 1). Asserted BEFORE the count so a re-added copy fails here, by name, and not only as a number that moved.
     expect(new Set(CONTRAST_PAIRS.map((pair) => `${pair.fg}|${pair.bg}`)).size, 'duplicate fg|bg rows').toBe(CONTRAST_PAIRS.length);
-    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52; the Knowledge Graph adds 18 (27.257: eight edge roles on two surfaces, text on two concept fills); 70 until Knowledge Graph E Task 3 added `warning` on `surfaceRaised` (Home's Past due edge, 27.635).
-    expect(CONTRAST_PAIRS.length).toBe(71);
+    // HK-4 (2026-10-02, 24.121): 56 minus the four retired fieldRim rows = 52, plus one: textMuted on timelineWeekend (Workflow and Timeline graphs Part 1 T9, 29.104), plus WTG Part 4 T2's three (29.303), plus the Knowledge Graph's 18 (27.257: eight edge roles on two surfaces, text on two concept fills), plus `warning` on `surfaceRaised` (Home's Past due edge, 27.635), plus the Workflow graph's 14 (29.250: four lines on the canvas and on surfaceRaised, two lines on their fills, text and textMuted on the two fills), plus the stage's two (29.251: `focusRing` and `accent` on `flowCanvas`).
+    expect(CONTRAST_PAIRS.length).toBe(91);
     // And no minimum sits below the floor these rows exist to state, so
     // "re-cleared" cannot have been reached by relaxing a bar to meet a result.
     expect(CONTRAST_PAIRS.every((pair) => pair.minimum >= 3)).toBe(true);
@@ -1681,7 +1681,7 @@ describe('Step 2c-1 (2026-09-18) — the refreshed export token layer', () => {
  * different questions.
  *
  * **The bar carries DATA, so it owes a ratio.** `WorkflowState.category` is
- * `'open' | 'active' | 'terminal'` (`packages/domain/src/workflow.ts:3-7`) — the
+ * `'open' | 'active' | 'terminal'` (`packages/domain/src/workflow.ts:4-8`) — the
  * bar is the only thing on the chip that says WHICH category, so it is a
  * non-text element conveying information and WCAG 1.4.11 holds it to 3:1
  * against what it sits on. It is measured against the COMPOSITE, because the
@@ -1818,17 +1818,17 @@ describe('13.920 — a workflow state chip keeps a boundary under neo, and its c
  * first is its PARITY — the prototype stripes `(i % 2 ? …)` over a 0-based `i`
  * (`desktop.dc.html:3159`, blob `6d7b67c0a52c`), so the tint falls on the
  * **1-indexed EVEN** rows. That is the whole content of the construct and it is
- * silently invertible: **two families in this repo already inverted it**
- * (`.gn-list__table-row`, `ui.css:1088`; `.gn-timeline__row`, `:2703` — both
- * `odd`). The second is that the stripe is VISIBLE — a fill that composites to
+ * silently invertible: **two families in this repo inverted it**
+ * (`.gn-list__table-row`, `ui.css:1088`, still `odd`; `.gn-timeline__row`, `:2703`, `odd` until the paged Timeline grid retired in
+ * Workflow and Timeline graphs Part 1 T9). The second is that the stripe is VISIBLE — a fill that composites to
  * its own ground is a stripe that draws nothing, the identical defect class
  * 13.920 measured for the state chip under `neo`.
  *
  * **What the control does and does not prove, because a control is where this
  * repo's defects hide.** The parity case reads the selector out of `ui.css`, so
  * the parity it asserts is the stylesheet's and not this file's. The control
- * then reads the two inverted siblings **through the same instrument, on the
- * same token**, and asserts their parity is the OTHER one — proving the two
+ * then reads the inverted sibling (the list's; the Timeline's retired with its paged grid) **through the same instrument, on the
+ * same token**, and asserts its parity is the OTHER one — proving the two
  * parity strings are distinguishable here and that this rule is not merely
  * matching a sibling. **It does not prove how a browser stripes**, which needs a
  * rendered page and which no case in this repo has; and it does not prove the
@@ -1871,7 +1871,7 @@ describe('13.894 — the ticket-type list stripes the 1-indexed EVEN rows, and t
     return new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? null;
   };
 
-  it('the parity is EVEN, and the two inverted families read ODD — the control', () => {
+  it('the parity is EVEN, and the inverted list family reads ODD — the control', () => {
     // LOOK THIS STRING UP IN THE FILE FIRST. It is what makes the parity
     // assertions below facts about `ui.css` rather than about a literal in this
     // test: if the selector is not in the stylesheet, nothing after it means
@@ -1882,12 +1882,11 @@ describe('13.894 — the ticket-type list stripes the 1-indexed EVEN rows, and t
     expect(ZEBRA).not.toMatch(/odd/);
 
     // THE CONTROL — same instrument, same TOKEN, the OPPOSITE parity, on the
-    // two families this port measured as inverted. See the docblock for what
+    // family this port measured as inverted. See the docblock for what
     // this does and does not prove.
-    const inverted = [
-      { selector: '.gn-list__table-row:nth-child(odd)', label: 'gn-list' },
-      { selector: '.gn-timeline__row:nth-of-type(odd)', label: 'gn-timeline' },
-    ] as const;
+    // The Timeline's `.gn-timeline__row:nth-of-type(odd)` was the second inverted family; it retired with the paged grid
+    // (Workflow and Timeline graphs Part 1 T9, 29.106), so the control reads the one that is left.
+    const inverted = [{ selector: '.gn-list__table-row:nth-child(odd)', label: 'gn-list' }] as const;
     const siblingParities = new Set<string>();
     for (const { selector, label } of inverted) {
       const body = declarationsFor(UI_CSS_TEXT, selector);
@@ -2517,5 +2516,124 @@ describe('the Knowledge Graph colours', () => {
     expect(contrastRatio(colorOf('light', 'graphCardLine'), colorOf('light', 'surface'))).toBeLessThan(3);
     expect(contrastRatio(colorOf('dark', 'graphCardLine'), colorOf('dark', 'surface'))).toBeLessThan(3);
     expect(CONTRAST_PAIRS.some((p) => p.fg === 'fogDot' || p.bg === 'fogDot' || p.fg === 'graphCardLine' || p.bg === 'graphCardLine')).toBe(false);
+  });
+});
+
+/** 29.250: the Workflow graph's colours (spec Part 3 section 10, WG-10). Values: plan T4's table; a pair that fails is stepped by 0x080808, never waived. */
+describe('the Workflow graph colours', () => {
+  const FLOW_ROLES = ['flowEdge', 'flowEdgeMuted', 'flowNoteLine', 'flowNoteFill', 'flowNotTakenFill', 'flowNotTakenLine', 'flowCanvas'] as const;
+  const LINES = ['flowEdge', 'flowEdgeMuted', 'flowNoteLine', 'flowNotTakenLine'] as const;
+
+  it('29.250 seven roles exist and emit --gn-flow-* variables; control: no other role claims the prefix', () => {
+    for (const role of FLOW_ROLES) expect(TOKEN_ROLES).toContain(role);
+    expect(cssVariableName('flowNotTakenFill')).toBe('--gn-flow-not-taken-fill');
+    expect(cssVariableName('flowCanvas')).toBe('--gn-flow-canvas');
+    expect(themeStylesheet()).toContain('--gn-flow-edge: #4a5371;');
+    expect(themeStylesheet()).toContain('--gn-flow-canvas: #181f38;');
+    // the values are plan T4's table, literal, in all three styles (neo has no override); a stepped primitive updates its literal here
+    const want: Record<(typeof FLOW_ROLES)[number], [string, string]> = {
+      flowEdge: ['#4a5371', '#b4bcd8'], flowEdgeMuted: ['#6c6c70', '#98989d'], flowNoteLine: ['#7a7468', '#9a96a8'], flowNoteFill: ['#fffdfa', '#2b3764'],
+      flowNotTakenFill: ['#ebe3da', '#2a2f45'], flowNotTakenLine: ['#7c7167', '#8c93ad'], flowCanvas: ['#f3ece5', '#181f38'],
+    };
+    for (const style of STYLE_NAMES) for (const role of FLOW_ROLES) {
+      expect(colorOf('light', role, style), `${style}/light ${role}`).toBe(want[role][0]);
+      expect(colorOf('dark', role, style), `${style}/dark ${role}`).toBe(want[role][1]);
+    }
+    expect(TOKEN_ROLES.filter((r) => r.startsWith('flow'))).toEqual([...FLOW_ROLES]);
+  });
+
+  it('29.250 every line clears 3:1 on the canvas and on surfaceRaised, text clears 4.5:1 on the two fills, in every style and theme', () => {
+    for (const style of STYLE_NAMES) for (const theme of THEME_NAMES) {
+      for (const role of LINES) for (const bg of ['flowCanvas', 'surfaceRaised'] as const) {
+        expect(contrastRatio(colorOf(theme, role, style), colorOf(theme, bg, style)), `${style}/${theme} ${role} on ${bg}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrastRatio(colorOf(theme, 'flowNoteLine', style), colorOf(theme, 'flowNoteFill', style)), `${style}/${theme} note line on its fill`).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(colorOf(theme, 'flowNotTakenLine', style), colorOf(theme, 'flowNotTakenFill', style)), `${style}/${theme} not-taken line on its fill`).toBeGreaterThanOrEqual(3);
+      for (const fg of ['text', 'textMuted'] as const) for (const bg of ['flowNoteFill', 'flowNotTakenFill'] as const) {
+        expect(contrastRatio(colorOf(theme, fg, style), colorOf(theme, bg, style)), `${style}/${theme} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // control: a value the mockup used and that fails is below the bar, so the loop above can fail
+    expect(contrastRatio('#a8a49a', colorOf('light', 'flowCanvas'))).toBeLessThan(3);
+  });
+
+  it('29.250 the declared pairs are in CONTRAST_PAIRS (the loop that measures them is the existing one); a Not-taken fill differs from the canvas, so the ticket is not told by opacity alone', () => {
+    const has = (fg: string, bg: string, min: number) => CONTRAST_PAIRS.some((p) => p.fg === fg && p.bg === bg && p.minimum === min);
+    for (const role of LINES) for (const bg of ['flowCanvas', 'surfaceRaised']) expect(has(role, bg, 3), `${role} on ${bg}`).toBe(true);
+    expect(has('flowNoteLine', 'flowNoteFill', 3), 'note line on its fill').toBe(true);
+    expect(has('flowNotTakenLine', 'flowNotTakenFill', 3), 'not-taken line on its fill').toBe(true);
+    for (const fg of ['text', 'textMuted']) for (const bg of ['flowNoteFill', 'flowNotTakenFill']) expect(has(fg, bg, 4.5), `${fg} on ${bg}`).toBe(true);
+    expect(has('flowCanvas', 'surface', 3)).toBe(false);
+    for (const theme of THEME_NAMES) expect(colorOf(theme, 'flowNotTakenFill')).not.toBe(colorOf(theme, 'flowCanvas'));
+  });
+});
+
+describe('29.319 the Timeline graph bar bindings (WTG Part 4 T5)', () => {
+  // `ui.css` binds a bar's fill to the state-chip colours and its mark and text to `textInverted`: done is the terminal category,
+  // in progress the active one, not started the open one (T2's block, which the legend swatches copy). Status is never colour alone
+  // (the marks carry it, 29.319 in the scene), and these are the two numbers that make the colour itself legible on the canvas.
+  const FILLS = ['categoryTerminal', 'categoryActive', 'categoryOpen'] as const;
+  it('29.319 each fill is >= 3:1 against the canvas (surface) and textInverted is >= 4.5:1 on it, in light and dark for hig, minimal and neo', () => {
+    let checked = 0;
+    for (const style of STYLE_NAMES) {
+      for (const theme of THEME_NAMES) {
+        for (const fill of FILLS) {
+          checked += 2;
+          expect(contrastRatio(colorOf(theme, fill, style), colorOf(theme, 'surface', style)), `${style}/${theme}: ${fill} on surface`).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(colorOf(theme, 'textInverted', style), colorOf(theme, fill, style)), `${style}/${theme}: textInverted on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    expect(checked).toBe(36);
+    // control: the bar CSS names exactly these roles (a bar rebound to a role this test does not read would pass above and look wrong)
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    for (const [style, role] of [['done', 'terminal'], ['active', 'active'], ['planned', 'open']] as const) {
+      expect(css).toContain(`.gn-tlg-bar[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+      expect(css).toContain(`.gn-tlg-swatch[data-style='${style}'] { background: var(--gn-category-${role}); color: var(--gn-text-inverted); }`);
+    }
+    // control: the measurement can fail (a pale fill under white text is below the bar)
+    expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
+  });
+});
+
+describe('29.331 / 29.332 the Not-taken, ghost and stub bindings (WTG Part 4 T6)', () => {
+  it('29.331 text on the muted fill is >= 4.5:1 and the stub mark is >= 3:1 on the canvas, light and dark in all three styles; the CSS binds exactly these roles', () => {
+    let checked = 0;
+    for (const style of STYLE_NAMES) {
+      for (const theme of THEME_NAMES) {
+        checked += 2;
+        expect(contrastRatio(colorOf(theme, 'text', style), colorOf(theme, 'surfaceSunken', style)), `${style}/${theme}: text on surfaceSunken`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colorOf(theme, 'borderStrong', style), colorOf(theme, 'surface', style)), `${style}/${theme}: borderStrong on surface`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(checked).toBe(12);
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    expect(css).toContain(".gn-tlg-bar[data-style='notTaken'] { background: var(--gn-surface-sunken); color: var(--gn-text);");
+    expect(css).toContain(".gn-tlg-bar[data-style='ghost'] { background: var(--gn-surface-sunken);");
+    expect(css).toContain('.gn-tlg-stub { position: absolute; box-sizing: border-box; width: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--gn-border-strong);');
+    // no rule that styles a ghost, a Not-taken bar, a stub or their text sets `opacity`; control: the same reader DOES find it on the connector (60%)
+    const body = (selector: string): string => [...css.matchAll(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'g'))].map((m) => m[1]).join(' ');
+    const styled = [".gn-tlg-bar[data-style='ghost']", ".gn-tlg-bar[data-style='notTaken']", '.gn-tlg-stub', '.gn-tlg-stub-label', '.gn-tlg-chip', '.gn-tlg-revised'];
+    for (const sel of styled) expect(body(sel), sel).not.toBe('');
+    for (const sel of styled) expect(body(sel), sel).not.toMatch(/opacity/);
+    expect(body('.gn-tlg-connector')).toMatch(/opacity: 0\.6/);
+    // a Not-taken Decision's diamond is bound to the same declared roles, not the open blue
+    expect(css).toContain(".gn-tlg-diamond[data-style='notTaken']::before { background: var(--gn-border-strong); }");
+    expect(css).toContain("background: var(--gn-surface-sunken); }");
+    expect(body(".gn-tlg-diamond[data-style='notTaken']::after")).toContain('--gn-surface-sunken');
+    // control: the measurement can fail
+    expect(contrastRatio('#ffffff', '#f1eae3')).toBeLessThan(3);
+  });
+});
+
+describe('29.323 the Timeline view\'s standalone controls reach 44 px (WTG Part 4 T5 FIX 1)', () => {
+  it('29.323 the Planned vs actual switch and the phone tray disclosure are min-height 44px; control: the rule reader finds both', () => {
+    const css = readFileSync(join(REPO_ROOT, 'packages/ui/src/ui.css'), 'utf8');
+    const rule = (selector: string): string => {
+      const at = css.indexOf(`\n${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    for (const selector of ['.gn-tlg-switch', 'button.gn-tlg-tray-head']) expect(rule(selector), selector).toContain('min-height: 44px');
   });
 });

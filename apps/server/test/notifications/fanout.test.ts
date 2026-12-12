@@ -194,11 +194,27 @@ describe('27.007 link events', () => {
         }),
       );
     }
+    // wtg2 T5 (29.137, NT-4): an outcome notifies nobody either
+    await fanout().onCommitted(
+      makeEnvelope({ type: 'ticket.decided', workspaceId: WS, actorId: KIRO, entity: { kind: 'ticket', id: TICKET }, payload: { outcome: 'Yes' } }),
+    );
     expect(await totalNotificationRows()).toBe(0);
     // control, same `it`: the same fan-out and the same visible set DO notify for an assignment
     await fanout().onCommitted(assigned());
     expect(await rowsFor(ANSELMA)).toHaveLength(1);
     expect(await totalNotificationRows()).toBe(1);
+  });
+});
+
+describe('28.005 a discard notifies nobody', () => {
+  it('28.005 ticket.discarded writes no row; control: ticket.assigned to a member who can see it does', async () => {
+    await seedTicket(TICKET, ANSELMA, 'Renew the DLT registration');
+    await fanout().onCommitted(
+      makeEnvelope({ type: 'ticket.discarded', workspaceId: WS, actorId: KIRO, entity: { kind: 'ticket', id: TICKET }, payload: {} }),
+    );
+    expect(await totalNotificationRows()).toBe(0);
+    await fanout().onCommitted(assigned());
+    expect(await rowsFor(ANSELMA)).toHaveLength(1);
   });
 });
 
@@ -861,6 +877,8 @@ describe('boot wiring (adaptation: the hook is app.ts, not index.ts)', () => {
     const recordingIngest: IngestService = {
       ingestBatch: async () => [],
       ingestClientBatch: async () => [],
+      ingestAtomic: async () => ({ status: 'committed', results: [] }),
+      ingestClientAtomic: async () => ({ status: 'committed', results: [] }),
       // The returned function REMOVES the listener, where this fake used to
       // return `() => {}`. A no-op unsubscribe makes the `onClose` hook in
       // `app.ts` untestable by construction: whether or not the hook exists,

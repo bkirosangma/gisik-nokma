@@ -41,6 +41,8 @@ function fakeIngest(): IngestService {
   return {
     ingestBatch: async () => [],
     ingestClientBatch: async () => [],
+    ingestAtomic: async () => ({ status: 'committed', results: [] }),
+    ingestClientAtomic: async () => ({ status: 'committed', results: [] }),
     onEventCommitted: () => () => {},
   };
 }
@@ -283,6 +285,18 @@ describe('HTTP-Origin check on cookie-authenticated product mutations', () => {
       'decline a workspace invitation (by id)',
       '/v1/me/invitations/01JI0000000000000000000000/decline',
       '/v1/me/invitations/:inviteId/decline',
+      'POST',
+    ],
+    [
+      'the draft SET publish (drafts T5b)',
+      '/v1/workspaces/01JQ0000000000000000000000/drafts/publish',
+      '/v1/workspaces/:workspaceId/drafts/publish',
+      'POST',
+    ],
+    [
+      'the Decide door (a dry run and a write share the route; wtg3 T11)',
+      '/v1/workspaces/01JQ0000000000000000000000/tickets/01JQ0000000000000000000001/decide',
+      '/v1/workspaces/:workspaceId/tickets/:ticketId/decide',
       'POST',
     ],
     // My work preferences (my-work-global plan, Task 2): a per-user write, the

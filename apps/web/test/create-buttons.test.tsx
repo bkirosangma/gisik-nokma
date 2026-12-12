@@ -346,6 +346,8 @@ describe('22.155 every create-ticket entry point says "Create ticket"', () => {
       visibleStrings(join(ROOT, suffix)).filter((s) => s === wanted).length;
     expect(count('packages/app-core/src/views/create-ticket-flow.tsx', 'Create ticket')).toBeGreaterThanOrEqual(1);
     expect(count('packages/app-core/src/views/new-ticket-dialog.tsx', 'Create ticket')).toBeGreaterThanOrEqual(2); // title + submit
-    expect(count('packages/app-core/src/views/board.tsx', 'Create ticket')).toBeGreaterThanOrEqual(2); // banner + column
+    expect(count('packages/app-core/src/views/board.tsx', 'Create ticket')).toBeGreaterThanOrEqual(1); // banner
+    // R2 (2026-12-11): the column's own control moved into the shared `ColumnCreateButton`.
+    expect(count('packages/app-core/src/views/column-create-button.tsx', 'Create ticket')).toBeGreaterThanOrEqual(1);
   });
 });

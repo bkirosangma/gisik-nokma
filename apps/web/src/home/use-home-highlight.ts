@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { HomeNumberKey, HomeResponse } from '@gisik-nokma/domain';
+import type { HomeNumberKey } from '@gisik-nokma/domain';
+import type { HomeNumbersData } from './home-copy.js';
 
 /**
  * Which number is lit (spec E §2.3). Clicking the lit one clears it; another switches; Escape clears — unless
@@ -9,7 +10,7 @@ import type { HomeNumberKey, HomeResponse } from '@gisik-nokma/domain';
  * reload that drops it to 0, a Members count withdrawn to `null`, or the whole answer withdrawn (`home` null after a
  * refused read, `use-live-query.ts`'s stale-cache withdrawal). A count that changes but stays above 0 stays lit.
  */
-export function useHomeHighlight(home: HomeResponse | null) {
+export function useHomeHighlight(home: HomeNumbersData | null) {
   const [pressed, setPressed] = useState<HomeNumberKey | null>(null);
   const toggle = useCallback((key: HomeNumberKey) => setPressed((current) => (current === key ? null : key)), []);
   const clear = useCallback(() => setPressed(null), []);

@@ -207,13 +207,13 @@ export const HELP_CONTENT: HelpContent = [
                 [
                   {
                     "kind": "bold",
-                    "text": "Epic / Story / Task / Sub-task"
+                    "text": "Epic / Story / Task / Sub-task / Decision"
                   }
                 ],
                 [
                   {
                     "kind": "text",
-                    "text": "The four built-in kinds of ticket, biggest to smallest. An admin can rename these."
+                    "text": "The five built-in kinds of ticket. Epic is the biggest and Sub-task the smallest; a Decision sits at the same level as a Task and stands for a choice between branches of work. An admin can rename these."
                   }
                 ]
               ],
@@ -525,7 +525,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "You stay signed in. You will not do this every morning."
+                    "text": "You stay signed in for 15 days, and each day you use the program starts the count again. You will not do this every morning."
                   }
                 ]
               },
@@ -706,11 +706,11 @@ export const HELP_CONTENT: HelpContent = [
               [
                 {
                   "kind": "bold",
-                  "text": "My work"
+                  "text": "Drafts"
                 },
                 {
                   "kind": "text",
-                  "text": " — your tickets from every workspace you are in, on one page."
+                  "text": " — the tickets you saved as drafts in this workspace, with how many there are. Only you can see them (§5)."
                 }
               ],
               [
@@ -766,6 +766,24 @@ export const HELP_CONTENT: HelpContent = [
               [
                 {
                   "kind": "bold",
+                  "text": "My work"
+                },
+                {
+                  "kind": "text",
+                  "text": " — at the right-hand end, just before "
+                },
+                {
+                  "kind": "bold",
+                  "text": "Notes"
+                },
+                {
+                  "kind": "text",
+                  "text": ": your tickets from every workspace you are in, on one page (§9). It is there whenever you are signed in, with or without a workspace open."
+                }
+              ],
+              [
+                {
+                  "kind": "bold",
                   "text": "Inbox"
                 },
                 {
@@ -814,7 +832,7 @@ export const HELP_CONTENT: HelpContent = [
             "spans": [
               {
                 "kind": "bold",
-                "text": "My work, Members and Settings appear only once a workspace is open"
+                "text": "Drafts, Members and Settings appear only once a workspace is open"
               },
               {
                 "kind": "text",
@@ -1121,7 +1139,56 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " at the far left of the bar to come home. Home shows six numbers for your workspace — "
+                    "text": " at the far left of the bar to come home. Home has one scope bar above its numbers: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workspaces"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Projects"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (each opens a list of checkboxes; at least one workspace always stays chosen) and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Start from"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Me"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Everyone"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Me counts the tickets you are assigned to or collaborate on; Everyone adds the others. Members and Notes are the same either way. Home remembers your choice in this browser."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Six numbers sit under it — "
                   },
                   {
                     "kind": "bold",
@@ -1169,7 +1236,31 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " — counting only what you can see, and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first."
+                    "text": " — counting only what you can see, across everything you chose. When the workspaces you chose use different due windows the fourth reads "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Due soon"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Under the numbers, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " picks what Home draws."
                   }
                 ]
               },
@@ -1177,8 +1268,12 @@ export const HELP_CONTENT: HelpContent = [
                 "kind": "paragraph",
                 "spans": [
                   {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
                     "kind": "text",
-                    "text": "The note under the numbers says how many are lit. Items further out than the graph shows are counted there too, with "
+                    "text": " is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are counted too, with "
                   },
                   {
                     "kind": "bold",
@@ -1186,15 +1281,28 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " to bring them in (up to four hops). "
-                  },
+                    "text": " (up to four hops)."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
                   {
                     "kind": "bold",
-                    "text": "Start from"
+                    "text": "Timeline"
                   },
                   {
                     "kind": "text",
-                    "text": " puts the workspace, or you, at the centre of the graph; the numbers stay the workspace's either way."
+                    "text": " lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn (undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Nothing in view"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " offers a jump to the next or previous bar."
                   }
                 ]
               },
@@ -1203,7 +1311,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does everywhere on a phone, so there is no Show more hops."
+                    "text": "On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the page with one column per project."
                   }
                 ]
               }
@@ -1462,7 +1570,7 @@ export const HELP_CONTENT: HelpContent = [
                   [
                     {
                       "kind": "text",
-                      "text": "Four built-in kinds of ticket: "
+                      "text": "Five built-in kinds of ticket: "
                     },
                     {
                       "kind": "bold",
@@ -1486,11 +1594,19 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " and "
+                      "text": ", "
                     },
                     {
                       "kind": "bold",
                       "text": "sub-task"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "decision"
                     },
                     {
                       "kind": "text",
@@ -1983,7 +2099,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " carries the plus sign too, and inside an empty column on the Board (that one is a plainer button under a plus sign, and says "
+                      "text": " carries the plus sign too, and at the bottom of every Board column that can take a new ticket, whether or not the column already holds tickets (that one is a plainer button with a plus sign, and says "
                     },
                     {
                       "kind": "bold",
@@ -3201,7 +3317,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " in an empty column on the Board, which starts the ticket in THAT state instead (see \"Starting status\" below)."
+                      "text": " at the bottom of a column on the Board, which starts the ticket in THAT state instead (see \"Starting status\" below)."
                     }
                   ],
                   [
@@ -3223,7 +3339,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — a switch, remembered from your last answer. On means the ticket waits, unordered work with a Start button, until somebody starts it (§8); off means it is born straight into a state. - "
+                      "text": " — a switch, remembered from your last answer. On means the ticket waits, unordered work with a Start button, until somebody starts it, or its flow does (§8); off means it is born straight into a state. - "
                     },
                     {
                       "kind": "bold",
@@ -3239,7 +3355,31 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — which state of the workflow the ticket is born in, defaulting to the workflow's own first state. Disabled, with a note explaining where the ticket will actually start, while \"Starts in the backlog?\" is switched on — a backlog ticket has no starting state. - "
+                      "text": " — which state of the workflow the ticket is born in, defaulting to the workflow's own first state. Disabled, with a note explaining where the ticket will actually start, while \"Starts in the backlog?\" is switched on — a backlog ticket has no starting state. It can be a finished state such as "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Done"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ": the ticket is then "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "born finished"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", as if it had been created and finished at once, with no history of moves. It has no work period, is never overdue or stale, and can be reopened like any finished ticket. A "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Decision"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " cannot be born finished (a decision is finished by deciding), and neither can a ticket whose way to that state carries rules, such as a required comment; the window says why under the picker. - "
                     },
                     {
                       "kind": "bold",
@@ -3247,7 +3387,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " and "
+                      "text": ", "
                     },
                     {
                       "kind": "bold",
@@ -3255,7 +3395,15 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — optional, empty by default. Leave either blank to claim no date. - "
+                      "text": " and "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Estimate (days)"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — optional, empty by default. Leave any blank to claim nothing; an estimate is a whole number of days from 1 to 365. - "
                     },
                     {
                       "kind": "bold",
@@ -3309,9 +3457,142 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": ". On a phone the button stays at the bottom of the window while you scroll the form, and under it a short line says what is still missing (for example, that the ticket needs a title)."
+                      "text": ". On a phone the button stays at the bottom of the window while you scroll the form, and under it a short line says what is still missing (for example, that the ticket needs a title). Or press "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Save as draft"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " beside it, to keep the ticket to yourself until it is ready (below)."
                     }
                   ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Saving a draft."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Save as draft"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " keeps the ticket private: only you can see it, it has no number yet, and it starts in the backlog. A "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Draft saved"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " message offers "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Open"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Your drafts are listed on "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Drafts"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " in the top bar (on a phone, under "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "More"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " in the bottom bar), where each one can be opened, published or discarded. A draft's own page shows a "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Draft"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " label where the number goes and a banner that says "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Only you can see this draft.\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", with "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Publish"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Discard"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". History and comments are not offered yet, and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Move"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Delete"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " say "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Available after you publish\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Publish"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " makes it an ordinary ticket with a number, last in the backlog. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Discard"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " first says what will be erased with it (its sub-drafts and uploaded files; linked notes are kept), and then erases it."
+                  }
                 ]
               },
               {
@@ -3379,7 +3660,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "bold",
-                    "text": "Knowledge Graph"
+                    "text": "Graph"
                   },
                   {
                     "kind": "text",
@@ -3396,7 +3677,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "bold",
-                    "text": "five things"
+                    "text": "six things"
                   },
                   {
                     "kind": "text",
@@ -3496,6 +3777,24 @@ export const HELP_CONTENT: HelpContent = [
                     {
                       "kind": "text",
                       "text": " row's date box, like Due. (§5)"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Set or clear its estimate"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — the "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Estimate"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " row's number box, like Start: a whole number of days from 1 to 365, or blank for no estimate. (§5)"
                     }
                   ]
                 ]
@@ -4422,7 +4721,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " section on its sheet, just under the fields, lists them. A link has one of three kinds, and reads differently from each end:"
+                    "text": " section on its sheet, just under the fields, lists them. A link has one of four kinds, and reads differently from each end:"
                   }
                 ]
               },
@@ -4475,6 +4774,24 @@ export const HELP_CONTENT: HelpContent = [
                       "kind": "text",
                       "text": ": this ticket repeats the other."
                     }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Leads to"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " / "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Comes after"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ": the order of the work. This ticket comes first, and the other follows it."
+                    }
                   ]
                 ]
               },
@@ -4508,6 +4825,103 @@ export const HELP_CONTENT: HelpContent = [
                   {
                     "kind": "text",
                     "text": " and nothing is added."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Leads to"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Comes after"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " link can carry a label that names a branch, such as "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Yes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "No"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ": type it in "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Link label"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " when you add the link, and change it later with "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Edit label"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " on its row (a message offers "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Undo"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "). Each branch out of a "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Decision"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " needs a label, so its "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Leads to"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " results stay greyed out until you type one, and no two of its branches may share a label ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Yes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "yes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " count as the same)."
                   }
                 ]
               },
@@ -5701,7 +6115,23 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " button that moves that ticket into its workflow."
+                    "text": " button that moves that ticket into its workflow. A ticket another one "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "leads to"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " does not wait for the button: once what leads to it is finished, the flow starts it, as "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Flow"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Send it back here and it stays."
                   }
                 ]
               },
@@ -6363,11 +6793,27 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "The same idea stretched sideways over weeks, moving four weeks at a time with "
+                    "text": "The same idea stretched sideways, as one continuous chart with no pages: drag, swipe or scroll to move through time, press "
                   },
                   {
                     "kind": "bold",
-                    "text": "Earlier"
+                    "text": "Today"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " to glide back to it, and use the "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Day"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Week"
                   },
                   {
                     "kind": "text",
@@ -6375,11 +6821,35 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "bold",
-                    "text": "Later"
+                    "text": "Month"
                   },
                   {
                     "kind": "text",
-                    "text": ". A bar again needs both a start and a needed-by, and it ends on the real day of the needed-by rather than at the end of its week. A thin line marks today in every row."
+                    "text": " switch (or Ctrl and scroll, or a pinch) to zoom about the spot you point at. The arrow keys move a week at a time. A bar again needs both a start and a needed-by, and it ends on the real day of the needed-by. A thin line marks today. Tickets that share a day are stacked in rows, and each bar shows its ticket's key. On a phone the chart turns so that time runs down the page. Scroll to a stretch with nothing on it and a pill reads "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Nothing in view\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": " with "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Jump to the previous bar"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Jump to the next bar"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". A small paper pin on a bar means the ticket has a note you can read or an attachment, and the bar's hover text says how many."
                   }
                 ]
               },
@@ -7144,6 +7614,185 @@ export const HELP_CONTENT: HelpContent = [
         "intro": [],
         "entries": [
           {
+            "id": "my-work-board-or-list",
+            "title": "My work: Board or List",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "My work"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " (the link at the right-hand end of the top bar, before "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Notes"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ") shows your tickets from every workspace you are in. A "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Board | List"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " switch at the top chooses how. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Board"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " is what you get the first time; the product remembers your choice on that browser."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Board"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — one band per workspace, and inside it one block per project, named with the workflow it uses ("
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Workflow: Software delivery\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ") and an "
+                    },
+                    {
+                      "kind": "bold",
+                      "text": "Open project board →"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " link. Under that, the workflow's states stand side by side as columns, in order, each with its count and your tickets in it. A card shows the ticket's key, its title, "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Due 18 Dec\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " (or "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Started 8 Dec\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " for work in progress) and a flag when it needs attention (Overdue, Blocked, Stale, Due soon). A column with none of your tickets says "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Nothing here.\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " On a phone the states are tabs along the top ("
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Doing · 1\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ") and you see one state's tickets at a time."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "List"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " — the grouped or flat list, as before."
+                    }
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Both show the same tickets: the ones assigned to you. "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Needs your attention"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My claims in transit"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "My contested claims"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " are the same under either."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "+ Create ticket"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " ends every column that can take a new ticket (not Backlog). It opens the new-ticket dialog on that project, workflow and state, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "with you already chosen as the assignee"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". Change the assignee to someone else, or to nobody, before you press "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Create ticket"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " if the work is not yours. Creating from a project's own board does not pick an assignee for you."
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "id": "the-needs-your-attention-strip",
             "title": "The \"Needs your attention\" strip",
             "blocks": [
@@ -7336,7 +7985,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "Exactly five kinds of message, and no more. The list is deliberately closed — nothing can quietly add a sixth kind."
+                    "text": "Exactly seven kinds of message, and no more. The list is deliberately closed — nothing can quietly add an eighth kind."
                   }
                 ]
               },
@@ -7392,6 +8041,66 @@ export const HELP_CONTENT: HelpContent = [
                     {
                       "kind": "italic",
                       "text": "\"In Doing since 21 Aug, moved there by Anselma Marak\""
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "text",
+                      "text": "A ticket of yours is ready to start because the step before it was closed — "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Ready to start: Draft the brief was closed\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", or "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Ready to start: Ship or redo chose Yes\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": " when a decision chose its branch. A step you can't see is not named: "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Ready to start: a step you can't see was closed\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". Not sent to the person whose finish caused it"
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "text",
+                      "text": "A decision sent a ticket of yours back — "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Reopened by the flow: Ship or redo chose Redo (pass 2)\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ", or "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Back in Backlog by the flow: …\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". A decision you can't see is not named: "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "\"Reopened by the flow: a decision you can't see (pass 2)\""
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". Not sent to the person who chose"
                     }
                   ]
                 ]
@@ -8259,19 +8968,11 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " — on by default; untick it to stop a ticket being born straight into that state (the Starting status picker on the Create ticket window will not offer it, §5). Greyed out and stuck on for the state your start marker points to, with the note "
+                      "text": " — on by default; untick it to stop a ticket being born straight into that state (the Starting status picker on the Create ticket window will not offer it, §5). A finished state takes new tickets like any other, so untick it on a state such as Done to stop tickets being created already finished. Greyed out and stuck on for the state your start marker points to, with the note "
                     },
                     {
                       "kind": "italic",
                       "text": "\"The start state always allows new tickets\""
-                    },
-                    {
-                      "kind": "text",
-                      "text": ", and for a finished state, with the note "
-                    },
-                    {
-                      "kind": "italic",
-                      "text": "\"A done state can't be a starting status\""
                     },
                     {
                       "kind": "text",
@@ -9085,7 +9786,7 @@ export const HELP_CONTENT: HelpContent = [
               },
               {
                 "kind": "text",
-                "text": " badge on the four that came with the workspace."
+                "text": " badge on the five that came with the workspace."
               }
             ]
           },
@@ -9126,7 +9827,7 @@ export const HELP_CONTENT: HelpContent = [
               },
               {
                 "kind": "text",
-                "text": " (the top of your own types). An item that cannot apply is greyed out and says why in words. The four built-in types have no Reorder button: they keep their rank, and your own types are ordered among themselves."
+                "text": " (the top of your own types). An item that cannot apply is greyed out and says why in words. The five built-in types have no Reorder button: they keep their rank, and your own types are ordered among themselves."
               }
             ]
           }
@@ -9242,8 +9943,8 @@ export const HELP_CONTENT: HelpContent = [
             ]
           },
           {
-            "id": "the-built-in-four",
-            "title": "The built-in four",
+            "id": "the-built-in-five",
+            "title": "The built-in five",
             "blocks": [
               {
                 "kind": "paragraph",
@@ -9258,7 +9959,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " rename epic, story, task and sub-task, change their icons, and change which workflow they use. Do it — \"Epic\" and \"Story\" mean nothing in a plumbing business or a design studio."
+                    "text": " rename epic, story, task, sub-task and decision, change their icons, and change which workflow they use. Do it — \"Epic\" and \"Story\" mean nothing in a plumbing business or a design studio."
                   }
                 ]
               },
@@ -11567,7 +12268,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " your name."
+                      "text": " your name, like any other change in the ticket's history — adding someone as a guest included. The exceptions are your own settings: muting a kind of notification, or marking notifications read, changes a preference and leaves no history entry."
                     }
                   ]
                 ]
@@ -11591,6 +12292,16 @@ export const HELP_CONTENT: HelpContent = [
                 "kind": "list",
                 "ordered": false,
                 "items": [
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Tickets created already finished."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Ask for a ticket that is already done and the assistant creates it in a finished state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason."
+                    }
+                  ],
                   [
                     {
                       "kind": "bold",
@@ -11636,7 +12347,17 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " works — and add, move, comment on and assign them."
+                      "text": " works — and add, move, comment on and assign them. A ticket shows the notes attached to it. You can have several tickets closed at once: the assistant first tells you how many it is about to close and waits for you to say that number, then closes the ones that can be closed and tells you which could not and why."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
+                      "text": "Flows and timelines."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Connect tickets with \"leads to\" arrows (with a label such as \"Yes\" or \"No\"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone."
                     }
                   ],
                   [
@@ -11646,7 +12367,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": " Read, write and change notes — the whole body, one section under a heading, or a few lines at the end — move them, attach them to tickets, and delete or bring them back."
+                      "text": " Read, write and change notes — the whole body, one section under a heading, or a few lines at the end — move them, attach them to tickets, and delete or bring them back. It can also put an earlier version of a note back: the stored text is copied exactly, nothing is lost, and the version it replaces stays in the note's history."
                     }
                   ],
                   [
@@ -11714,11 +12435,29 @@ export const HELP_CONTENT: HelpContent = [
                   [
                     {
                       "kind": "bold",
+                      "text": "Drafts."
+                    },
+                    {
+                      "kind": "text",
+                      "text": " Ask for a ticket as a "
+                    },
+                    {
+                      "kind": "italic",
+                      "text": "draft"
+                    },
+                    {
+                      "kind": "text",
+                      "text": ": only you can see it, it has no key yet, and it appears on your Drafts page. The assistant can list your drafts, publish one (it gets its key and joins the end of the project's Backlog) and discard one. Before it discards anything it shows what would be erased, the draft, its sub-drafts and the files attached to them, and waits until it is given the draft's exact title."
+                    }
+                  ],
+                  [
+                    {
+                      "kind": "bold",
                       "text": "Your work and your inbox."
                     },
                     {
                       "kind": "text",
-                      "text": " What is on your plate, what needs attention, your notifications (and marking them read), and invitations waiting for you."
+                      "text": " What is on your plate, what needs attention, your notifications (and marking them read), and invitations waiting for you. It can show which kinds of notification you have muted, mute or unmute kinds for you, and list the saved filters you made in a workspace so it can use one."
                     }
                   ],
                   [
@@ -11731,6 +12470,27 @@ export const HELP_CONTENT: HelpContent = [
                       "text": " Inviting and removing people, roles, prefixes, groups, workflows, ticket types, who can see a ticket and workspace settings. For each, the assistant first shows you what would change; nothing happens until it repeats the exact name of what it is changing — the person, the address, the ticket key or the item's current name."
                     }
                   ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Assigning someone by email address asks you first."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " Ask the assistant to assign a ticket — or to create one — to someone by their email address and it looks the address up, then shows you who it found and what would happen, and waits. If the person is not yet in the workspace it says so in capitals: they will be "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "added as a guest"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and will see only that ticket. Nothing is created, assigned or added until you confirm; then it does it in one step. If nobody has that address it says so, and you can ask for the person from the workspace's member list instead. A draft is the exception: it cannot be given to someone outside the workspace, and the assistant tells you so instead."
+                  }
                 ]
               },
               {
@@ -11763,7 +12523,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " on your Account page, where you or the assistant can bring it back for 15 days. Nothing is erased."
+                    "text": " on your Account page, where you or the assistant can bring it back for 15 days. Nothing is erased. Discarding a draft is the one exception: a draft was never shared, so it is erased at once and cannot be recovered, which is why the assistant asks you to repeat its title first."
                   }
                 ]
               },
@@ -12374,7 +13134,7 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "bold",
-                      "text": "Knowledge Graph"
+                      "text": "Graph"
                     },
                     {
                       "kind": "text",
@@ -12402,9 +13162,198 @@ export const HELP_CONTENT: HelpContent = [
                     },
                     {
                       "kind": "text",
-                      "text": ". The ticket is in the middle."
+                      "text": ". The panel widens for it. The ticket is in the middle."
                     }
-                  ],
+                  ]
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "A switch under the tabs, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Graph views"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", chooses what the panel shows: "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Knowledge"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Workflow"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ". The ticket you pick in one is still picked when you change to another. A draft has no Knowledge view, because a draft is not in the Knowledge Graph."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "bold",
+                    "text": "Timeline"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after another touches it. A thin line marks today. A bar that is done carries a tick and the word "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Done"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", one in progress a triangle and "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "In progress"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", and one not started has no mark and reads "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not started"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", so colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", with the number of passes when there were several). The chip at the right of the bar above the chart counts the arrows ("
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "3 links"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ")."
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "Above the chart, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Today"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " brings today into view, "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Day"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ", "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Week"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " and "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Month"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " zoom (the chart keeps the day you were looking at under the same spot), and the switch "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Planned vs actual"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " adds, behind the real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys. Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "\"Not on the timeline yet\""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "; "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add dates"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " or "
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "Add an estimate"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " takes you to that field, and a ticket that a Decision's outcome leads to says which Decision and which outcome (for example, "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Reached when GN-151 Client decides chooses Needs rework"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "). On a phone time runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it, and the "
+                  },
+                  {
+                    "kind": "italic",
+                    "text": "Not on the timeline yet"
+                  },
+                  {
+                    "kind": "text",
+                    "text": " list is a drawer at the bottom."
+                  }
+                ]
+              },
+              {
+                "kind": "list",
+                "ordered": false,
+                "items": [
                   [
                     {
                       "kind": "bold",
@@ -15332,7 +16281,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": ". Press it and it adds the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact that just floats there."
+                    "text": " (for a ticket that was created straight into its state it starts \"Created in\" instead of \"Moved to\"). Press it and it adds the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact that just floats there."
                   }
                 ]
               }
@@ -15713,7 +16662,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "Yes. An admin can rename all four built-in types, change their icons, and change which workflow they use. What cannot change is where a built-in type sits in the hierarchy — so a renamed sub-task will still always need a parent. Custom types you create yourself can be re-ranked either way later."
+                    "text": "Yes. An admin can rename all five built-in types, change their icons, and change which workflow they use. What cannot change is where a built-in type sits in the hierarchy — so a renamed sub-task will still always need a parent. Custom types you create yourself can be re-ranked either way later."
                   }
                 ]
               }
@@ -15760,7 +16709,7 @@ export const HELP_CONTENT: HelpContent = [
                   },
                   {
                     "kind": "text",
-                    "text": " (an item that cannot apply is greyed out and says why). The four built-in types have no such button — they keep their rank."
+                    "text": " (an item that cannot apply is greyed out and says why). The five built-in types have no such button — they keep their rank."
                   }
                 ]
               }
@@ -17152,7 +18101,7 @@ export const HELP_CONTENT: HelpContent = [
                 "spans": [
                   {
                     "kind": "text",
-                    "text": "The Calendar is a month grid; the Timeline is the same idea stretched sideways over weeks, moving four weeks at a time. Both draw a bar only when a ticket has "
+                    "text": "The Calendar is a month grid; the Timeline is the same idea stretched sideways as one continuous chart you scroll and zoom, with no pages (on a phone it turns so that time runs down the page). Both draw a bar only when a ticket has "
                   },
                   {
                     "kind": "bold",

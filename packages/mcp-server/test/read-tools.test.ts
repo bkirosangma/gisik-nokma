@@ -13,7 +13,7 @@ import { NO_TRANSFER } from './fixtures/fake-session.js';
 /**
  * Plan: MCP server, Task 8. Cases 14.60–14.66.
  */
-/** `byPath` answers named paths differently (the links read beside a ticket detail); every other path gets `answer`. */
+/** `byPath` answers named paths differently (the links and notes reads beside a ticket detail); every other path gets `answer`. */
 function sessionRecording(answer: unknown, byPath: Record<string, unknown> = {}): { session: Session; paths: string[] } {
   const paths: string[] = [];
   const session: Session = {
@@ -44,10 +44,11 @@ function sessionRouting(routes: Record<string, unknown>): { session: Session; pa
   return { session, paths };
 }
 
-/** The two reads `get_ticket` makes beside the detail (typed-links T4, then KG-B T4), each answering "nothing". */
+/** The three reads `get_ticket` makes beside the detail (typed-links T4, MCP sweep 2 T3, then KG-B T4), each answering "nothing". */
 const LINKS_PATH = '/v1/workspaces/w1/tickets/t1/links';
+const NOTES_PATH = '/v1/workspaces/w1/tickets/t1/notes';
 const REFS_PATH = '/v1/workspaces/w1/references?target=ticket%3At1';
-const NOTHING_BESIDE = { [LINKS_PATH]: { links: [] }, [REFS_PATH]: { total: 0, items: [], nextCursor: null } };
+const NOTHING_BESIDE = { [LINKS_PATH]: { links: [] }, [NOTES_PATH]: { notes: [] }, [REFS_PATH]: { total: 0, items: [], nextCursor: null } };
 // total 25 over a 2-row page: the tool must pass the route's TOTAL through, not count the rows it got
 // (with total = 2 the mutant `total: page.items.length` would pass).
 const LINKED = {
@@ -57,7 +58,6 @@ const LINKED = {
     { sourceKind: 'comment', sourceId: 'c1', authorId: 'u1', snippet: '[[CCSO-4 Chiller]] again', updatedAt: '2026-10-03T09:00:00.000Z', parent: { kind: 'ticket', ticketId: 't2', projectId: 'p1', key: 'CCSO-9', title: 'Pump', stateCategory: 'open' } },
   ],
 };
-
 function tool(name: string, session: Session) {
   const found = readTools(session).find((t) => t.name === name);
   if (found === undefined) throw new Error(`no tool named ${name}`);
@@ -162,11 +162,12 @@ describe('the read tools', () => {
       title: 'A ticket', stateProvenance: null, parent: null, rollup: null,
     };
     const { session, paths } = sessionRecording(body, NOTHING_BESIDE);
-    // T9 adds ONE key (`description`, as Markdown), typed links T4 one more (`links`) and KG-B T4 one more (`linkedFrom`); everything else is the server's, untouched.
+    // T9 adds ONE key (`description`, as Markdown), typed links T4 one more (`links`), MCP sweep 2 T3 two (`notes`, `notesTotal`) and
+    // KG-B T4 one more (`linkedFrom`); Graph Part 5 T2 lifts the flow facts out of `ticketState` (this one has none, 29.381); everything else is the server's.
     expect(await tool('get_ticket', session).handler({ workspaceId: 'w1', ticketId: 't1' })).toEqual({
-      ...body, description: { markdown: '', lossy: [] }, links: [], linkedFrom: { total: 0, items: [] },
+      ...body, description: { markdown: '', lossy: [] }, links: [], notes: [], notesTotal: 0, linkedFrom: { total: 0, items: [] },
     });
-    expect(paths).toEqual(['/v1/workspaces/w1/tickets/t1', LINKS_PATH, REFS_PATH]);
+    expect(paths).toEqual(['/v1/workspaces/w1/tickets/t1', LINKS_PATH, NOTES_PATH, REFS_PATH]);
     // The mixed casing is the SERVER's contract. Normalising it here would be
     // this package inventing a shape, which is exactly what the spec forbids.
   });
@@ -217,8 +218,23 @@ describe('the read tools', () => {
     expect(raced.paths).toEqual(['/v1/workspaces/w1/tickets/t1', linksPath]); // the detail answered; the 404 is the links read's
   });
 
+  it('29.126 get_ticket.links carries a leads_to label and writes no label key when there is none', async () => {
+    const body = { key: 'CCSO-4', title: 'Go ahead?', rollup: null, ticketState: { kind: 'ticket', id: 't1', fields: {} } };
+    const rows = [
+      { kind: 'leads_to', direction: 'out', ticket: { id: 'b1', projectId: 'p1', key: 'GN-2', title: 'Chiller', stateCategory: 'open' }, label: 'Yes' },
+      { kind: 'blocks', direction: 'out', ticket: { id: 'c1', projectId: 'p1', key: 'GN-3', title: 'Freezer', stateCategory: 'open' } },
+    ];
+    const { session } = sessionRecording(body, { ...NOTHING_BESIDE, [LINKS_PATH]: { links: rows } });
+    const out = (await tool('get_ticket', session).handler({ workspaceId: 'w1', ticketId: 't1' })) as { links: Array<Record<string, unknown>> };
+    expect(out.links).toEqual([
+      { kind: 'leads_to', direction: 'out', ticket: { id: 'b1', key: 'GN-2', title: 'Chiller' }, label: 'Yes' },
+      { kind: 'blocks', direction: 'out', ticket: { id: 'c1', key: 'GN-3', title: 'Freezer' } },
+    ]);
+    expect('label' in out.links[1]!).toBe(false); // control: the spread is conditional
+  });
+
   it('27.166 get_ticket answers linkedFrom { total, items[{ sourceKind, sourceId, title, snippet }] } — no parent object, no authorId, no cursor', async () => {
-    const { session } = sessionRouting({ '/v1/workspaces/w1/tickets/t1': { key: 'CCSO-4', title: 'Chiller', ticketState: { fields: {} } }, [LINKS_PATH]: { links: [] }, '/v1/workspaces/w1/references': LINKED });
+    const { session } = sessionRouting({ '/v1/workspaces/w1/tickets/t1': { key: 'CCSO-4', title: 'Chiller', ticketState: { fields: {} } }, [LINKS_PATH]: { links: [] }, [NOTES_PATH]: { notes: [] }, '/v1/workspaces/w1/references': LINKED });
     const out = (await tool('get_ticket', session).handler({ workspaceId: 'w1', ticketId: 't1' })) as { linkedFrom: unknown };
     expect(out.linkedFrom).toEqual({
       total: 25,
@@ -231,14 +247,14 @@ describe('the read tools', () => {
 
   it('27.167 a refused references read does not fail get_ticket: linkedFrom is the empty answer; a 500 still throws (control)', async () => {
     const detail = { key: 'CCSO-4', title: 'Chiller', ticketState: { fields: {} } };
-    const { session, paths } = sessionRouting({ '/v1/workspaces/w1/tickets/t1': detail, [LINKS_PATH]: { links: [] } });
+    const { session, paths } = sessionRouting({ '/v1/workspaces/w1/tickets/t1': detail, [LINKS_PATH]: { links: [] }, [NOTES_PATH]: { notes: [] } });
     expect(((await tool('get_ticket', session).handler({ workspaceId: 'w1', ticketId: 't1' })) as { linkedFrom: unknown }).linkedFrom).toEqual({ total: 0, items: [] });
-    expect(paths, 'the 404 was the references read').toEqual(['/v1/workspaces/w1/tickets/t1', LINKS_PATH, REFS_PATH]);
+    expect(paths, 'the 404 was the references read').toEqual(['/v1/workspaces/w1/tickets/t1', LINKS_PATH, NOTES_PATH, REFS_PATH]);
     const failing: Session = {
       ...session,
       get: async (path: string) => {
         if (path.includes('/references')) throw new HttpError(500, { error: 'boom' });
-        return path === LINKS_PATH ? { links: [] } : detail;
+        return path === LINKS_PATH ? { links: [] } : path === NOTES_PATH ? { notes: [] } : detail;
       },
     };
     // The HttpError's own message, so the rejection is the 500 rethrown and not, say, a TypeError on a missing body.

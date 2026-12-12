@@ -30,6 +30,8 @@ import type { TicketComment } from './views/comments-thread.js';
 // second definition of a body only the server can produce. `TicketComment` is
 // the opposite case and lives in `views/comments-thread.js` because the union
 // IS the component's — a note's read models have no such component in Plan 1.
+import type { DecidePlanRead, DecideRevisionRead, FlowRead, HomeSummaryResponse, TimelineChunkResponse, TimelineIndexResponse, TimelineTrayResponse } from '@gisik-nokma/domain';
+import type { ScopeArg, TimelineWindow } from './timeline-graph/scope.js';
 import type {
   NoteComment,
   NoteDetail,
@@ -43,6 +45,7 @@ import type {
   FilterSpec,
   Grouping,
   MyWorkView,
+  DraftRow,
   // The VIEW model, not `@gisik-nokma/domain`'s wire shape of the same name:
   // this return carries `source`, which the server does not send (it is the
   // mode of the request) and which the merged list (spec §7.8) needs per row.
@@ -216,7 +219,7 @@ export type NoteListFilter = {
  *
  * It returns the DOMAIN's `TicketTypeDef`, not a client view model, exactly as
  * `getWorkflowDef` returns `WorkflowDef`: the wire body is
- * `TicketTypeListResponse` (`packages/domain/src/read-models.ts:301`), whose
+ * `TicketTypeListResponse` (`packages/domain/src/read-models.ts:307`), whose
  * `ticketTypes` are `TicketTypeDef` already. There is no rename to adapt and
  * therefore no view model to invent. It is NOT one of the refusals — and there are
  * none left to be one of. **⚠ CORRECTED 2026-09-20:** this read *"(six of them until
@@ -252,6 +255,21 @@ export type NoteSearchQueryOptions = {
 };
 
 export type NoteSearchResult = { notes: NoteSearchHit[]; corrected?: string[] };
+
+/**
+ * What a person asks the Decide door for (DC-4). `from` is the outcome they saw; `closeStarted` is PS-6's per-ticket choices;
+ * `finishStateId` omitted = the first-declared terminal state, `null` = record the outcome only, a string = that terminal state (D-W3-53).
+ */
+export type DecideRequest = { outcome: string | null; from?: string | null; closeStarted?: string[]; finishStateId?: string | null };
+/** A refusal the Decide route words (`409`/`422`), or its one `404`: an ANSWER, because the confirmation shows it. */
+export type DecideRefusalRead = { ok: false; rule: string; reason: string };
+export type PreviewDecideResult = { ok: true; plan: DecidePlanRead } | DecideRefusalRead;
+export type DecideResult = { ok: true; filed: string[]; pass: number; revised: DecideRevisionRead | null } | DecideRefusalRead;
+
+/** Drafts R49: the drafts published in the order given, or the refusal that stopped the batch (nothing published). */
+export type PublishFlowResult =
+  | { ok: true; published: Array<{ ticketId: string; key: string }> }
+  | { ok: false; ticketId: string | null; rule: string; reason: string };
 
 export type DataSourceQuery = {
   getMyWorkspaces(): Promise<WorkspaceRef[]>;
@@ -461,6 +479,8 @@ export type DataSourceQuery = {
     options: NoteSearchQueryOptions,
   ): Promise<NoteSearchResult>;
   getMyWork(workspaceId: string): Promise<MyWorkView>;
+  /** The caller's own drafts in this workspace, newest first. Online: `GET /v1/workspaces/:id/drafts`. Offline: the replica's `listDrafts`. */
+  getMyDrafts(workspaceId: string): Promise<DraftRow[]>;
   /**
    * `show` (my-work-global T3) narrows the strip to the tickets the viewer created, is
    * assigned, runs the workspace of, or runs the project of — any of the selected. ABSENT
@@ -469,10 +489,39 @@ export type DataSourceQuery = {
    */
   getAttention(workspaceId: string, show?: readonly AttentionShow[]): Promise<AttentionItem[]>;
   /**
+   * One ticket's whole flow, read for the signed-in viewer (Workflow graph). Online: `GET /v1/workspaces/:ws/tickets/:id/flow`.
+   * Replica: rejects with `ReplicaGapError`: a flow is a walk over tickets this device may not hold, over a roster, attachment
+   * counts and other people's notes it does not hold either, and a partial flow would be drawn as if it were whole.
+   */
+  getFlow(workspaceId: string, ticketId: string): Promise<FlowRead>;
+  /**
+   * Publish a flow's drafts in the order given, all or none (Drafts R47 to R49). Online: `POST /v1/workspaces/:ws/drafts/publish`.
+   * A refusal the route words (`409 draft.publish-refused`) is an ANSWER here (`ok: false`), because the caller shows it; every
+   * other failure throws. Replica: rejects with `ReplicaGapError` (publishing is one atomic server transaction).
+   */
+  publishFlow(workspaceId: string, ticketIds: string[]): Promise<PublishFlowResult>;
+  /**
+   * What choosing `request.outcome` for a Decision would move, for the signed-in viewer (Workflow graph, PS-6). Online: `POST …/tickets/:id/decide`
+   * with `dryRun: true`. A refusal the route words is an ANSWER (`ok: false`); every other failure throws. Replica: rejects with `ReplicaGapError`.
+   */
+  previewDecide(workspaceId: string, ticketId: string, request: DecideRequest): Promise<PreviewDecideResult>;
+  /** Choose, change or clear a Decision's outcome (the same route without `dryRun`). Refusals and failures as `previewDecide`. */
+  decide(workspaceId: string, ticketId: string, request: DecideRequest): Promise<DecideResult>;
+  /**
    * Home's six numbers and their capped ids (Knowledge Graph spec E, `GET /v1/workspaces/:ws/home`). Online only:
    * the replica refuses (`HOME_ABSENCES`) — a local count would disagree with the server's visibility and IST day.
    */
   getHome(workspaceId: string): Promise<HomeResponse>;
+  /**
+   * The Timeline graph and Home's one scope (Workflow and Timeline graphs, Part 4). `null` is "no workspace of this scope is readable by you":
+   * the route's 404 and the transport's GET affordance. A scope with SOME readable workspaces answers for those and says nothing of the rest (D-W4-3).
+   * Every answer is read for the signed-in viewer: another user's draft is never in it (the server excludes it), so a cache of these is never a leak.
+   * The offline copy cannot answer any of these (attachments, roster and a multi-workspace scope are not local): `ReplicaGapError`.
+   */
+  getTimelineIndex(scope: ScopeArg): Promise<TimelineIndexResponse | null>;
+  getTimelineChunk(scope: ScopeArg, window: TimelineWindow, cursor?: string): Promise<TimelineChunkResponse | null>;
+  getTimelineTray(scope: ScopeArg, cursor?: string): Promise<TimelineTrayResponse | null>;
+  getHomeSummary(scope: ScopeArg): Promise<HomeSummaryResponse | null>;
   /**
    * The workspace's thresholds and auto-close window, as `/settings`'s Workspace
    * tab shows them (second wave, Task 6).

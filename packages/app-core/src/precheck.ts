@@ -1,11 +1,25 @@
-import { REFUSAL_RULES, evaluateEvent, workflowStateNotCreatableRefusal, type EngineContext } from '@gisik-nokma/rule-engine';
+import {
+  REFUSALS,
+  REFUSAL_RULES,
+  bornFinishedRulesRefusal,
+  branchesOf,
+  decisionOutcomeRequired,
+  evaluateEvent,
+  flowCauseForgery,
+  workflowStateNotCreatableRefusal,
+  type EngineContext,
+} from '@gisik-nokma/rule-engine';
 import {
   BACKLOG_STATE_ID,
+  DECISION_TYPE_ID,
+  bornFinishedBlock,
   isCreatableState,
   label,
+  stateCategoryOf,
   statesWithBacklog,
   ticketClosedPayload,
   ticketCreatedPayload,
+  ticketDecidedPayload,
   ticketLinkAddedPayload,
   ticketRankedPayload,
   ticketReopenedPayload,
@@ -116,12 +130,12 @@ function notEvaluated(): PrecheckResult {
  * The caller defers, which is what it should do.
  *
  * The line the whole module is built to hold is between the last two: a
- * pre-check may never manufacture a `passed` out of ABSENCE. Five gates keep
+ * pre-check may never manufacture a `passed` out of ABSENCE. Six gates keep
  * it for `ticket.transitioned`'s accept path, and each names the absence it
  * closes — the `closed-ticket` refusal ahead of them (fired on a
  * `ticket.transitioned` whose ticket is closed, backlog/closed spec §2,
  * 2026-09-17) is a REFUSAL, decided from the flag alone, and is not one of
- * the four for that reason: it never manufactures the `passed` the gates
+ * the gates for that reason: it never manufactures the `passed` the gates
  * exist to guard:
  *
  *  1. the moving ticket and its workflow definition must be cached at all;
@@ -154,7 +168,14 @@ function notEvaluated(): PrecheckResult {
  *     (`transition.ts`, E3-19) reads the parent's category and refuses nothing
  *     when the parent cannot be resolved, so an uncached parent reads as no
  *     parent, and that is the same accept-from-absence gate 3 closes on the
- *     other side of the relation.
+ *     other side of the relation;
+ *  6. an ACCEPT into a terminal state of an outcome-less Decision must not rest
+ *     on its branch list (DC-5, wtg2 T6, `acceptRestsOnUnseenBranches`): the
+ *     cache holds the `leads_to` links THIS viewer was served, so "no visible
+ *     branch" is not "no branch". One visible branch and no outcome is a
+ *     refusal the engine decides from cached facts. `ticket.closed` defers on
+ *     the same absence (`precheckTicketClosed`), and `ticket.decided` defers on
+ *     an outcome that matches no visible label (`precheckTicketDecided`).
  *
  * One refusal is downgraded rather than shown: a roles-bearing `restrict-to`
  * resolves against memberships only the server holds, and refusing there would
@@ -175,6 +196,10 @@ export async function precheckEvent(
     // even asks whether there is a parent.
     const stateRefusal = precheckCreatableState(submitted, cache, deps.workflowId);
     if (stateRefusal !== null) return stateRefusal;
+    // Born finished (owner ruling 2026-12-11): a finished child under a finished parent reopens nothing, so the engine
+    // does not ask the reopen question and neither does the preview. It cannot be said to PASS (the engine reads a
+    // type store this cache lacks), so the answer is the same not-evaluated an ordinary create gets without a parent.
+    if (isBornFinished(submitted, cache, deps.workflowId)) return notEvaluated();
     return precheckParentTerminal(submitted, cache);
   }
   if (submitted.type === 'ticket.reparented') {
@@ -184,6 +209,7 @@ export async function precheckEvent(
   if (submitted.type === 'ticket.closed') return precheckTicketClosed(submitted, cache);
   if (submitted.type === 'ticket.reopened') return precheckTicketReopened(submitted, cache);
   if (submitted.type === 'ticket.ranked') return precheckTicketRanked(submitted, cache);
+  if (submitted.type === 'ticket.decided') return precheckTicketDecided(submitted, cache, deps);
   if (submitted.type === 'ticket.link_added' || submitted.type === 'ticket.link_removed') {
     return precheckTicketLink(submitted, cache, deps);
   }
@@ -193,12 +219,21 @@ export async function precheckEvent(
   // pre-check result — it is the absence of one.
   if (submitted.type !== 'ticket.transitioned') return notEvaluated();
 
+  // The engine's own door for this payload. It is parsed first because the
+  // engine's first question is a payload-and-actor one (wtg2 T8: a forged flow
+  // cause, `transition.ts:64`, asked before it reads the ticket); later it
+  // answers the two questions the verdict alone cannot: which state is being
+  // entered, and which edge carries the rule that refused.
+  const payload = ticketTransitionedPayloadSchema.safeParse(submitted.payload);
+  const forged = payload.success ? forgedCause(submitted, payload.data.cause) : null;
+  if (forged !== null) return forged;
+
   const ticket = cache.getTicket(submitted.entity.id);
   if (ticket === undefined) return notEvaluated();
 
   // The explicit reopen (backlog/closed spec §2), mirrored from the engine's
-  // OWN order: `transition.ts:72` decides this before it even fetches the
-  // workflow def at `:76`, because a closed ticket has no legal move at all
+  // OWN order: `transition.ts:79` decides this before it even fetches the
+  // workflow def at `:83`, because a closed ticket has no legal move at all
   // and the flag is a fact this cache already holds — no def, no version
   // chain, nothing further is needed to answer confidently. Deciding it here,
   // ahead of the gates below, is what makes this branch predict the engine on
@@ -218,15 +253,11 @@ export async function precheckEvent(
     envelope,
     contextFromCache(cache, pendingFieldClaims(envelope, deps.pendingFields)),
   );
-  // The engine's own door for this payload, asked again for the two questions
-  // the verdict alone cannot answer: which state is being entered, and which
-  // edge carries the rule that refused.
-  const payload = ticketTransitionedPayloadSchema.safeParse(submitted.payload);
-
   if (!verdict.refused) {
     if (!payload.success) return notEvaluated();
     if (acceptRestsOnUnseenChildren(ticket, def, payload.data, cache)) return notEvaluated();
     if (acceptRestsOnUnseenParent(ticket, def, payload.data, cache)) return notEvaluated();
+    if (acceptRestsOnUnseenBranches(ticket, def, payload.data)) return notEvaluated();
     return { kind: 'passed' };
   }
 
@@ -395,7 +426,7 @@ function precheckCreatableState(
   if (workflowId === undefined) return null;
   const def = cache.getWorkflowDef(workflowId);
   if (def === undefined) return null;
-  if (isCreatableState(def, parsed.data.stateId)) return null;
+  if (isCreatableState(def, parsed.data.stateId)) return precheckBornFinished(def, parsed.data.stateId, parsed.data.typeId);
   return {
     kind: 'refused',
     rule: 'workflow.state-not-creatable',
@@ -404,6 +435,32 @@ function precheckCreatableState(
     // unknown id's own quoting cannot drift between the engine and this preview.
     reason: workflowStateNotCreatableRefusal(label(def, parsed.data.stateId)),
   };
+}
+
+/**
+ * The two things that stop a ticket being born finished (owner ruling 2026-12-11), from the SAME `bornFinishedBlock` and
+ * sentences `checks/hierarchy.ts` uses, so the preview and the engine cannot drift: a Decision, and a finish whose edge from
+ * the start carries authored rules. `null` for a state that is not terminal or a birth nothing blocks.
+ */
+function precheckBornFinished(def: WorkflowDef, stateId: string, typeId: string): PrecheckResult | null {
+  const block = bornFinishedBlock(def, stateId, typeId);
+  if (block === 'decision') return { kind: 'refused', rule: 'decision.not-born-finished', reason: REFUSALS['decision.not-born-finished'] };
+  if (block === 'rules') {
+    return {
+      kind: 'refused',
+      rule: 'workflow.born-finished-has-rules',
+      reason: bornFinishedRulesRefusal(label(def, stateId), label(def, def.initialStateId)),
+    };
+  }
+  return null;
+}
+
+/** Does this `ticket.created` name a terminal starting status in a cached workflow? (A born-finished ticket is not live work.) */
+function isBornFinished(submitted: SubmittedEvent, cache: ClientStateCache, workflowId: string | undefined): boolean {
+  const parsed = ticketCreatedPayload.safeParse(submitted.payload);
+  if (!parsed.success || parsed.data.stateId === undefined || workflowId === undefined) return false;
+  const def = cache.getWorkflowDef(workflowId);
+  return def !== undefined && stateCategoryOf(def, parsed.data.stateId) === 'terminal';
 }
 
 /**
@@ -465,6 +522,19 @@ function precheckParentTerminal(submitted: SubmittedEvent, cache: ClientStateCac
 }
 
 /**
+ * The engine's `cause.forged` (wtg2 T8; the spec's census row for this file:
+ * "the same rules on the client"), asked of the engine's own
+ * `flowCauseForgery` so the sentence cannot drift. A client is never the flow
+ * actor, so a flow cause on anything it builds is refused here as the server
+ * refuses it: first, from the payload and the actor alone, before any cached
+ * fact is read (29.203).
+ */
+function forgedCause(submitted: SubmittedEvent, cause: unknown): PrecheckResult | null {
+  const forged = flowCauseForgery(completeForPrecheck(submitted), cause);
+  return forged === null ? null : { kind: 'refused', rule: forged.rule, reason: forged.reason };
+}
+
+/**
  * `ticket.closed`/`ticket.reopened`, hand-rolled from `checks/close.ts`'s own
  * conditions and rule ids (backlog/closed spec §2, 2026-09-17) — the same
  * shape `precheckParentTerminal` takes, and NOT routed through the shared
@@ -474,16 +544,22 @@ function precheckParentTerminal(submitted: SubmittedEvent, cache: ClientStateCac
  * UNLIKE `precheckParentTerminal`, these two CAN answer `passed`. Gate 4
  * exists because `checkTicketCreated`/`checkTicketReparented` read a
  * ticket-type definition this cache has no store for; `checkTicketClosed` and
- * `checkTicketReopened` read neither — `checkTicketClosed` reads only
- * `ticket.closed` and `ticket.stateCategory`, both cached facts, and consults
- * a workflow def ONLY to spell the state's NAME inside a refusal reason it has
- * already decided to give. So once every fact a verdict rests on is genuinely
- * held, a `passed` here is not an accept manufactured from absence — it is the
- * one this module's own invariant permits.
+ * `checkTicketReopened` read neither. Each first asks the forged-cause question
+ * (`forgedCause` below), which reads only the payload and the actor; past it,
+ * `checkTicketClosed` reads `ticket.closed`, `ticket.stateCategory`, the
+ * vouched children's categories and (DC-5) the ticket's type, outcome and
+ * branches, all cached facts, and consults a workflow def
+ * ONLY to spell the state's NAME inside a refusal reason it has already decided
+ * to give. So once every fact a verdict rests on is genuinely held, a `passed`
+ * here is not an accept manufactured from absence — it is the one this
+ * module's own invariant permits. The one absence left, an outcome-less
+ * Decision whose branches this viewer may not see, defers (gate 6).
  */
 function precheckTicketClosed(submitted: SubmittedEvent, cache: ClientStateCache): PrecheckResult {
   const parsed = ticketClosedPayload.safeParse(submitted.payload);
   if (!parsed.success) return notEvaluated();
+  const forged = forgedCause(submitted, parsed.data.cause);
+  if (forged !== null) return forged;
   const ticket = cache.getTicket(submitted.entity.id);
   if (ticket === undefined) return notEvaluated();
   if ((ticket.closed ?? null) !== null) {
@@ -520,13 +596,55 @@ function precheckTicketClosed(submitted: SubmittedEvent, cache: ClientStateCache
       reason: `This ticket cannot be closed while ${openCount} of its child tickets ${openCount === 1 ? 'is' : 'are'} still open.`,
     };
   }
+  // DC-5 (wtg2 T6), the engine's own function after the open-child count, as in `checks/close.ts`. A refusal needs one
+  // visible branch; an outcome-less Decision showing none may still have branches this viewer cannot see, so it defers.
+  // A client never files `branch-not-taken` (`forgedCause` above refuses it), so the exemption stays at its default.
+  const needsOutcome = decisionOutcomeRequired(ticket);
+  if (needsOutcome !== null) return { kind: 'refused', rule: needsOutcome.rule, reason: needsOutcome.reason };
+  if (decisionBranchesUnseen(ticket)) return notEvaluated();
   return { kind: 'passed' };
 }
 
-/** `ticket.reopened`'s only condition is the flag itself, which this cache already holds. */
+/**
+ * An outcome-less Decision that shows this viewer no branch: "no branches" and "branches I cannot see" look the same in
+ * a viewer-filtered cache (a hidden target is a hole, spec FL-1), so DC-5's accept cannot be decided here.
+ */
+function decisionBranchesUnseen(ticket: TicketState): boolean {
+  return ticket.typeId === DECISION_TYPE_ID && (ticket.outcome ?? null) === null && branchesOf(ticket).length === 0;
+}
+
+/**
+ * GATE 6. DC-5's accept needs every branch; the cache holds the visible ones only. A refusal needs just one visible
+ * branch and rides the engine verdict, so only the terminal accept of a branch-less-looking Decision defers.
+ */
+function acceptRestsOnUnseenBranches(ticket: TicketState, def: WorkflowDef, payload: TicketTransitionedPayload): boolean {
+  return decisionBranchesUnseen(ticket) && statesWithBacklog(def).find((state) => state.id === payload.to)?.category === 'terminal';
+}
+
+/**
+ * `ticket.decided` (wtg2 T6), through the shared engine (`checks/decision.ts` reads only the ticket's own state, never a
+ * type definition, so `contextFromCache` can answer it). An outcome that matched a VISIBLE label is a fact the cache
+ * holds; a label matching no visible branch may still name one the viewer cannot see, so `decision.unknown-outcome`
+ * defers and never refuses (the module's invariant).
+ */
+async function precheckTicketDecided(submitted: SubmittedEvent, cache: ClientStateCache, deps: PrecheckDeps): Promise<PrecheckResult> {
+  if (!ticketDecidedPayload.safeParse(submitted.payload).success) return notEvaluated();
+  if (cache.getTicket(submitted.entity.id) === undefined) return notEvaluated();
+  const verdict = await (deps.evaluate ?? evaluateEvent)(completeForPrecheck(submitted, deps.now), contextFromCache(cache));
+  if (!verdict.refused) return { kind: 'passed' };
+  if (verdict.rule === 'decision.unknown-outcome') return notEvaluated();
+  return { kind: 'refused', rule: verdict.rule, reason: verdict.reason };
+}
+
+/**
+ * `ticket.reopened`'s conditions are the forged-cause question (payload and
+ * actor only) and the flag itself, which this cache already holds.
+ */
 function precheckTicketReopened(submitted: SubmittedEvent, cache: ClientStateCache): PrecheckResult {
   const parsed = ticketReopenedPayload.safeParse(submitted.payload);
   if (!parsed.success) return notEvaluated();
+  const forged = forgedCause(submitted, parsed.data.cause);
+  if (forged !== null) return forged;
   const ticket = cache.getTicket(submitted.entity.id);
   if (ticket === undefined) return notEvaluated();
   if ((ticket.closed ?? null) === null) {
@@ -593,7 +711,9 @@ function precheckTicketRanked(submitted: SubmittedEvent, cache: ClientStateCache
  * the device keeps an id it already had, see that module's residuals.)
  *
  * A removal needs only the SOURCE: `link.absent` is decided from the links
- * the source holds, and the engine never reads the target on that path.
+ * the source holds, and the engine never reads the target on that path. A
+ * draft-side link (`from`, drafts R42) names a second ticket in `from`, which
+ * must be held too, on both events.
  */
 async function precheckTicketLink(submitted: SubmittedEvent, cache: ClientStateCache, deps: PrecheckDeps): Promise<PrecheckResult> {
   const parsed = ticketLinkAddedPayload.safeParse(submitted.payload);
@@ -601,6 +721,9 @@ async function precheckTicketLink(submitted: SubmittedEvent, cache: ClientStateC
   if (cache.getTicket(submitted.entity.id) === undefined) return notEvaluated();
   if (submitted.type === 'ticket.link_added' && parsed.data.targetId !== submitted.entity.id
       && cache.getTicket(parsed.data.targetId) === undefined) return notEvaluated();
+  // Drafts R42: a from-form names a second ticket; judging it with the source uncached would read "I have never
+  // heard of it" as `link.unknown-target`.
+  if (parsed.data.from !== undefined && cache.getTicket(parsed.data.from) === undefined) return notEvaluated();
   const evaluate = deps.evaluate ?? evaluateEvent;
   const verdict = await evaluate(completeForPrecheck(submitted, deps.now), contextFromCache(cache));
   return verdict.refused ? { kind: 'refused', rule: verdict.rule, reason: verdict.reason } : { kind: 'passed' };

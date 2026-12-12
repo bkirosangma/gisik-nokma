@@ -353,7 +353,7 @@ That is how the board works on a phone: one column at a time, chosen from the ro
 refused, the board shows the column the card is in until you close the box, then returns to yours.
 
 **What's the line at the bottom of a card?**
-It says what happened last, in words: *"Moved to Doing by Anselma Marak on 19 Aug"*. Press it and it adds
+It says what happened last, in words: *"Moved to Doing by Anselma Marak on 19 Aug"* (for a ticket that was created straight into its state it starts "Created in" instead of "Moved to"). Press it and it adds
 the year; press it again and it folds back. A move from an earlier year always shows its year. Every value in the product carries who claimed it and when — nothing is presented as a fact
 that just floats there.
 
@@ -449,13 +449,13 @@ screens — ticket types, workflows, and the workspace itself — where the work
 editor live. Nothing to bookmark.
 
 **Can I rename "Epic" and "Story" to something that makes sense to me?**
-Yes. An admin can rename all four built-in types, change their icons, and change which workflow they
+Yes. An admin can rename all five built-in types, change their icons, and change which workflow they
 use. What cannot change is where a built-in type sits in the hierarchy — so a renamed sub-task will
 still always need a parent. Custom types you create yourself can be re-ranked either way later.
 
 **Can I put my ticket types in a different order?**
 Your own types, yes: each one has a **Reorder** button with **Move up**, **Move down** and **Move to top**
-(an item that cannot apply is greyed out and says why). The four built-in types have no such button — they
+(an item that cannot apply is greyed out and says why). The five built-in types have no such button — they
 keep their rank.
 
 **Do my existing tickets break when I publish a new version of a workflow?**
@@ -772,8 +772,8 @@ It is showing you the contradiction rather than quietly fixing it — two separa
 connecting them. That is your cue to go and fix the dates.
 
 **What's the difference between the Calendar and the Timeline?**
-The Calendar is a month grid; the Timeline is the same idea stretched sideways over weeks, moving four
-weeks at a time. Both draw a bar only when a ticket has **both** a start and a needed-by claim. On the
+The Calendar is a month grid; the Timeline is the same idea stretched sideways as one continuous chart you
+scroll and zoom, with no pages (on a phone it turns so that time runs down the page). Both draw a bar only when a ticket has **both** a start and a needed-by claim. On the
 Timeline, anything with only one date, no dates, or a contradiction goes into a list headed *"Not on
 the timeline yet"* with a count, saying what is missing for each ticket. Its **Add dates** button opens the
 ticket so you can set them. A thin line marks today on the Timeline, and a bar ends on the real day.

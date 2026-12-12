@@ -1,10 +1,12 @@
 import { createElement, useEffect, useId, useRef, useState } from 'react';
 import {
+  DECISION_TYPE_ID,
   DEFAULT_PRIORITY,
   DEEPEST_RANK,
   PRIORITIES,
   docToPlainText,
   dueDateValueSchema,
+  estimateValueSchema,
   newUlid,
   type Priority,
 } from '@gisik-nokma/domain';
@@ -14,6 +16,7 @@ import { ASSIGN_OUTSIDER_OPTION, OUTSIDER_JOINS_AS_GUEST } from '../people/copy.
 import type { LookedUpPerson, LookupPerson } from '../people/types.js';
 import type { EditorSlotComponent } from './editor-slot.js';
 import { OutsiderFinder } from './outsider-finder.js';
+import { DRAFT_SAVE_LABEL } from './drafts-copy.js';
 
 /**
  * The Assignee picker's row for nobody, spelled as an OPTION VALUE rather than
@@ -60,7 +63,9 @@ export type TypeOption = { id: string; name: string; rank: number; workflowId: s
  * hierarchy and a root ticket is the broadest kind of work the workspace files
  * — the same "nearest kind of work" reasoning `subtaskTypeFor` uses from the
  * other direction (there the ladder is consulted downward from a parent; here
- * upward from the root).
+ * upward from the root). The built-in Decision is skipped unless it is the ONLY
+ * legal type (wtg2 T5, case 29.134): it is a peer of Task by rank and would win
+ * the id tie-break below, making every new ticket a Decision.
  *
  * Ties are broken by `id`, so the answer does not depend on the order the
  * server happened to return the ladder in. `null` when NOTHING is legal: a
@@ -71,7 +76,10 @@ export type TypeOption = { id: string; name: string; rank: number; workflowId: s
 export function defaultRootTypeFor(ladder: readonly TypeOption[]): TypeOption | null {
   const legal = ladder.filter((type) => type.rank < DEEPEST_RANK);
   if (legal.length === 0) return null;
-  return legal.reduce((best, type) =>
+  // A Decision is a peer of Task by rank and would win the id tie-break; it is chosen only when nothing else is legal.
+  const preferred = legal.filter((type) => type.id !== DECISION_TYPE_ID);
+  const candidates = preferred.length > 0 ? preferred : legal;
+  return candidates.reduce((best, type) =>
     type.rank > best.rank || (type.rank === best.rank && type.id < best.id) ? type : best,
   );
 }
@@ -206,6 +214,10 @@ export type NewTicketDraft = {
    */
   startDate?: string;
   dueDate?: string;
+  /** The birth estimate in whole days (wtg2 T4, spec ES-1). Absent means no claim: an empty input is omitted, like the dates. */
+  estimate?: number;
+  /** Drafts T8: "Save as draft" was pressed. The flow, which builds the event, forces `start: 'backlog'` and drops `stateId`. */
+  draft?: true;
 };
 
 export type NewTicketDialogProps = {
@@ -383,6 +395,13 @@ export type NewTicketDialogProps = {
    */
   initialSelection?: { workflowId: string; stateId: string };
   /**
+   * Who the Assignee picker opens on (My work board, spec R3, 2026-12-11: "tasks created from My work are assigned to
+   * themselves"). The person can still change it, to another member or to nobody. Honoured only when the roster is on
+   * offer AND names that person; otherwise the picker opens on nobody, as it always did. Absent (the project board):
+   * no default assignee. Read on every OPEN, like the rest of the draft.
+   */
+  defaultAssigneeId?: string;
+  /**
    * Why the currently-implied starting status is refused, when it is
    * (starting-status design, 2026-09-23) — the SAME distinction
    * `parentCandidatesUnavailable`/`assigneeCandidatesUnavailable` draw, one
@@ -444,6 +463,7 @@ export function NewTicketDialog({
   lookupPerson,
   workflowStates,
   initialSelection,
+  defaultAssigneeId,
   stateRefusal,
   restoreDraft,
   onCreate,
@@ -492,6 +512,8 @@ export function NewTicketDialog({
    */
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
+  /** The birth estimate's input text (wtg2 T4), empty by default; turned into a number only when it is valid. */
+  const [estimate, setEstimate] = useState('');
   /**
    * ⚠ THE SEED RUNS ONCE, AND THE LADDER'S IDENTITY LEGITIMATELY CHANGES UNDER
    * IT (E2-33a, 2026-09-21).
@@ -615,6 +637,7 @@ export function NewTicketDialog({
       );
       setStartDate(restoreDraft.startDate ?? '');
       setDueDate(restoreDraft.dueDate ?? '');
+      setEstimate(restoreDraft.estimate === undefined ? '' : String(restoreDraft.estimate));
       setDraftTicketId(restoreDraft.ticketId as ReturnType<typeof newUlid>);
       setDescription(restoreDraft.description);
       setAssigneeId(restoreDraft.assigneeId === null || restoreDraft.assigneeIsOutsider === true ? UNASSIGNED : restoreDraft.assigneeId);
@@ -713,11 +736,18 @@ export function NewTicketDialog({
     // every other field on this list follows.
     setStartDate('');
     setDueDate('');
+    setEstimate('');
     // The rest of the draft (owner request 2026-09-23). A NEW id with them: the
     // previous ticket's id already resolves, and reusing it would be refused.
     setDraftTicketId(newUlid());
     setDescription(undefined);
-    setAssigneeId(UNASSIGNED);
+    setAssigneeId(
+      defaultAssigneeId !== undefined &&
+        assigneeCandidatesUnavailable === undefined &&
+        assigneeCandidates.some((person) => person.id === defaultAssigneeId)
+        ? defaultAssigneeId
+        : UNASSIGNED,
+    );
     // Priority is reset with the rest (spec 2026-09-22): "empty on OPEN" is the
     // rule, and a priority left at the previous draft's level is the same
     // stale-draft defect E2-37 names, one field over.
@@ -813,6 +843,7 @@ export function NewTicketDialog({
    */
   const startDateInvalid = startDate !== '' && !dueDateValueSchema.safeParse({ date: startDate }).success;
   const dueDateInvalid = dueDate !== '' && !dueDateValueSchema.safeParse({ date: dueDate }).success;
+  const estimateInvalid = estimate.trim() !== '' && !estimateValueSchema.safeParse(Number(estimate)).success;
 
   /**
    * TWO flags, on purpose, because they answer different questions at different
@@ -847,11 +878,15 @@ export function NewTicketDialog({
    */
   const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  // Drafts T8: while a draft saves, the switch reads ON and is disabled (a draft is born in the backlog); its own
+  // state is untouched, so it is as the person left it once the save settles.
+  const [savingDraft, setSavingDraft] = useState(false);
 
-  const create = (): void => {
+  const submit = (asDraft: boolean): void => {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
+    setSavingDraft(asDraft);
     // The guard LIFTS on settle either way: a refusal leaves the dialog open
     // with nothing in flight, and the person must be able to press again. The
     // rejection is NOT swallowed — `.finally` passes it through exactly as the
@@ -880,12 +915,14 @@ export function NewTicketDialog({
         // its absence is the ruling rather than an oversight: the parent list
         // has no bearing on where a ticket is born any more, so a withheld
         // picker withholds the PARENT and nothing else.
-        start: startInBacklog ? 'backlog' : 'focus',
+        // Drafts T8: a draft is born in the backlog whatever the switch says (the flow forces it again, decision 6).
+        start: asDraft || startInBacklog ? 'backlog' : 'focus',
         // Spec 2026-09-22. ALWAYS sent, like `start` and for the same reason:
         // the wire's absence-means-P2 rule is for events older than the field,
         // not for this client. The control is preselected, so this is always a
         // level the person could see.
         priority,
+        ...(asDraft ? { draft: true as const } : {}),
         // The description, OMITTED when it renders to nothing (owner request
         // 2026-09-23). `docToPlainText` is the decision, and it is the domain's
         // one projection — total, so `undefined`, a clearing `null` and an empty
@@ -916,7 +953,8 @@ export function NewTicketDialog({
         // `currentStates` can be `null` here only if `workflowStates` never
         // resolved this workflow at all, in which case there is nothing to
         // compare against and the value is left out rather than guessed.
-        ...(startInBacklog ||
+        ...(asDraft ||
+        startInBacklog ||
         currentStates === null ||
         stateId === '' ||
         stateId === currentStates.initialStateId
@@ -929,14 +967,19 @@ export function NewTicketDialog({
         // always carries a real day or nothing.
         ...(startDate === '' ? {} : { startDate }),
         ...(dueDate === '' ? {} : { dueDate }),
+        ...(estimate.trim() === '' ? {} : { estimate: Number(estimate) }),
       }),
     ).finally(() => {
       submittingRef.current = false;
       setSubmitting(false);
+      setSavingDraft(false);
     });
   };
+  const create = (): void => submit(false);
+  const saveAsDraft = (): void => submit(true);
 
-  // Why Create is disabled, said in the footer (23.124) — the first reason that holds. `submitting` is not one: a
+  // Why Create (and Save as draft, drafts T8: the same submit, so the same hint) is disabled, said in the footer
+  // (23.124) — the first reason that holds. `submitting` is not one: a
   // request already on the wire needs no hint, only the disabled look.
   const hintId = useId();
   const disabledHint =
@@ -946,7 +989,9 @@ export function NewTicketDialog({
         ? 'Choose a type to create the ticket'
         : startDateInvalid || dueDateInvalid
           ? 'Fix the dates to create the ticket'
-          : null;
+          : estimateInvalid
+            ? 'Fix the estimate to create the ticket'
+            : null;
 
   return (
     <Dialog
@@ -963,13 +1008,23 @@ export function NewTicketDialog({
             </p>
           )}
           <Button onClick={onClose}>Cancel</Button>
+          {/* Drafts T8: the secondary submit. It shares `submit`'s guard and the hint above, so one press of either
+              files one ticket; the flow turns `draft: true` into a private ticket born in the backlog. */}
+          <Button
+            disabled={disabledHint !== null || submitting}
+            aria-describedby={disabledHint === null ? undefined : hintId}
+            onClick={saveAsDraft}
+          >
+            {DRAFT_SAVE_LABEL}
+          </Button>
           <Button
             variant="primary"
             // `submitting` is the render half of the duplicate-submit guard (the ref is what actually stops one):
             // a control that looks pressable while a request is on the wire is a lie. The other terms are the
-            // three reasons `disabledHint` names. The type term is MEMBERSHIP, not emptiness (E2-33a): `typeId ===
+            // four reasons `disabledHint` names. The type term is MEMBERSHIP, not emptiness (E2-33a): `typeId ===
             // ''` passes for an id the list no longer offers, and a payload may only carry a type the picker offers.
-            // The two date inputs (addendum, 2026-09-23): a submit must carry a real day or nothing.
+            // The two date inputs (addendum, 2026-09-23): a submit must carry a real day or nothing; the estimate
+            // (wtg2 T4) a whole number of days from 1 to 365 or nothing.
             disabled={disabledHint !== null || submitting}
             aria-describedby={disabledHint === null ? undefined : hintId}
             onClick={create}
@@ -1029,7 +1084,8 @@ export function NewTicketDialog({
         is carried over to imply a rule that was never there.
       */}
       <Switch
-        checked={startInBacklog}
+        checked={startInBacklog || savingDraft}
+        disabled={savingDraft}
         onChange={(next) => {
           setStartInBacklog(next);
           // Written at the moment of the CHOICE, not at creation (owner ruling
@@ -1155,6 +1211,27 @@ export function NewTicketDialog({
         {dueDateInvalid ? (
           <p role="alert" className="gn-refusal gn-refusal--preview">
             Due date must be a real day in YYYY-MM-DD form.
+          </p>
+        ) : null}
+      </label>
+      {/* The birth ESTIMATE (wtg2 T4, spec ES-1): whole days beside the two dates, empty by default and omitted
+          when empty. Checked with the domain's `estimateValueSchema`, the same origin the engine holds it to. */}
+      <label className="gn-new-ticket__field">
+        Estimate (days)
+        <input
+          className="gn-field__input"
+          type="number"
+          min={1}
+          max={365}
+          step={1}
+          inputMode="numeric"
+          aria-label="Estimate (days)"
+          value={estimate}
+          onChange={(event) => setEstimate(event.target.value)}
+        />
+        {estimateInvalid ? (
+          <p role="alert" className="gn-refusal gn-refusal--preview">
+            Estimate must be a whole number of days from 1 to 365.
           </p>
         ) : null}
       </label>

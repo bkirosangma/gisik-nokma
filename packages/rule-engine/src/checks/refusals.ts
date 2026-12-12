@@ -56,6 +56,17 @@ export const REFUSALS = {
    */
   'hierarchy.unknown-parent': 'The chosen parent ticket does not exist in this workspace.',
   /**
+   * Drafts (spec 1, R11). `parent-unpublished` is a PUBLISH whose parent is still the author's own draft. A
+   * published ticket naming a draft as parent on its own stream is `hierarchy.unknown-parent` (spec R4, owner
+   * ruling O1: a draft id is not a ticket there), and so is another person's draft (R3), so no id is an oracle.
+   * `draft.not-allowed` is not in this map because its sentence depends on the type (`draftNotAllowedReason`).
+   */
+  'draft.parent-unpublished': 'The parent is still a draft. Publish the parent first.',
+  'draft.not-a-draft': 'This ticket is not a draft.',
+  'draft.project-mismatch': "The project does not match this draft's project.",
+  /** Drafts spec R43: no event on a public stream may name a draft. The copy is the owner-approved sentence (no full stop, like `draft.no-outsiders`). */
+  'draft.link-form': "Link to a draft from the draft's side",
+  /**
    * A parent that resolves and is soft-deleted (E6-4). Not `unknown-parent`:
    * that sentence is false — the ticket exists, and the actor may well have
    * held its id from before the delete — and not silently accepted, which put
@@ -95,15 +106,59 @@ export const REFUSALS = {
   'link.reverse': 'The reverse of this link already exists.',
   /** A removal that names a link this stream does not hold (typed-links plan T3; not in the spec's list). */
   'link.absent': 'This ticket holds no such link, so there is nothing to remove.',
+  /** Leads-to labels (workflow-timeline-graphs LK-3). The duplicate reason is built by `labelDuplicateRefusal`; it names the label only. */
+  'link.label-required': 'Name the branch: a link from a Decision needs a label, such as "Yes" or "No".',
+  'link.label-duplicate': 'This Decision already has a branch with that label.',
+  /**
+   * A flow cause (`led-to`, `reopened-by-flow`, `branch-not-taken`) filed by anyone but the flow actor (wtg2 T8, spec
+   * AP-2): those causes unlock moves no workflow declares, so a person cannot dress a manual move as the flow's.
+   * `checks/flow-cause.ts` raises it at the transition, close and reopen doors, before any other rule.
+   */
+  'cause.forged': 'Only the flow can record that a ticket was led here, reopened or passed over by a decision.',
+  /**
+   * A flow promotion (`led-to`, wtg2 T13, spec AP-1) out of any state but the Backlog: a promotion is the universal Start
+   * edge and nothing else, so a late or duplicated one must not ride a declared edge back. `transition.ts` raises it.
+   */
+  'cause.led-to-not-backlog': 'A flow promotes a ticket only out of the Backlog. This one has already moved on, so nothing was changed.',
+  /**
+   * A Decision's outcome rules (wtg2 T6, spec DC-4 and DC-5; `checks/decision.ts`). The other three `decision.*` reasons
+   * are built (`unknownOutcomeRefusal`, `sameOutcomeRefusal`, `staleFromRefusal`) because they name labels.
+   */
+  'decision.not-a-decision': 'This ticket is not a Decision, so it has no outcome to choose.',
+  'decision.outcome-required': 'Choose an outcome before finishing this decision.',
+  /** Born finished (owner ruling 2026-12-11; `checks/hierarchy.ts`): a Decision's finish is the act of deciding, so it cannot be created finished. */
+  'decision.not-born-finished': 'A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.',
 } as const;
 
 export function rankRefusal(childTypeName: string, parentTypeName: string): string {
   return `"${childTypeName}" cannot go under "${parentTypeName}": a ticket's parent must be a bigger kind of work.`;
 }
 
+/** `ticket.decided` names a label the Decision does not have. Built, like `rankRefusal`, because it names the labels. */
+export function unknownOutcomeRefusal(outcome: string, labels: readonly string[]): string {
+  return labels.length === 0
+    ? 'This decision has no outcomes yet. Link it to the next steps, with a label on each, first.'
+    : `"${outcome}" is not one of this decision's outcomes: ${labels.map((label) => `"${label}"`).join(', ')}.`;
+}
+
+/** `ticket.decided` would change nothing: the same outcome again, or a clear of a decision that is not set. */
+export function sameOutcomeRefusal(current: string | null): string {
+  return current === null ? 'There is no decision to clear.' : `The decision is already ${current}.`;
+}
+
+/** DC-4's sentence, with the third reading it needs: the decision was cleared while the sender looked at an outcome. */
+export function staleFromRefusal(current: string | null): string {
+  return current === null ? 'The decision was cleared since you looked.' : `The decision changed to ${current} since you looked.`;
+}
+
 /** `"<from>" already <reading> "<to>".`: titles, because the engine holds no ticket keys. */
 export function linkExistsRefusal(kind: TicketLinkKind, fromTitle: string, toTitle: string): string {
   return `"${fromTitle}" already ${linkReading(kind, 'out')} "${toTitle}".`;
+}
+
+/** The duplicate reason names ONLY the label: the sibling's target may be a ticket this reader cannot see, so no title. */
+export function labelDuplicateRefusal(label: string): string {
+  return `This Decision already has a branch labelled "${label.trim()}".`;
 }
 
 /**
@@ -131,6 +186,14 @@ export function fieldKindRefusal(fieldName: string, needsPhrase: string): string
  */
 export function workflowStateNotCreatableRefusal(stateLabel: string): string {
   return `Tickets cannot start in ${stateLabel}. Pick another status, or allow it in the workflow's settings.`;
+}
+
+/**
+ * A ticket created in a finished state whose finish, from the workflow's start, carries authored rules (born finished, owner
+ * ruling 2026-12-11): a birth would skip them. Built, because it names both states (`label`'s own quoting, as above).
+ */
+export function bornFinishedRulesRefusal(stateLabel: string, startLabel: string): string {
+  return `Tickets cannot be created in ${stateLabel}, because moving a ticket there has rules to follow. Create it in ${startLabel} and move it.`;
 }
 
 /**
@@ -181,7 +244,7 @@ export function reboundUnknownWorkflowRefusal(workflowId: string): string {
  * The destination is named, never inferred: the outgoing and incoming workflows
  * are unrelated graphs with unrelated state ids, and `stateMapping` cannot help
  * — it is keyed inside a single workflow's version chain
- * (`events/ticket-events.ts:151-156`). Guessing where a ticket lands would be
+ * (`events/ticket-events.ts:152-157`). Guessing where a ticket lands would be
  * inventing its status, which invariant 4 forbids. So the claim says where it
  * goes, and this is the refusal when the target workflow has no such place.
  */

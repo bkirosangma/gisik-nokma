@@ -8,6 +8,9 @@ import {
   type EventEnvelope,
 } from '@gisik-nokma/domain';
 import { getTicketState } from './checks/context-helpers.js';
+import { decisionOutcomeRequired } from './checks/decision.js';
+import { flowCauseForgery, flowExemptEdge } from './checks/flow-cause.js';
+import { refuse } from './checks/refusals.js';
 import { REFUSAL_RULES, malformedPayloadDetail } from './refusal-rules.js';
 import { evaluateTransitionRules } from './rules/index.js';
 import { resolveCurrentStateId } from './version-map.js';
@@ -58,6 +61,9 @@ export async function evaluateTicketTransitioned(
     };
   }
   const payload = parsed.data;
+  // wtg2 T8: a flow cause from anyone but the flow actor is forged, and says so before any other rule answers (29.203).
+  const forged = flowCauseForgery(env, payload.cause);
+  if (forged !== null) return forged;
 
   const entity = await ctx.getEntityState('ticket', env.entity.id);
   if (entity === null || entity.kind !== 'ticket') {
@@ -91,7 +97,7 @@ export async function evaluateTicketTransitioned(
       rule: REFUSAL_RULES.strandedState,
       // No version clause beside the state id, deliberately. `resolveCurrentStateId`
       // reports the id at the point the chain BROKE, not the id it started from
-      // (`foldStateIdForward`, packages/domain/src/workflow.ts:158), while
+      // (`foldStateIdForward`, packages/domain/src/workflow.ts:159), while
       // `ticket.workflowVersion` is the ticket's ORIGIN version. On a chain
       // longer than two those are different versions, so "state X of version Y"
       // named a pair that never coexisted. It coincided — and so read true — only
@@ -104,6 +110,10 @@ export async function evaluateTicketTransitioned(
       reason: `Ticket ${ticket.id} sits in state "${resolved.unmappedStateId}", which no longer exists in version ${latest.version} and no state mapping covers it.`,
     };
   }
+  // AP-1 (wtg2 T13): a promotion is the universal Start edge and nothing else. Without this, a late or duplicate led-to move
+  // would ride a DECLARED edge (doing -> todo) and drag work in progress back. Keyed on the cause, so a person's own move is
+  // untouched; `flowCauseForgery` above has already refused a led-to cause from anyone but the flow actor.
+  if (payload.cause?.kind === 'led-to' && resolved.stateId !== BACKLOG_STATE_ID) return refuse('cause.led-to-not-backlog');
 
   const toState = statesWithBacklog(latest).find((state) => state.id === payload.to);
   if (toState === undefined) {
@@ -116,11 +126,15 @@ export async function evaluateTicketTransitioned(
 
   const fromName = statesWithBacklog(latest).find((state) => state.id === resolved.stateId)?.name ?? resolved.stateId;
   const edges = transitionsWithBacklog(latest);
-  const transition =
+  const declared =
     resolved.stateId === BACKLOG_STATE_ID
       ? universalTransitions(latest).find((t) => t.from === BACKLOG_STATE_ID && t.to === payload.to)
       : (edges.find((t) => t.from === resolved.stateId && t.to === payload.to) ??
          edges.find((t) => t.from === '*' && t.to === payload.to));
+  // PS-11 (wtg2 T8): the flow's loop reset and not-taken moves ride a synthetic, rules-less edge. Asked only when no
+  // declared edge exists (a declared one keeps its authored rules), after the closed check above and before the
+  // parent/child invariants below, which no definition and no actor can switch off.
+  const transition = declared ?? flowExemptEdge(env, latest, resolved.stateId, toState, payload.cause) ?? undefined;
   if (transition === undefined) {
     return {
       refused: true,
@@ -149,10 +163,11 @@ export async function evaluateTicketTransitioned(
   // named a number every view reported as zero, and from the product's UI the
   // parent could never be finished. The same boundary read as `closed` above:
   // `deleted?` is optional on the domain type.
+  // A DRAFT child is not open work either (drafts spec; `checks/close.ts`).
   if (toState.category === 'terminal') {
     const children = await ctx.getChildrenStates(ticket.id);
     const openCount = children.filter(
-      (child) => child.stateCategory !== 'terminal' && (child.deleted ?? null) === null,
+      (child) => child.stateCategory !== 'terminal' && (child.deleted ?? null) === null && child.draft === undefined,
     ).length;
     if (openCount > 0) {
       return {
@@ -161,6 +176,12 @@ export async function evaluateTicketTransitioned(
         reason: `This ticket cannot enter "${toState.name}" while ${openCount} of its child tickets ${openCount === 1 ? 'is' : 'are'} still open.`,
       };
     }
+    // DC-5 (wtg2 T6, `checks/decision.ts`): a Decision with branches and no outcome is not finished. After the parent
+    // invariant, which no definition can switch off, so an open child is still reported first. The flow's "Not taken"
+    // (`branch-not-taken`, PS-5; wtg2 T8 Step 7) is the one exemption, and `flowCauseForgery` above has already refused it
+    // from anyone but the flow actor, so the cause is trusted here (29.205).
+    const outcomeRequired = decisionOutcomeRequired(ticket, payload.cause?.kind === 'branch-not-taken');
+    if (outcomeRequired !== null) return outcomeRequired;
   }
 
   // The child's side. Live work arriving under a finished parent is what

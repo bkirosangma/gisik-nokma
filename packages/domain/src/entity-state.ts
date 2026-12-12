@@ -1,5 +1,7 @@
 import type { TicketLinkKind } from './events/ticket-events.js';
 import type { StateCategory } from './workflow.js';
+import type { FlowCause, WithheldFlowCause } from './flow/causes.js';
+import type { WorkPeriod } from './flow/derive.js';
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'guest';
 
@@ -44,8 +46,14 @@ export type TicketState = {
    * across five packages predate it; every producer sets it (the reducer,
    * `rowToTicketState`, the replica) and every reader spells
    * `state.closed ?? null`. The wire types carry it required.
+   *
+   * `cause` is the flow's `branch-not-taken` close cause (wtg2 T8, PS-5), present only on such a close; the reducer
+   * stores it and `ticket.reopened` drops it with the flag. The server projects it to `proj_tickets.closed_cause` and
+   * `rowToTicketState` reads it back onto `closed` (wtg2 T9); `resolutionOf` (`flow/derive.ts`) reads it as "not taken".
+   * A CLIENT may hold the served `WithheldFlowCause` instead (the Decision and its decider null, no outcome): every server door
+   * serves that to a viewer who cannot see the Decision (wtg-flow-cause-withhold); the server's own fold never does.
    */
-  closed?: { actorId: string; at: string } | null;
+  closed?: { actorId: string; at: string; cause?: FlowCause | WithheldFlowCause } | null;
   /**
    * The backlog rank key (spec §8.1): set by `ticket.ranked`, and `null` on a
    * ticket nobody has ranked — including one just created, which writes the
@@ -119,15 +127,53 @@ export type TicketState = {
    */
   deleted?: { actorId: string; at: string } | null;
   /**
-   * Outbound typed links, in the order added. ABSENT when there are none, on
+   * Typed links held on this ticket's stream, in the order added: its outbound
+   * links, plus, on a DRAFT only, the inbound links filed from the other end
+   * (entries with `from`, drafts spec R42). ABSENT when there are none, on
    * the reducer and on `rowToTicketState` alike (typed-links plan T1/T2): the
    * reducer drops the key with the last link, so the two shapes agree.
    */
   links?: TicketLink[];
+  /** Work periods (WP-1), oldest first; ABSENT when the ticket never started. Derived dates: `flow/derive.ts`. */
+  periods?: WorkPeriod[];
+  /** 1 plus the flow resets (`reopened-by-flow` transitions) filed on this ticket; ABSENT = 1. */
+  rounds?: number;
+  /** A Decision's CURRENT outcome (DC-4/PS-2). ABSENT when none: never decided, cleared, or released by a loop reset. */
+  outcome?: string;
+  /** A Decision's pass records, oldest first (PS-2). ABSENT until the first choice; the reducer, `rowToTicketState` and the replica all agree. */
+  passes?: PassRecord[];
+  /**
+   * On a DRAFT only: the published tickets it holds as pending children (drafts T6, owner ruling O1), in the order
+   * held, filed by `ticket.reparented { childId }` on the draft's stream. Neither ticket's `parentId` moves until
+   * the draft is published, when each is re-filed on the child's own stream and the key goes. ABSENT when empty,
+   * on the reducer and on `rowToTicketState` alike (the rule `links` follows).
+   */
+  pendingChildren?: string[];
+  /**
+   * Present ONLY while the ticket is a DRAFT (drafts spec §2.3): private to `authorId`, with no key.
+   * ABSENT on every other ticket, on the reducer and on `rowToTicketState` alike (the rule `links` follows:
+   * the dual-client rig's `toEqual` needs both producers to agree on shape). `ticket.published` removes it;
+   * `ticket.discarded` sets `discarded: true`, so every door treats the draft as gone between the commit
+   * and the erasure (`purge/discard-draft.ts`).
+   */
+  draft?: TicketDraft;
 };
 
-/** One OUTBOUND typed link (spec A §2.2). Inbound links live on the other ticket's state. */
-export type TicketLink = { kind: TicketLinkKind; targetId: string };
+/**
+ * One typed link held on a ticket's state (spec A §2.2). `from` is set only on a DRAFT's entries for links filed
+ * from the other end (drafts spec R42): `{ kind, targetId: <the draft>, from: <the source> }` means "source kind
+ * draft". Every entry without `from` is outbound. `label`: a `leads_to` branch name (workflow-timeline-graphs LK-2),
+ * ABSENT when none, on a plain entry and a `from` entry alike.
+ */
+export type TicketLink = { kind: TicketLinkKind; targetId: string; from?: string; label?: string };
+
+/** One change of mind inside a pass: what the sender replaced, with whom and when (`env.actorId`, `env.serverTime`). */
+export type PassRevision = { from: string | null; to: string | null; by: string; at: string };
+/** One pass of a Decision: the choice that opened it (`by`, `at`) and every revision since. `outcome` is the pass's CURRENT value (null after a clear). */
+export type PassRecord = { pass: number; outcome: string | null; by: string; at: string; revisions: PassRevision[] };
+
+/** A draft's head state: who drafted it, when, and whether they have discarded it. */
+export type TicketDraft = { authorId: string; at: string; discarded?: true };
 
 export type MembershipState = {
   kind: 'membership';

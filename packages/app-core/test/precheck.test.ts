@@ -483,8 +483,8 @@ describe('13.583 precheckEvent mirrors checks/close.ts for ticket.closed / ticke
   /**
    * A transition on a closed ticket previews `closed-ticket` — decided BEFORE
    * the def/version-chain gates the ordinary transition branch runs, exactly
-   * where the real engine decides it (`transition.ts:72`, ahead of
-   * `getWorkflowDef` at `:76`): no workflow definition is cached here at all,
+   * where the real engine decides it (`transition.ts:79`, ahead of
+   * `getWorkflowDef` at `:83`): no workflow definition is cached here at all,
    * and the refusal still fires, because it reads only the flag this client
    * already holds.
    */
@@ -524,6 +524,71 @@ describe('13.583 precheckEvent mirrors checks/close.ts for ticket.closed / ticke
       closed: { actorId: ACTOR, at: '2026-08-20T00:00:00.000Z' },
     });
     expect(await precheckEvent(reopenTicket(), cache)).toEqual({ kind: 'passed' });
+  });
+});
+
+/**
+ * 29.203 (wtg2 T8) — the forged-cause refusal on the client. The engine asks it
+ * first at the transition, close and reopen doors, right after the payload
+ * parses and before it reads the ticket; the precheck asks the engine's own
+ * `flowCauseForgery` at the same point, so a person's flow cause previews
+ * `cause.forged` word for word even where the cache would have answered
+ * something else, or nothing.
+ */
+describe('29.203 precheckEvent refuses a forged flow cause first, as the engine does', () => {
+  const FORGED = {
+    kind: 'refused',
+    rule: 'cause.forged',
+    reason: 'Only the flow can record that a ticket was led here, reopened or passed over by a decision.',
+  };
+  const decided = {
+    decisionTicketId: '01J9GDEC000000000000000000',
+    outcome: 'No',
+    pass: 1,
+    decidedBy: OTHER_ACTOR,
+    decisionEventId: '01J9GEVT000000000000000001',
+  };
+  const notTaken = { kind: 'branch-not-taken', ...decided };
+  const reset = { kind: 'reopened-by-flow', ...decided };
+  const caused = (type: 'ticket.closed' | 'ticket.reopened', cause: unknown) =>
+    make({ workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type, payload: { cause } });
+
+  it('29.203 a person\'s forged close, reopen and transition preview cause.forged ahead of every cached fact', async () => {
+    const terminal = readyCache({ stateId: 'done', stateCategory: 'terminal' });
+    const closed = readyCache({
+      stateId: 'done',
+      stateCategory: 'terminal',
+      closed: { actorId: OTHER_ACTOR, at: '2026-08-20T00:00:00.000Z' },
+    });
+    // Close: the uncaused close passes (control); the forged one is refused, and on a doing ticket it is forged,
+    // not close-requires-terminal.
+    expect(await precheckEvent(closeTicket(), terminal)).toEqual({ kind: 'passed' });
+    expect(await precheckEvent(caused('ticket.closed', notTaken), terminal)).toEqual(FORGED);
+    expect(await precheckEvent(caused('ticket.closed', notTaken), readyCache())).toEqual(FORGED);
+    // Reopen: the uncaused reopen passes (control); the forged one is refused, on an open ticket too (not not-closed).
+    expect(await precheckEvent(reopenTicket(), closed)).toEqual({ kind: 'passed' });
+    expect(await precheckEvent(caused('ticket.reopened', reset), closed)).toEqual(FORGED);
+    expect(await precheckEvent(caused('ticket.reopened', reset), terminal)).toEqual(FORGED);
+    // Transition: on a closed ticket the uncaused move is closed-ticket (control), the forged one is forged.
+    expect(await precheckEvent(transitionTo('todo'), closed)).toMatchObject({ rule: REFUSAL_RULES.closedTicket });
+    expect(await precheckEvent(transitionTo('todo', { cause: reset }), closed)).toEqual(FORGED);
+    // The old cause is no flow cause: a person's reopened-for-child is untouched (control).
+    expect(await precheckEvent(transitionTo('todo', { cause: { kind: 'reopened-for-child', childTicketId: CHILD } }), closed)).toMatchObject({
+      rule: REFUSAL_RULES.closedTicket,
+    });
+    // Nothing cached at all: the uncaused events defer (control), the forged ones are still refused.
+    const empty = createClientStateCache();
+    expect(await precheckEvent(closeTicket(), empty)).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+    expect(await precheckEvent(reopenTicket(), empty)).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+    expect(await precheckEvent(transitionTo('todo'), empty)).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+    expect(await precheckEvent(caused('ticket.closed', notTaken), empty)).toEqual(FORGED);
+    expect(await precheckEvent(caused('ticket.reopened', reset), empty)).toEqual(FORGED);
+    expect(await precheckEvent(transitionTo('todo', { cause: reset }), empty)).toEqual(FORGED);
+    // A malformed payload is malformed before it is forged: the engine parses first, so a flow cause riding a bad
+    // payload previews the engine's malformed-payload (transition) or defers (close), never cause.forged.
+    expect(await precheckEvent(transitionTo(7 as never, { cause: reset }), terminal)).toMatchObject({ rule: REFUSAL_RULES.malformedPayload });
+    const extra = make({ workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type: 'ticket.closed', payload: { cause: notTaken, extra: 1 } });
+    expect(await precheckEvent(extra, terminal)).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
   });
 });
 
@@ -668,7 +733,7 @@ describe('13.604 the close/reopen and rank refusal reasons agree, engine and pre
    * expression while the degraded fallback stood beside it unpinned.
    *
    * This row exists because an independent reviewer proved the gap rather than
-   * argued it: replacing the precheck's fallback (`precheck.ts:383`) with a
+   * argued it: replacing the precheck's fallback (`precheck.ts:393`) with a
    * different string left all forty cases in this file GREEN, while the same
    * mutation in the engine's mirror (`checks/rank.ts:58`) killed its own case
    * (mutations E and F, 2026-09-18). A reason string a user can be shown with
@@ -1089,18 +1154,47 @@ describe('4.63 ticket.created starting status: the precheck agrees with the engi
     });
   }
 
-  it('both refuse a terminal starting status, with the identical literal reason', async () => {
+  it('29.467 both ACCEPT a terminal starting status (born finished); the preview does not refuse it', async () => {
     const submitted = createWithState('done');
-    expect(await evaluateEvent(completeForPrecheck(submitted), engineCtx())).toEqual({
-      refused: true,
-      rule: 'workflow.state-not-creatable',
-      reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+    expect(await evaluateEvent(completeForPrecheck(submitted), engineCtx())).toEqual({ refused: false });
+    expect(await precheckEvent(submitted, clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+  });
+
+  it('29.467 both refuse a Decision born finished, with the identical literal reason; control: born open both accept', async () => {
+    const decision = (stateId: string): SubmittedEvent => make({
+      workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type: 'ticket.created',
+      payload: { typeId: 'decision', projectId: PROJECT, parentId: null, title: 'Which way', stateId },
     });
-    expect(await precheckEvent(submitted, clientCache(), { workflowId: 'wf-errand' })).toEqual({
-      kind: 'refused',
-      rule: 'workflow.state-not-creatable',
-      reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+    const reason = 'A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.';
+    const decisionType: TicketTypeDef = { ...TASK_TYPE, id: 'decision', name: 'Decision' };
+    const ctx: EngineContext = { ...engineCtx(), getTicketTypeDef: async () => decisionType };
+    expect(await evaluateEvent(completeForPrecheck(decision('done')), ctx)).toEqual({ refused: true, rule: 'decision.not-born-finished', reason });
+    expect(await precheckEvent(decision('done'), clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'refused', rule: 'decision.not-born-finished', reason });
+    expect(await evaluateEvent(completeForPrecheck(decision('doing')), ctx)).toEqual({ refused: false });
+    expect(await precheckEvent(decision('doing'), clientCache(), { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+  });
+
+  it('29.467 both refuse a finish that carries rules from the start, with the identical literal reason', async () => {
+    const ruled: WorkflowDef = { ...WF_WITH_ARCHIVED, transitions: [{ from: WF_WITH_ARCHIVED.initialStateId, to: 'done', rules: [{ kind: 'require-comment' }] }] };
+    const submitted = createWithState('done');
+    const ctx: EngineContext = { ...engineCtx(), getWorkflowDef: async () => ruled };
+    const cache = createClientStateCache();
+    cache.upsertWorkflowDef(ruled);
+    const initialName = ruled.states.find((st) => st.id === ruled.initialStateId)?.name;
+    const reason = `Tickets cannot be created in "Done", because moving a ticket there has rules to follow. Create it in "${initialName}" and move it.`;
+    expect(await evaluateEvent(completeForPrecheck(submitted), ctx)).toEqual({ refused: true, rule: 'workflow.born-finished-has-rules', reason });
+    expect(await precheckEvent(submitted, cache, { workflowId: 'wf-errand' })).toEqual({ kind: 'refused', rule: 'workflow.born-finished-has-rules', reason });
+  });
+
+  it('29.467 a born-finished child under a FINISHED cached parent is not sent to the reopen offer; a live child still is', async () => {
+    const cache = clientCache();
+    cache.upsertTicket(ticketStateSeed({ id: PARENT, stateId: 'done', stateCategory: 'terminal' }));
+    const child = (stateId: string): SubmittedEvent => make({
+      workspaceId: WS, entity: { kind: 'ticket', id: TICKET }, type: 'ticket.created',
+      payload: { typeId: 'task', projectId: PROJECT, parentId: PARENT, title: 'Follow-up', stateId },
     });
+    expect(await precheckEvent(child('done'), cache, { workflowId: 'wf-errand' })).toEqual({ kind: 'not-evaluated', why: 'missing-local-state' });
+    expect(await precheckEvent(child('doing'), cache, { workflowId: 'wf-errand' })).toMatchObject({ kind: 'refused', rule: 'hierarchy.parent-terminal' });
   });
 
   it('both refuse a creatable:false starting status, with the identical literal reason', async () => {

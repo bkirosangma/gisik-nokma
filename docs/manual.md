@@ -45,7 +45,7 @@ that what you read here matches what you see.
 | **Workspace** | Your whole business. "Marak Design", "Robert's Plumbing". Everybody and everything sits inside one. |
 | **Project** | A bucket of work inside a workspace. "Shop operations". "Residential repairs". |
 | **Ticket** | One piece of work. |
-| **Epic / Story / Task / Sub-task** | The four built-in kinds of ticket, biggest to smallest. An admin can rename these. |
+| **Epic / Story / Task / Sub-task / Decision** | The five built-in kinds of ticket. Epic is the biggest and Sub-task the smallest; a Decision sits at the same level as a Task and stands for a choice between branches of work. An admin can rename these. |
 | **Workflow** | Your set of states that work moves through, and the allowed moves between them. |
 | **State** | One step in a workflow. Each state is a column on the board. |
 | **Transition** | One allowed move from one state to another. |
@@ -98,7 +98,7 @@ you start*, item 1.
 
 ### Staying signed in, and signing out
 
-You stay signed in. You will not do this every morning.
+You stay signed in for 15 days, and each day you use the program starts the count again. You will not do this every morning.
 
 When it does eventually run out, you will not get a blank page or a confusing error. The page tells
 you your session has ended and takes you to sign in — and once you have, it puts you back on the page
@@ -134,7 +134,8 @@ There is a small bar across the top of nearly every screen. Inside a workspace i
 
 - **Gisik Nokma** — the logo at the far left. It takes you to **Home**: your workspace's numbers and its Knowledge Graph.
 - **Workspaces** — the list of every workspace you are in.
-- **My work** — your tickets from every workspace you are in, on one page.
+- **Drafts** — the tickets you saved as drafts in this workspace, with how many there are. Only you can
+  see them (§5).
 - **Members** — the people in this workspace, and what they are.
 - **Settings** — this workspace's own screens: its ticket types, its workflows, its project groups,
   and the workspace itself (§11 and §12).
@@ -145,11 +146,12 @@ There is a small bar across the top of nearly every screen. Inside a workspace i
   the pointer moves down onto it and closes a fifth of a second after the pointer leaves. It shows eight
   rows and scrolls past that. With the keyboard, the up and down arrows move through the rows and Escape
   closes the list and leaves the cursor on the name.
+- **My work** — at the right-hand end, just before **Notes**: your tickets from every workspace you are in, on one page (§9). It is there whenever you are signed in, with or without a workspace open.
 - **Inbox** — a small icon at the right-hand end, with a dot on it when you have unread messages.
 - **Your avatar** — the round button with your initial on it, opening a menu with **Help**, **Account**
   and **Sign out**.
 
-**My work, Members and Settings appear only once a workspace is open**, and the workspace's name and its
+**Drafts, Members and Settings appear only once a workspace is open**, and the workspace's name and its
 last project appear only once that name has arrived. With no workspace open the bar says so — *"No
 workspace selected. Pick one to reach its board, members and settings."* **Signed out there is no
 avatar**, so **Help** and **Account** stay in the bar as plain links rather than moving into the menu.
@@ -192,17 +194,27 @@ the contents list to jump to it, or just keep scrolling.
 
 ### Home
 
-Click **Gisik Nokma** at the far left of the bar to come home. Home shows six numbers for your workspace —
-**Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** — counting only what you can see,
-and the workspace's Knowledge Graph under them. Click a number to light those items up on the graph; everything
-else fades. Click it again, or press Escape, to clear it. If a menu is open, Escape closes the menu first.
+Click **Gisik Nokma** at the far left of the bar to come home. Home has one scope bar above its numbers:
+**Workspaces** and **Projects** (each opens a list of checkboxes; at least one workspace always stays chosen) and
+**Start from**, **Me** or **Everyone**. Me counts the tickets you are assigned to or collaborate on; Everyone adds the
+others. Members and Notes are the same either way. Home remembers your choice in this browser.
 
-The note under the numbers says how many are lit. Items further out than the graph shows are counted there too,
-with **Show more hops** to bring them in (up to four hops). **Start from** puts the workspace, or you, at the
-centre of the graph; the numbers stay the workspace's either way.
+Six numbers sit under it — **Tickets**, **Open**, **Past due**, **Due in N days**, **Members** and **Notes** —
+counting only what you can see, across everything you chose. When the workspaces you chose use different due windows
+the fourth reads **Due soon**. Under the numbers, **Knowledge** or **Timeline** picks what Home draws.
 
-On a phone the numbers sit in two rows of three, and the graph shows one hop around its centre, as it does
-everywhere on a phone, so there is no Show more hops.
+**Knowledge** is the Knowledge Graph, centred on you for Me and on the first workspace you chose for Everyone. Click
+a number to light those items up on the graph; everything else fades. Click it again, or press Escape, to clear it. If a
+list or menu is open, Escape closes it first. The note says how many are lit; items further out than the graph shows are
+counted too, with **Show more hops** (up to four hops).
+
+**Timeline** lays every project's dated work out in lanes. Click Tickets, Open, Past due or Due soon and the other bars
+fade while the timeline glides to the earliest lit ticket; the note says how many are lit and how many are not drawn
+(undated, or older than the timeline keeps). Click a bar to see the arrows of its flow. If nothing is in view, **Nothing in
+view** offers a jump to the next or previous bar.
+
+On a phone the numbers sit in two rows of three, the graph shows one hop around its centre, and the timeline runs down the
+page with one column per project.
 
 ### Light or dark
 
@@ -239,8 +251,8 @@ forgets your choice and follows your device, including its automatic day/night s
 You become the **owner** of that workspace. It also sets you up with:
 
 - A basic set of states for work to move through — a simple to-do / doing / done arrangement.
-- Four built-in kinds of ticket: **epic**, **story**, **task** and **sub-task**. Those names come from
-  software teams and may mean nothing to you. An admin can rename them (§12).
+- Five built-in kinds of ticket: **epic**, **story**, **task**, **sub-task** and **decision**. Those names
+  come from software teams and may mean nothing to you. An admin can rename them (§12).
 
 ### The project problem
 
@@ -315,9 +327,10 @@ inside the window.
   makes no project: the window says why and keeps what you typed. Pressing **Create** again then makes the
   one project, never a second one and never a second group.
 - **Create ticket** — in a project, near the top by the view tabs, and on a project's empty Board, where the
-  banner's **Create ticket** carries the plus sign too, and inside an empty column on the Board (that one is
-  a plainer button under a plus sign, and says **Create ticket** too; its full name for a screen
-  reader adds the column's state). The window is described in §5.
+  banner's **Create ticket** carries the plus sign too, and at the bottom of every Board column that can take a
+  new ticket, whether or not the column already holds tickets (that one is
+  a plainer button with a plus sign, and says **Create ticket** too; its full name for a screen reader adds
+  the column's state). The window is described in §5.
 
 If the door refuses what you asked for — a prefix someone already uses, say — the reason is written
 inside the window and the window stays open, so nothing you typed is lost.
@@ -520,18 +533,24 @@ settings are kept for about a month in case they come back.
 ### Adding a ticket
 
 1. Open the project you want the ticket in.
-2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** in an
-   empty column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
+2. Find the **Create ticket** button, near the top by the view tabs — or press **Create ticket** at the bottom
+   of a column on the Board, which starts the ticket in THAT state instead (see "Starting status" below).
 3. A small window opens with these things:
    - **Title** — what the ticket is. "Fix Mrs. Patel's leaking pipe."
    - **Starts in the backlog?** — a switch, remembered from your last answer. On means the ticket waits,
-     unordered work with a Start button, until somebody starts it (§8); off means it is born straight
-     into a state.
+     unordered work with a Start button, until somebody starts it, or its flow does (§8); off means it
+     is born straight into a state.
    - **Type** — what kind of ticket this is, from your workspace's list.
    - **Starting status** — which state of the workflow the ticket is born in, defaulting to the workflow's
      own first state. Disabled, with a note explaining where the ticket will actually start, while "Starts
-     in the backlog?" is switched on — a backlog ticket has no starting state.
-   - **Start date** and **Due date** — optional, empty by default. Leave either blank to claim no date.
+     in the backlog?" is switched on — a backlog ticket has no starting state. It can be a finished state
+     such as **Done**: the ticket is then **born finished**, as if it had been created and finished at once,
+     with no history of moves. It has no work period, is never overdue or stale, and can be reopened like
+     any finished ticket. A **Decision** cannot be born finished (a decision is finished by deciding), and
+     neither can a ticket whose way to that state carries rules, such as a required comment; the window
+     says why under the picker.
+   - **Start date**, **Due date** and **Estimate (days)** — optional, empty by default. Leave any blank to claim
+     nothing; an estimate is a whole number of days from 1 to 365.
    - **Priority** — P1, P2 or P3; starts at P2. Every ticket has one, and you can change it later (§5).
    - **Description** — the same editor a ticket's own description box uses (§5, below).
    - **Parent** — which bigger ticket this sits under. It defaults to **None (project root)**. Leave it
@@ -539,6 +558,15 @@ settings are kept for about a month in case they come back.
    - **Assignee** — who the ticket is on, or leave it unassigned.
 4. Press **Create ticket**. On a phone the button stays at the bottom of the window while you scroll the
    form, and under it a short line says what is still missing (for example, that the ticket needs a title).
+   Or press **Save as draft** beside it, to keep the ticket to yourself until it is ready (below).
+
+**Saving a draft.** **Save as draft** keeps the ticket private: only you can see it, it has no number yet, and
+it starts in the backlog. A **Draft saved** message offers **Open**. Your drafts are listed on **Drafts** in the
+top bar (on a phone, under **More** in the bottom bar), where each one can be opened, published or discarded. A draft's own page shows a **Draft** label where
+the number goes and a banner that says *"Only you can see this draft."*, with **Publish** and **Discard**.
+History and comments are not offered yet, and **Move** and **Delete** say *"Available after you publish"*.
+**Publish** makes it an ordinary ticket with a number, last in the backlog. **Discard** first says what will be
+erased with it (its sub-drafts and uploaded files; linked notes are kept), and then erases it.
 
 **On the title:** a blank title, or one that is only spaces, is refused. But extra spaces around real
 words are kept exactly as you typed them, so check what you typed if you are fussy about tidiness.
@@ -548,9 +576,9 @@ words are kept exactly as you typed them, so check what you typed if you are fus
 ### What you can change afterwards
 
 Open a ticket by clicking it on any of the ticket tabs — the Backlog, Board, List, Calendar or Timeline. You
-get a panel with four tabs: **Details**, **History**, **Attachments** and **Knowledge Graph** (§17).
+get a panel with four tabs: **Details**, **History**, **Attachments** and **Graph** (§17).
 
-On the Details tab you can do **five things**:
+On the Details tab you can do **six things**:
 
 1. **Move it to another state** — the **Move…** button. (§7)
 2. **Change who can see it** — the pill on the **Visibility** row, which opens a menu. (§10)
@@ -559,6 +587,8 @@ On the Details tab you can do **five things**:
 4. **Set its priority** — the **Priority** control, P1 / P2 / P3. Every ticket has one; new tickets start at
    P2. A ticket cannot be left without one, so there is nothing to clear. (§5)
 5. **Set or clear its start date** — the **Start** row's date box, like Due. (§5)
+6. **Set or clear its estimate** — the **Estimate** row's number box, like Start: a whole number of days
+   from 1 to 365, or blank for no estimate. (§5)
 
 **On a phone** the panel opens on the things you change most — State, Assignee and Priority — and the
 description is folded behind **Add a description** (**Edit description** once it has one) so the fields
@@ -693,18 +723,18 @@ This is the honest list. Each one is an absence, not a hidden button.
 
 ### Linking tickets
 
-A ticket can be linked to other tickets, and the **Links** section on its sheet, just under the fields, lists
-them. A link has one of three kinds, and reads differently from each end:
+A ticket can be linked to other tickets, and the **Links** section on its sheet, just under the fields, lists them. A link has one of four kinds, and reads differently from each end:
 
 - **Blocks** / **Is blocked by**: this ticket has to be finished before the other can go ahead.
 - **Relates to**: the two tickets are connected. It reads the same from both.
 - **Duplicates** / **Is duplicated by**: this ticket repeats the other.
+- **Leads to** / **Comes after**: the order of the work. This ticket comes first, and the other follows it.
 
-Press **Add link**, pick how this ticket relates (**Is blocked by**, say), search for the other ticket by its key
-or title and choose it. You can add a link from either ticket: GN-142 blocks GN-133, added on GN-142, and
-GN-133 is blocked by GN-142, added on GN-133, make the same link. The new row shows at once, faded, and settles when
-it is saved. If the link cannot be made (a ticket cannot be linked to itself, and two tickets cannot block
-each other), the reason appears beside **Add link** and nothing is added.
+Press **Add link**, pick how this ticket relates (**Is blocked by**, say), search for the other ticket by its key or title and choose it. You can add a link from either ticket: GN-142 blocks GN-133, added on GN-142, and GN-133 is blocked by GN-142, added on GN-133, make the same link.
+The new row shows at once, faded, and settles when it is saved. If the link cannot be made (a ticket cannot be linked to itself, and two tickets cannot block each other), the reason appears beside **Add link** and nothing is added.
+
+A **Leads to** or **Comes after** link can carry a label that names a branch, such as *Yes* or *No*: type it in **Link label** when you add the link, and change it later with **Edit label** on its row (a message offers **Undo**).
+Each branch out of a **Decision** needs a label, so its **Leads to** results stay greyed out until you type one, and no two of its branches may share a label (*Yes* and *yes* count as the same).
 
 **Remove** takes a link away, from either end, and a message offers **Undo** for a few seconds. Links to
 tickets you cannot see are not shown, and neither is a count of them.
@@ -971,7 +1001,7 @@ The first tab, and where a new ticket starts its life. It lists the tickets that
 you arrange — drag a row, or use the **Move up** and **Move down** buttons on it. Those buttons move a
 ticket in the order of the whole backlog, not only within the group it is listed under, and they stay
 visible when the backlog is grouped; hover one and it says so. Each row also has a **Start** button that
-moves that ticket into its workflow.
+moves that ticket into its workflow. A ticket another one *leads to* does not wait for the button: once what leads to it is finished, the flow starts it, as **Flow**. Send it back here and it stays.
 
 It does not leave closed tickets out, unlike the Calendar and the Timeline below. When it is empty it says
 so: *"Nothing in the backlog. Tickets you add land here."* — or, when the only thing it would have listed
@@ -1101,9 +1131,13 @@ the legend switches, because those live only in this view.
 
 ### Timeline
 
-The same idea stretched sideways over weeks, moving four weeks at a time with **Earlier** and
-**Later**. A bar again needs both a start and a needed-by, and it ends on the real day of the needed-by
-rather than at the end of its week. A thin line marks today in every row.
+The same idea stretched sideways, as one continuous chart with no pages: drag, swipe or scroll to move
+through time, press **Today** to glide back to it, and use the **Day**, **Week** and **Month** switch (or
+Ctrl and scroll, or a pinch) to zoom about the spot you point at. The arrow keys move a week at a time.
+A bar again needs both a start and a needed-by, and it ends on the real day of the needed-by. A thin line
+marks today. Tickets that share a day are stacked in rows, and each bar shows its ticket's key. On a phone the chart turns so that time runs down the page.
+Scroll to a stretch with nothing on it and a pill reads *"Nothing in view"* with **Jump to the previous
+bar** and **Jump to the next bar**. A small paper pin on a bar means the ticket has a note you can read or an attachment, and the bar's hover text says how many.
 
 Anything with only one date, no dates, or a contradiction goes into a list beside the chart headed
 *"Not on the timeline yet"*, with a count. The sentence under the heading says what to do: *"These
@@ -1227,6 +1261,28 @@ person. Past that you are told you have too many, and closing one frees a slot s
 
 ## §9 — What needs attention, and the Inbox
 
+### My work: Board or List
+
+**My work** (the link at the right-hand end of the top bar, before **Notes**) shows your tickets from every
+workspace you are in. A **Board | List** switch at the top chooses how. **Board** is what you get the first
+time; the product remembers your choice on that browser.
+
+- **Board** — one band per workspace, and inside it one block per project, named with the workflow it uses
+  (*"Workflow: Software delivery"*) and an **Open project board →** link. Under that, the workflow's states
+  stand side by side as columns, in order, each with its count and your tickets in it. A card shows the
+  ticket's key, its title, *"Due 18 Dec"* (or *"Started 8 Dec"* for work in progress) and a flag when it
+  needs attention (Overdue, Blocked, Stale, Due soon). A column with none of your tickets says *"Nothing here."*
+  On a phone the states are tabs along the top (*"Doing · 1"*) and you see one state's tickets at a time.
+- **List** — the grouped or flat list, as before.
+
+Both show the same tickets: the ones assigned to you. **Needs your attention**, **My claims in transit** and
+**My contested claims** are the same under either.
+
+**+ Create ticket** ends every column that can take a new ticket (not Backlog). It opens the new-ticket
+dialog on that project, workflow and state, **with you already chosen as the assignee**. Change the assignee
+to someone else, or to nobody, before you press **Create ticket** if the work is not yours. Creating from a
+project's own board does not pick an assignee for you.
+
 ### The "Needs your attention" strip
 
 A row at the top of My work, headed *"Needs your attention"*, with five kinds of thing, in this order:
@@ -1260,15 +1316,15 @@ affected by either number: blocked is blocked.
 
 ### The Inbox
 
-Exactly five kinds of message, and no more. The list is deliberately closed — nothing can quietly add
-a sixth kind.
+Exactly seven kinds of message, and no more. The list is deliberately closed — nothing can quietly add an eighth kind.
 
 1. Somebody assigned something to you — *"Anselma Marak assigned this to you"*
 2. Somebody mentioned you — *"Anselma Marak mentioned you"*, in a ticket's comment or description, or in a note or one of its comments. The row names the ticket or the note, and clicking it opens that ticket or note (for a note's comment, scrolled to that comment)
 3. A change of yours was disputed — *"Your claim was contested — [the rule]"*
 4. A claimed date is coming up
-5. Something has been sitting in one state too long — *"In Doing since 21 Aug, moved there by
-   Anselma Marak"*
+5. Something has been sitting in one state too long — *"In Doing since 21 Aug, moved there by Anselma Marak"*
+6. A ticket of yours is ready to start because the step before it was closed — *"Ready to start: Draft the brief was closed"*, or *"Ready to start: Ship or redo chose Yes"* when a decision chose its branch. A step you can't see is not named: *"Ready to start: a step you can't see was closed"*. Not sent to the person whose finish caused it
+7. A decision sent a ticket of yours back — *"Reopened by the flow: Ship or redo chose Redo (pass 2)"*, or *"Back in Backlog by the flow: …"*. A decision you can't see is not named: *"Reopened by the flow: a decision you can't see (pass 2)"*. Not sent to the person who chose
 
 **To mark one thing read: click the row.** If the marking fails, it reloads to show you the truth
 rather than leaving a fake "read" mark. Clicking also takes you to the ticket it is about.
@@ -1462,10 +1518,10 @@ It is a drawing canvas. Each state is a box. **Add state** makes a new one. Each
 - **A blocked tick box** — for states that mean "we are stuck waiting on someone".
 - **A start marker** — which state new tickets begin in.
 - **A "Tickets can start here" tick box** — on by default; untick it to stop a ticket being born straight
-  into that state (the Starting status picker on the Create ticket window will not offer it, §5). Greyed
-  out and stuck on for the state your start marker points to, with the note *"The start state always
-  allows new tickets"*, and for a finished state, with the note *"A done state can't be a starting
-  status"*.
+  into that state (the Starting status picker on the Create ticket window will not offer it, §5). A
+  finished state takes new tickets like any other, so untick it on a state such as Done to stop tickets
+  being created already finished. Greyed out and stuck on for the state your start marker points to, with
+  the note *"The start state always allows new tickets"*.
 
 **To connect two states, drag from the edge of one box to the edge of another.** That makes an arrow,
 which means "a ticket can go this way".
@@ -1606,11 +1662,11 @@ affect you: **a parent cannot be finished while any of its children is still goi
 ## §12 — Setting up your own ticket types (owners and admins)
 
 There is a separate screen for these. It lists your types with their rank, how many custom fields each
-has, and a **Built-in** badge on the four that came with the workspace.
+has, and a **Built-in** badge on the five that came with the workspace.
 
 Each type you made yourself has a **Reorder** button opening a small menu — **Move up**, **Move down**
 and **Move to top** (the top of your own types). An item that cannot apply is greyed out and says why in
-words. The four built-in types have no Reorder button: they keep their rank, and your own types are
+words. The five built-in types have no Reorder button: they keep their rank, and your own types are
 ordered among themselves.
 
 ### Making a new type
@@ -1632,9 +1688,9 @@ you the consequence at the moment you are choosing.
 it is refused. Same if you try to give options to a field that is not a dropdown, or reuse a field
 name.
 
-### The built-in four
+### The built-in five
 
-You **can** rename epic, story, task and sub-task, change their icons, and change which workflow they
+You **can** rename epic, story, task, sub-task and decision, change their icons, and change which workflow they
 use. Do it — "Epic" and "Story" mean nothing in a plumbing business or a design studio.
 
 What you **cannot** change is where a built-in type sits in the hierarchy. The rank boxes are locked
@@ -2102,13 +2158,17 @@ Three things are worth knowing before you press it:
   read-only choice and no picking one workspace.
 - **It can never do more than you can.** A ticket you cannot see, it cannot see. A move your role does not
   allow is refused for the assistant in the same words it would be refused for you.
-- **Every change it makes is recorded under your name**: the ticket's history shows it as **Assistant, for** your name.
+- **Every change it makes is recorded under your name**: the ticket's history shows it as **Assistant, for** your name, like any other change in the ticket's history — adding
+  someone as a guest included. The exceptions are your own settings: muting a kind of notification, or marking
+  notifications read, changes a preference and leaves no history entry.
 
 ### What your assistant can do
 
 Ask in ordinary words; it uses the same permissions you have, so each of these works only where you could
 do it yourself.
 
+- **Tickets created already finished.** Ask for a ticket that is already done and the assistant creates it in a finished
+  state such as Done, with no moves in its history; a Decision cannot be created finished, and a finish that has rules (such as a required comment) is refused with the reason.
 - **Workspaces.** See the workspaces you belong to, start a new one (you become its owner), rename one,
   archive or restore one, and delete one or bring it back.
 - **Projects.** See a workspace's projects, start one, change its name or description, archive or restore
@@ -2117,26 +2177,42 @@ do it yourself.
 - **People.** See who is in a workspace. If you are a guest, you are shown only the people on the tickets
   shared with you — never the full list, and never anyone's email address.
 - **Tickets.** Read them one project at a time, or across a whole workspace at once — *everything assigned to
-  me* works — and add, move, comment on and assign them.
+  me* works — and add, move, comment on and assign them. A ticket shows the notes attached to it. You can have
+  several tickets closed at once: the assistant first tells you how many it is about to close and waits for you to
+  say that number, then closes the ones that can be closed and tells you which could not and why.
+- **Flows and timelines.** Connect tickets with "leads to" arrows (with a label such as "Yes" or "No"), mark a step to wait for all of the steps before it, give a step an estimate, read a whole flow (what happened on each pass, what was not taken) and the timeline for a stretch of weeks, record which way a Decision goes, and publish a flow of drafts together. Choosing a Decision's way can move other tickets, so the assistant first shows you which and waits for the Decision's key; publishing a flow cannot be undone.
 - **Notes.** Read, write and change notes — the whole body, one section under a heading, or a few lines at the end —
-  move them, attach them to tickets, and delete or bring them back.
+  move them, attach them to tickets, and delete or bring them back. It can also put an earlier version of a note
+  back: the stored text is copied exactly, nothing is lost, and the version it replaces stays in the note's history.
 - **Comments.** Comment on tickets and notes, and edit or delete its own comments (an owner or admin can delete
   anyone's). Mentions like *@Asha* notify only people who can read the ticket or note.
 - **Files.** Attach a file of up to 10 MB to a ticket, or a picture to a note, and read attachments back.
 - **Every ticket action** — change any field, close and reopen, reorder the backlog, link two tickets (*blocks*,
   *relates to*, *duplicates*) or remove a link from either end, see a ticket's history, delete one or bring it back.
+- **Drafts.** Ask for a ticket as a *draft*: only you can see it, it has no key yet, and it appears on your Drafts
+  page. The assistant can list your drafts, publish one (it gets its key and joins the end of the project's
+  Backlog) and discard one. Before it discards anything it shows what would be erased, the draft, its sub-drafts
+  and the files attached to them, and waits until it is given the draft's exact title.
 - **Your work and your inbox.** What is on your plate, what needs attention, your notifications (and marking them
-  read), and invitations waiting for you.
+  read), and invitations waiting for you. It can show which kinds of notification you have muted, mute or unmute
+  kinds for you, and list the saved filters you made in a workspace so it can use one.
 - **Admin, with a check first.** Inviting and removing people, roles, prefixes, groups, workflows, ticket types,
   who can see a ticket and workspace settings. For each, the assistant first shows you what would change; nothing
   happens until it repeats the exact name of what it is changing — the person, the address, the ticket key or the
   item's current name.
 
+**Assigning someone by email address asks you first.** Ask the assistant to assign a ticket — or to create one — to
+someone by their email address and it looks the address up, then shows you who it found and what would happen, and
+waits. If the person is not yet in the workspace it says so in capitals: they will be **added as a guest** and will
+see only that ticket. Nothing is created, assigned or added until you confirm; then it does it in one step. If nobody
+has that address it says so, and you can ask for the person from the workspace's member list instead. A draft is the
+exception: it cannot be given to someone outside the workspace, and the assistant tells you so instead.
+
 **Formatting comes through.** The assistant writes in Markdown, so headings, lists, bold text, links, mentions and
 ticket links appear in comments and notes exactly as if you had typed them in the app.
 
 **Deleting is never final here.** When your assistant deletes a workspace or a project it goes to **Deleted
-items** on your Account page, where you or the assistant can bring it back for 15 days. Nothing is erased.
+items** on your Account page, where you or the assistant can bring it back for 15 days. Nothing is erased. Discarding a draft is the one exception: a draft was never shared, so it is erased at once and cannot be recovered, which is why the assistant asks you to repeat its title first.
 
 **Archiving and deleting need the exact name.** The assistant must give the workspace's or project's name
 exactly as it is written now — same capitals, same spaces — or nothing happens and it is told what the name
@@ -2237,8 +2313,32 @@ and notes themselves, so it changes when they do, and it shows only what you cou
 
 ### Where to find it
 
-- **On a ticket:** open the ticket and choose **Knowledge Graph**, the fourth tab beside **Details**,
-  **History** and **Attachments**. The ticket is in the middle.
+- **On a ticket:** open the ticket and choose **Graph**, the fourth tab beside **Details**,
+  **History** and **Attachments**. The panel widens for it. The ticket is in the middle.
+
+  A switch under the tabs, **Graph views**, chooses what the panel shows: **Knowledge**, **Workflow** or
+  **Timeline**. The ticket you pick in one is still picked when you change to another. A draft has no
+  Knowledge view, because a draft is not in the Knowledge Graph.
+
+  **Timeline** lays the ticket's whole flow on a date axis. Each ticket is a bar from its first day to its
+  last; the day is the unit, so a one-day ticket is one day wide and a ticket that starts the day after
+  another touches it. A thin line marks today. A bar that is done carries a tick and the word *Done*, one
+  in progress a triangle and *In progress*, and one not started has no mark and reads *Not started*, so
+  colour is never the only clue. A Decision is a diamond. Arrows run from the end of one ticket to the start
+  of the next, and a curved arrow going back is a loop, named with the outcome that sent the work round
+  (*Needs rework*, with the number of passes when there were several). The chip at the right of the bar above
+  the chart counts the arrows (*3 links*).
+
+  Above the chart, **Today** brings today into view, **Day**, **Week** and **Month** zoom (the chart keeps
+  the day you were looking at under the same spot), and the switch **Planned vs actual** adds, behind the
+  real dates, the plan each ticket had. It never moves a ticket to another row, and your choice is
+  remembered in this browser. There are no Earlier or Later buttons: drag, scroll, or use the arrow keys.
+  Tickets that cannot be placed because they have no dates or no estimate are listed under the chart as
+  *"Not on the timeline yet"*; **Add dates** or **Add an estimate** takes you to that field, and a ticket
+  that a Decision's outcome leads to says which Decision and which outcome (for example,
+  *Reached when GN-151 Client decides chooses Needs rework*). On a phone time
+  runs down the page, the tickets are columns, a title wraps onto up to three lines, tapping a bar selects it,
+  and the *Not on the timeline yet* list is a drawer at the bottom.
 - **On a note:** press **Knowledge Graph** under the note's title, beside **History** (on a phone it is in the
   **⋯** menu there). The graph opens in a panel with the note in the middle; close the panel to go back to
   the note. Opening a ticket from it closes the panel and opens the ticket over the note.

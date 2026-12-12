@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import {
+  DECISION_TYPE_ID,
   PRIORITIES,
+  claimedEstimate,
+  estimateValueSchema,
   newUlid,
   prioritySchema,
   statesWithBacklog,
@@ -44,8 +47,9 @@ import {
   type EditorSlotComponent,
   type EditorSlotSubmission,
   type EditorSlotUpload,
-  type KnowledgeGraphSlotComponent,
 } from './editor-slot.js';
+import { GraphTab } from './graph-tab.js';
+import { availableGraphViews, writeGraphView, type GraphSlotComponent, type GraphSlots } from './graph-slots.js';
 import { HistoryList } from './history-list.js';
 import { formatRollup } from './rollup-text.js';
 import { TicketLinksSection } from './ticket-links-section.js';
@@ -55,6 +59,19 @@ import { LinkedFromSection, linkedFromHref } from './linked-from-section.js';
 import { ReopenDialog } from './reopen-dialog.js';
 import { TransitionDialog, type TransitionSubmission } from './transition-dialog.js';
 import { VisibilityEditor, type VisibilityClaim } from './visibility-editor.js';
+import { DiscardDraftDialog } from './discard-draft-dialog.js';
+import { discardCounts, discardDraft, publishDraft, type DiscardCounts, type DraftOutcome } from './draft-actions.js';
+import {
+  DRAFT_BANNER,
+  DRAFT_COUNTS_UNREADABLE,
+  DRAFT_DISABLED_REASON,
+  DRAFT_DISCARD_LABEL,
+  DRAFT_PENDING_CHILD_NOTE,
+  DRAFT_PENDING_LABEL,
+  DRAFT_PILL_LABEL,
+  DRAFT_PUBLISH_LABEL,
+  DRAFT_VISIBILITY_DISCLOSURE,
+} from './drafts-copy.js';
 import { useOptimisticTicket, type OverlayField, type TicketOverlay } from './optimistic-ticket.js';
 import { useLiveQuery, type LiveQueryResult } from './use-live-query.js';
 import { usePhoneBoard } from './use-phone-board.js';
@@ -158,7 +175,9 @@ export const HISTORY_PAGE_LIMIT = 200;
  *    this section is otherwise a transcription of it, so departing where the
  *    prototype IS expressible would be a drift rather than a decision.
  * 2. **otherwise the SHALLOWEST legal type** — the nearest kind of work below
- *    the parent that the rank rule admits.
+ *    the parent that the rank rule admits — skipping the built-in Decision
+ *    unless it is the only legal type (wtg2 T5, case 29.134: a Decision is a
+ *    peer of Task by rank and would win the id tie-break).
  *
  * ⚠ **Rule 2 is the one judgement in this change that is not forced, and it is
  * flagged for a ruling rather than settled here.** The prototype's `Task` is
@@ -180,7 +199,10 @@ export function subtaskTypeFor(
   if (legal.length === 0) return null;
   const task = legal.find((def) => def.id === 'task');
   if (task !== undefined) return task;
-  return legal.reduce((best, def) =>
+  // A Decision is a peer of Task by rank and would win the id tie-break; it is chosen only when nothing else is legal.
+  const preferred = legal.filter((def) => def.id !== DECISION_TYPE_ID);
+  const candidates = preferred.length > 0 ? preferred : legal;
+  return candidates.reduce((best, def) =>
     def.rank < best.rank || (def.rank === best.rank && def.id < best.id) ? def : best,
   );
 }
@@ -224,10 +246,16 @@ export type TicketSheetProps = {
   onClose: () => void;
   editorSlot?: EditorSlotComponent;
   /**
-   * The Knowledge Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the web
-   * passes `TicketGraphTab`. Absent = no tab: the sheet keeps its three (16.81's first mount).
+   * The Knowledge view of the Graph tab (spec C §1). A slot, like `editorSlot`, so app-core never depends on the renderer: the
+   * web passes `TicketGraphTab`. Typed as every Graph-tab view is: it receives the sheet's shared selection (D-W3-16). Absent
+   * with no other graph view = no tab: the sheet keeps its three (16.81's first mount). A draft is no part of the Knowledge
+   * Graph, so the sheet leaves this view out for one.
    */
-  knowledgeGraphSlot?: KnowledgeGraphSlotComponent;
+  knowledgeGraphSlot?: GraphSlotComponent;
+  /** The Workflow view of the Graph tab (Workflow and Timeline graphs, Part 3). A slot like `editorSlot`: app-core never imports the renderer. */
+  workflowGraphSlot?: GraphSlotComponent;
+  /** The Timeline view of the Graph tab (Part 4 T5). Unlike Knowledge it is kept for a draft: a draft's author sees it in their own flow. */
+  timelineGraphSlot?: GraphSlotComponent;
   uploadEvidence?: (file: File) => Promise<{ attachmentId: string }>;
   /**
    * The ticket's files — what `DataSourceQuery.getTicketAttachments` reads.
@@ -410,6 +438,8 @@ export type TicketSheetProps = {
    * arguments is unaffected.
    */
   onDeleted?: (ticketId: string, name: string, outcome: { permanent: boolean }) => void;
+  /** Drafts T8: the draft was published or discarded (committed, or queued offline). The host re-reads whatever lists it keeps. */
+  onDraftChanged?: () => void;
   /**
    * The two names the breadcrumb above the title shows — the workspace's and
    * the project's — supplied by the host, which already holds both.
@@ -417,7 +447,7 @@ export type TicketSheetProps = {
    * ## Why they are PROPS and not a read, measured at `e9c1a04f`
    *
    * **`TicketRead` carries neither.** It is exactly seven fields
-   * (`view-types.ts:404-458`): `ticket`, `title`, `stateProvenance`,
+   * (`view-types.ts:409-463`): `ticket`, `title`, `stateProvenance`,
    * `assignedProvenance`, `visibility`, `parent`, `rollup`. **The count moved
    * from six to seven on 2026-09-20** when `visibility` was added, and the
    * citation was re-resolved by content in the same change set — the old
@@ -553,7 +583,7 @@ export type TicketSheetProps = {
  * EMPTY, `search` having been its last key and served 2026-09-19 (this read
  * "which now carries ONE key, `search`", corrected 2026-09-20);
  * `getTicket` maps through `mapTicketRead`
- * (`mappers.ts:1672`). So it answers, a failure is ordinary and a retry can
+ * (`mappers.ts:1677`). So it answers, a failure is ordinary and a retry can
  * clear it. **Why the branch exists did NOT change:** `data` is null on a
  * failure AND on a real absence, and an error must never render as an absence.
  *
@@ -582,8 +612,8 @@ export type TicketSheetProps = {
 
 /**
  * How many field rows the sheet draws BEFORE the generic custom-field loop — the
- * fixed rows `State · Assignee · Priority · Due · Start · Type · Visibility`, in
- * that order (spec 2026-09-22, decision 12). It exists so the loop's tint index
+ * fixed rows `State · Assignee · Priority · Due · Start · Estimate · Type ·
+ * Visibility`, in that order (spec 2026-09-22, decision 12; Estimate since wtg2 T4). It exists so the loop's tint index
  * continues the fixed rows' alternation instead of restarting at zero, which
  * would put two tinted rows side by side at the seam.
  *
@@ -601,11 +631,13 @@ export type TicketSheetProps = {
  * The lesson is in the constant's history: a count with no fixture that exercises
  * it is a number, not a guarantee.
  */
-const FIXED_FIELD_ROWS = 7;
+const FIXED_FIELD_ROWS = 8;
 
 /**
  * The field ids that have their OWN row on this sheet, so the generic loop must
- * skip them — `title`, `description`, `dueDate`, `startDate` and `priority`.
+ * skip them — `title`, `description`, `dueDate`, `startDate`, `priority` and
+ * `estimate`, plus `reworkEstimate` and `waitForAll` (wtg2 T4), which have NO row
+ * here yet (Part 3 draws their controls) and must not fall to a raw-id row.
  *
  * A `Set` rather than the chain of `||` comparisons it replaces, and the reason is
  * the tint index rather than taste: the loop now FILTERS on these ids before
@@ -621,6 +653,9 @@ const OWN_ROW_FIELD_IDS: ReadonlySet<string> = new Set([
   'dueDate',
   'startDate',
   'priority',
+  'estimate',
+  'reworkEstimate',
+  'waitForAll',
 ]);
 
 /**
@@ -728,6 +763,8 @@ export function TicketSheet({
   onClose,
   editorSlot,
   knowledgeGraphSlot,
+  workflowGraphSlot,
+  timelineGraphSlot,
   uploadEvidence,
   attachments,
   attachmentsUnavailable,
@@ -738,6 +775,7 @@ export function TicketSheet({
   canSetVisibility = true,
   onOpenTicket,
   onDeleted,
+  onDraftChanged,
   workspaceName,
   projectName,
   workspaceHref,
@@ -747,8 +785,7 @@ export function TicketSheet({
   assignOutsider,
 }: TicketSheetProps) {
   const EditorSlot = editorSlot ?? PlainTextEditorSlot;
-  const KnowledgeGraphSlot = knowledgeGraphSlot;
-  const [tab, setTab] = useState<'details' | 'history' | 'attachments' | 'graph'>('details');
+  const [tabChosen, setTab] = useState<'details' | 'history' | 'attachments' | 'graph'>('details');
   // Unit 5(b), owner: "I thought we already made the attachment feature but
   // i dont see where we can attach files in our build" — the Attachments
   // tab's own "Attach a file" (prototype `addFile`, `desktop.dc.html:1363-
@@ -888,6 +925,11 @@ export function TicketSheet({
   const [startDraft, setStartDraft] = useState<string | null>(null);
   const [startSaving, setStartSaving] = useState(false);
   const startSubmittingRef = useRef(false);
+  /** The Estimate row (wtg2 T4): the Start row's draft / saving / re-entrancy trio, plus the invalid flag its whole-day check raises. */
+  const [estimateDraft, setEstimateDraft] = useState<string | null>(null);
+  const [estimateSaving, setEstimateSaving] = useState(false);
+  const [estimateInvalid, setEstimateInvalid] = useState(false);
+  const estimateSubmittingRef = useRef(false);
   /**
    * Ruling 32 (fix round 1, 2026-09-17) — the double-submit latch for
    * Close/Reopen, mirroring `board.tsx`'s `MoveArrows.submitting`
@@ -986,6 +1028,69 @@ export function TicketSheet({
   const read = useLiveQuery(dataSource, workspaceId, ticketId, () => dataSource.query.getTicket(workspaceId, ticketId), {
     cacheKey: `ticket:${ticketId}`,
   });
+  // Drafts T8: hooks cannot follow the early returns below, so the draft flag the tab effect needs is read here. A
+  // draft has no History tab (spec §12.3), so a sheet that had it open returns to Details when the read says draft.
+  // The shown tab is derived, so no frame draws a tablist with nothing selected; the effect then forgets the choice,
+  // so a publish does not bring History back unasked.
+  const readIsDraft = read.data?.draft === true;
+  /**
+   * WTG3 T6: the views of the Graph tab, built once (Part 4 T5 added `timeline`). The Knowledge view is
+   * left out for a draft: a draft is not in the Knowledge Graph (drafts spec, the Knowledge Graph row: "no"; the Workflow
+   * and Timeline graphs are where a draft appears, to its author). The Graph tab is then there only when a view remains.
+   */
+  const graphSlots: GraphSlots = {
+    ...(knowledgeGraphSlot === undefined || readIsDraft ? {} : { knowledge: knowledgeGraphSlot }),
+    ...(workflowGraphSlot === undefined ? {} : { workflow: workflowGraphSlot }),
+    ...(timelineGraphSlot === undefined ? {} : { timeline: timelineGraphSlot }),
+  };
+  const hasGraph = availableGraphViews(graphSlots).length > 0;
+  const tab = (readIsDraft && tabChosen === 'history') || (tabChosen === 'graph' && !hasGraph) ? 'details' : tabChosen;
+  useEffect(() => {
+    if (readIsDraft && tabChosen === 'history') setTab('details');
+  }, [readIsDraft, tabChosen]);
+  /** The node the Graph tab's views share (D-W3-16): the sheet holds it, so a switch of view does not lose it. */
+  const [graphSelected, setGraphSelected] = useState<string | null>(null);
+  // planner ruling 2026-10-04: T10-Q1. A graph view asked for a ticket's Notes ("+N notes", spec WG-7). The request names the
+  // ticket, so another ticket's request waits for that ticket's sheet (the tab and this state survive the `?ticket=` swap)
+  // and it is spent once scrolled. No dependency list: the section exists only once the read has drawn Details.
+  const notesRef = useRef<HTMLElement>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (notesFor === null || notesFor !== ticketId || tab !== 'details') return;
+    const section = notesRef.current;
+    if (section === null) return;
+    section.scrollIntoView?.({ block: 'start' }); // the reveal `note-document.tsx` uses
+    setNotesFor(null);
+  });
+  /**
+   * The Timeline tray's `Add dates` / `Add an estimate` (29.322). This ticket's own field: the sheet returns to Details and, once that tab is
+   * drawn, focuses the input. Another ticket of the flow has no field in THIS sheet, so its own sheet opens (`onOpenTicket`).
+   */
+  const wantedField = useRef<'dates' | 'estimate' | null>(null);
+  const [fieldAsk, setFieldAsk] = useState(0);
+  const openGraphField = (id: string, field: 'dates' | 'estimate'): void => {
+    if (id !== ticketId) {
+      onOpenTicket?.(id);
+      return;
+    }
+    wantedField.current = field;
+    setTab('details');
+    setFieldAsk((n) => n + 1);
+  };
+  useEffect(() => {
+    if (wantedField.current === null || tab !== 'details') return;
+    const cls = wantedField.current === 'dates' ? 'gn-ticket-sheet__start-input' : 'gn-ticket-sheet__estimate-input';
+    const input = document.querySelector<HTMLElement>(`.${cls}`);
+    if (input === null) return;
+    wantedField.current = null;
+    input.focus();
+    input.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldAsk, tab]);
+  /** The Discard confirm's counts, read when Discard is pressed (decision 9); `null` while the confirm is closed. */
+  const [discardAsk, setDiscardAsk] = useState<DiscardCounts | null>(null);
+  /** A draft action's answer that is not a server refusal: the unreached sentence, the unread counts, a queued publish. */
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
   // Every edit is shown at once and rolled back honestly (smoothness T7, spec S5; `optimistic-ticket.ts`).
   // `read` stays the DATA (the workflow, the subtasks and the reloads below ask it); what is DRAWN is `optimistic.ticket`.
   const optimistic = useOptimisticTicket(read, ticketId);
@@ -1126,8 +1231,8 @@ export function TicketSheet({
    *
    * ## Why the list read is the honest source, measured rather than assumed
    *
-   * A child is a ticket whose `parentId` is this one (`entity-state.ts:30`), and
-   * every `ListRow` carries `parentId` (`view-types.ts:266`). Three things had
+   * A child is a ticket whose `parentId` is this one (`entity-state.ts:31`), and
+   * every `ListRow` carries `parentId` (`view-types.ts:271`). Three things had
    * to hold before deriving them here rather than adding a route, and all three
    * were measured:
    *
@@ -1167,14 +1272,17 @@ export function TicketSheet({
     const current = read.data?.ticket ?? null;
     if (current === null) return [];
     const page = await dataSource.query.getTickets(current.projectId, {}, 'flat');
-    return page.rows.filter((row) => row.parentId === ticketId);
+    // Drafts T8 (AMEND-drafts-t8-pending-children): a draft's pending children are rows of the SAME page, kept
+    // here and split off below, so drawing them asks the server nothing new.
+    const pending = current.pendingChildren ?? [];
+    return page.rows.filter((row) => row.parentId === ticketId || pending.includes(row.ticketId));
   });
   /**
    * The workspace's ticket type ladder (door G, 2026-09-19) — read ONLY to put a
    * NAME on the `Type` row.
    *
    * **`state.typeId` is a domain concept; the word "Defect" is not in the ticket
-   * at all.** The id is what the state carries (`entity-state.ts:29`), and the
+   * at all.** The id is what the state carries (`entity-state.ts:30`), and the
    * ladder is the one place a person-readable name lives —
    * `getTicketTypes(workspaceId)` (`data-source.ts:147`, the thirteenth method),
    * which the sheet did not previously read.
@@ -2358,6 +2466,65 @@ export function TicketSheet({
     }
   };
 
+  /**
+   * The Estimate row's commit (wtg2 T4), `submitStartDate`'s twin: a blank is the clearing claim, a whole number of
+   * days from 1 to 365 is the claim, anything else files NOTHING and says why. Checked with the domain's
+   * `estimateValueSchema`, the one origin the engine also holds the claim to.
+   */
+  const submitEstimate = async (raw: string): Promise<void> => {
+    const next = raw.trim() === '' ? null : Number(raw);
+    if (next !== null && !estimateValueSchema.safeParse(next).success) {
+      setEstimateInvalid(true);
+      return;
+    }
+    setEstimateInvalid(false);
+    if (next === estimate) {
+      setEstimateDraft(null);
+      return;
+    }
+    if (estimateSubmittingRef.current) return;
+    estimateSubmittingRef.current = true;
+    setEstimateSaving(true);
+    try {
+      const event = make({
+        workspaceId,
+        entity: { kind: 'ticket', id: ticketId },
+        type: 'ticket.field_set',
+        payload: { fieldId: 'estimate', value: next },
+      });
+      optimistic.begin({ estimate: next });
+      let results: Awaited<ReturnType<typeof dataSource.ingest>>;
+      try {
+        results = await dataSource.ingest([event]);
+      } catch (cause) {
+        optimistic.drop('estimate');
+        throw cause;
+      }
+      const result = results[0];
+      if (result === undefined) {
+        optimistic.drop('estimate');
+        setServerRefusal(null);
+        setTransportError('The server did not answer this change.');
+        return;
+      }
+      if (result.status === 'committed') {
+        optimistic.settle('estimate');
+        setServerRefusal(null);
+        setTransportError(null);
+        setEstimateDraft(null);
+        read.reload();
+        history.reload();
+        return;
+      }
+      optimistic.drop('estimate');
+      if (result.status === 'refused') setServerRefusal({ rule: result.rule, reason: result.reason });
+      else setServerRefusal({ rule: result.code, reason: result.message });
+    } finally {
+      estimateSubmittingRef.current = false;
+      setEstimateSaving(false);
+    }
+  };
+
   /** Close/Reopen: the ticket's own state moved, so both reads are re-asked. */
   const closeOrReopen = (type: 'ticket.closed' | 'ticket.reopened'): Promise<void> =>
     submitTicketEvent(
@@ -2405,6 +2572,52 @@ export function TicketSheet({
 
   const state = ticketRead.ticket;
   /**
+   * Drafts T8: a draft (its author's own; nobody else is served one) has a pill where the key goes, a banner with
+   * Publish and Discard, no History tab and no comments, and Move and Delete disabled (decision 8).
+   */
+  const isDraft = ticketRead.draft === true;
+  /** Publish and Discard answer the same way: a refusal in the refusal slot, anything unanswered or queued said in the banner. */
+  const afterDraftAction = (outcome: DraftOutcome, onDone: () => void): void => {
+    if (outcome.status === 'refused') setServerRefusal({ rule: outcome.rule, reason: outcome.reason });
+    else if (outcome.status === 'unreachable') setDraftNotice(outcome.message);
+    else {
+      // Decision 4: a queued claim leaves the draft a draft until the server answers; the pill stays, said here.
+      if (outcome.status === 'queued') setDraftNotice(DRAFT_PENDING_LABEL);
+      onDone();
+      onDraftChanged?.();
+    }
+  };
+  const publishThisDraft = async (): Promise<void> => {
+    setServerRefusal(null);
+    setDraftNotice(null);
+    setDraftBusy(true);
+    const outcome = await publishDraft(dataSource, make, { workspaceId, ticketId, projectId: state.projectId });
+    setDraftBusy(false);
+    afterDraftAction(outcome, () => {
+      read.reload();
+      history.reload();
+      // Publishing files the pending children's parent, so the sub-items list changes too (28.197).
+      subtasks.reload();
+    });
+  };
+  const askDiscard = async (): Promise<void> => {
+    setServerRefusal(null);
+    setDraftNotice(null);
+    try {
+      setDiscardAsk(discardCounts(await dataSource.query.getMyDrafts(workspaceId), ticketId));
+    } catch {
+      // Decision 9: the count is not guessed as zero; nothing opens.
+      setDraftNotice(DRAFT_COUNTS_UNREADABLE);
+    }
+  };
+  const confirmDiscardThisDraft = async (): Promise<void> => {
+    setDiscardAsk(null);
+    setDraftBusy(true);
+    const outcome = await discardDraft(dataSource, make, { workspaceId, ticketId, projectId: state.projectId });
+    setDraftBusy(false);
+    afterDraftAction(outcome, onClose);
+  };
+  /**
    * Door G, 2026-09-19 — PRIORITY, DUE, START and TYPE as rows that are always
    * drawn.
    *
@@ -2413,7 +2626,7 @@ export function TicketSheet({
    * They are NOT all the same kind of thing, and rendering them as though they
    * were would be the defect:
    *
-   * - **Type** is a DOMAIN CONCEPT — `state.typeId` (`entity-state.ts:29`). The
+   * - **Type** is a DOMAIN CONCEPT — `state.typeId` (`entity-state.ts:30`). The
    *   human name is not on the ticket at all, so it comes from the workspace's
    *   type ladder (`ticketTypes` above), falling back to the ID — the same
    *   fallback `readMyWork`'s project names use, and for the same reason: an id
@@ -2423,7 +2636,8 @@ export function TicketSheet({
    *   saying rather than assuming.
    * - **Due and Start** are DOMAIN CONCEPTS and BUILT-IN fields —
    *   `ticket-events.ts` names them among the built-ins, and since spec
-   *   2026-09-22 that list is *title/description/dueDate/startDate/priority*.
+   *   2026-09-22 that list is *title/description/dueDate/startDate/priority*
+   *   (since wtg2 T4 also *estimate/reworkEstimate/waitForAll*).
    *   Both are read through `dateClaimOf`, the ONE place that resolves a date
    *   claim (`claims/ticket-dates.ts`, whose own docblock: *"There is NO other
    *   source of dates — absence is absence"*) rather than by reinterpreting
@@ -2482,6 +2696,9 @@ export function TicketSheet({
    */
   const dueDate = dateClaimOf({ state, pendingFieldIds: [] }, 'dueDate');
   const startDate = dateClaimOf({ state, pendingFieldIds: [] }, 'startDate');
+  /** Read through the domain's total reader: a stored claim that fails the schema shows as no estimate, never a crash. */
+  const estimate = claimedEstimate(state.fields, 'estimate');
+  const estimateClaim = state.fields['estimate'];
   const priorityClaim = state.fields['priority'];
   /**
    * The level the SELECTED segment shows, or `null` when this read carries no
@@ -2538,7 +2755,15 @@ export function TicketSheet({
    * the model.
    */
   const subtasksUnread = subtasks.data === null;
-  const subtaskRows = subtasks.data ?? [];
+  const subtaskRows = (subtasks.data ?? []).filter((row) => row.parentId === ticketId);
+  /**
+   * Drafts T8 (AMEND-drafts-t8-pending-children): the published tickets placed under this draft, held on its own
+   * stream (`pendingChildren`, drafts T6) until it is published. Listed after its own children, in the page's order,
+   * with `Joins when published`; they are not children yet, so they stay out of the reconciliation's count. Publishing
+   * clears `pendingChildren` and files their parent, so they come back as ordinary rows above.
+   */
+  const pendingChildIds = state.pendingChildren ?? [];
+  const pendingChildRows = (subtasks.data ?? []).filter((row) => row.parentId !== ticketId && pendingChildIds.includes(row.ticketId));
   const subtaskExpected =
     ticketRead.rollup === null
       ? 0
@@ -2588,7 +2813,7 @@ export function TicketSheet({
    * `ClientStateCache` — and that is the difference between this and
    * `precheck.ts`.** That module's own docblock records that it may not answer
    * `passed` for `ticket.created` or `ticket.reparented` because this client's
-   * cache holds *"no ticket-type store"* (`precheck.ts:251-267`), so no accept
+   * cache holds *"no ticket-type store"* (`precheck.ts:261-277`), so no accept
    * is derivable there. Here the definitions ARE held, the empty-vs-unread
    * distinction above is what keeps that honest, and the answer decides only
    * what to OFFER — never whether the event will be accepted, which stays the
@@ -2612,7 +2837,7 @@ export function TicketSheet({
    * Add a subtask (door F, 2026-09-19) — the ordinary `ticket.created` with a
    * parent, through the ingest the sheet already uses. **No route, no
    * migration**: `ticketCreatedPayload` has carried `parentId` since it was
-   * written (`packages/domain/src/events/ticket-events.ts:44`).
+   * written (`packages/domain/src/events/ticket-events.ts:45`).
    *
    * **`start: 'focus'`, transcribed rather than chosen.** The prototype births
    * a subtask in the workflow's FIRST state (`col: states[0].key`,
@@ -2653,7 +2878,9 @@ export function TicketSheet({
           projectId: state.projectId,
           parentId: ticketId,
           title: newSubtaskTitle,
-          start: 'focus',
+          // Drafts T8 (planner ruling A): a child of a draft is the author's own draft (R3), born in Backlog on its own
+          // stream, so the draft parent's sheet lists it and nothing public names the draft.
+          ...(isDraft ? { draft: true as const, start: 'backlog' as const } : { start: 'focus' as const }),
         },
       });
       // The create flow's guarded door (`submitChildEvent`), not a bare
@@ -3076,7 +3303,13 @@ export function TicketSheet({
    * license it: that rule is for a SERVED withheld name, and this absence is a
    * derivation this read could not complete.
    */
-  const lastCrumb = ticketRead.key ?? ticketRead.title;
+  //
+  // Drafts T8: a draft has no key, so the pill stands where the key goes and the title is not repeated in the crumb.
+  const lastCrumb: ReactNode = isDraft ? <span className="gn-draft-pill">{DRAFT_PILL_LABEL}</span> : (ticketRead.key ?? ticketRead.title);
+  // Drafts T8 (decision 8): what a draft cannot do is disabled, not removed, and says why; the id is once in the document, on
+  // the footer's copy (mounted on every tab, unlike the state row's), and all three controls point at that copy.
+  const draftReasonId = `draft-reason-${ticketId}`;
+  const draftDescribedBy = isDraft ? draftReasonId : undefined;
   // OPTIONAL on `TicketState` (441 fixtures predate it, spec §1.2,
   // 2026-09-17); every reader spells the same `?? null`.
   const closed = state.closed ?? null;
@@ -3371,6 +3604,7 @@ export function TicketSheet({
       title={ticketRead.title}
       onClose={onClose}
       full={sheetFull}
+      wide={tab === 'graph' && hasGraph}
       /*
         THE HEADER'S OWN COLUMN: the location breadcrumb, then the title as a
         CONTROL. Both are the prototype's (`desktop.dc.html:1101-1116` — a
@@ -3611,7 +3845,8 @@ export function TicketSheet({
           className="gn-sheet__move"
           aria-label="Move this ticket"
           onClick={openMove}
-          disabled={closed !== null}
+          disabled={closed !== null || isDraft}
+          aria-describedby={draftDescribedBy}
           inert={compactHeader.moveInert}
         >
           Move
@@ -3800,20 +4035,38 @@ export function TicketSheet({
           tab is BUILT rather than assumed, and `16.81`'s count moved 2 → 3 in
           the same change.
 
-          Spec C §1: a FOURTH tab, `Knowledge Graph`, when the host passes
-          `knowledgeGraphSlot`; 16.81 counts both mounts (three without the slot,
-          four with it, 27.341).
+          Spec C §1: a FOURTH tab when the host passes a graph view (`knowledgeGraphSlot`, and since WTG3 T6
+          `workflowGraphSlot`, and since WTG4 T5 `timelineGraphSlot`); it is named `Graph` because it holds the views behind an inner switch (29.256; it was
+          `Knowledge Graph` while the Knowledge view was its only one). 16.81 counts both mounts (three without a view,
+          four with one, 27.341).
 
           kg-walk-fixes-2 (release walk part 2, P2-1; cases 27.680–27.686): every label stays on ONE line
-          (`.gn-ticket-sheet__sections`, `ui.css`), so "Knowledge Graph" no longer breaks under neo's selected bar. On a
+          (`.gn-ticket-sheet__sections`, `ui.css`), so a long label no longer breaks under neo's selected bar. On a
           phone the four are wider than the sheet, so the track scrolls inside itself (`fade` cues the hidden side) and
           `keepSelectedInView` brings the chosen tab wholly into view; the sheet's body never scrolls sideways. */}
+      {isDraft ? (
+        <div className="gn-draft-banner" role="group" aria-label={DRAFT_PILL_LABEL}>
+          <p className="gn-draft-banner__text">{DRAFT_BANNER}</p>
+          <Button variant="primary" disabled={submitting || draftBusy} onClick={() => void publishThisDraft()}>
+            {DRAFT_PUBLISH_LABEL}
+          </Button>
+          <Button disabled={submitting || draftBusy} onClick={() => void askDiscard()}>
+            {DRAFT_DISCARD_LABEL}
+          </Button>
+          {draftNotice === null ? null : (
+            <p role="alert" className="gn-drafts__alert">
+              {draftNotice}
+            </p>
+          )}
+        </div>
+      ) : null}
       <SegmentedControl
         options={[
           { value: 'details', label: 'Details' },
-          { value: 'history', label: 'History' },
+          // Drafts T8: History is not a tab on a draft (spec §12.3).
+          ...(isDraft ? [] : [{ value: 'history' as const, label: 'History' }]),
           { value: 'attachments', label: 'Attachments' },
-          ...(KnowledgeGraphSlot !== undefined ? [{ value: 'graph' as const, label: 'Knowledge Graph' }] : []),
+          ...(hasGraph ? [{ value: 'graph' as const, label: 'Graph' }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -3949,11 +4202,16 @@ export function TicketSheet({
                     naming a fact that has nothing to do with the move being
                     attempted.
                   */}
-                  <Button onClick={openMove} disabled={closed !== null}>
+                  <Button onClick={openMove} disabled={closed !== null || isDraft} aria-describedby={draftDescribedBy}>
                     Move…
                   </Button>
                   {closed !== null ? (
                     <span className="gn-sheet__closed-note">Closed. Reopen it first</span>
+                  ) : null}
+                  {isDraft ? (
+                    <span className="gn-draft-reason">
+                      {DRAFT_DISABLED_REASON}
+                    </span>
                   ) : null}
                 </div>
               </dd>
@@ -4129,7 +4387,51 @@ export function TicketSheet({
                 )}
               </dd>
             </div>
-            <div className={fieldRowClass(5)} data-testid="field-type">
+            {/* The Estimate row (wtg2 T4, spec ES-1): whole days, beside Start and Due, the Start row's commit on
+                blur and Enter and its Escape that abandons the draft. An invalid number files nothing and says why. */}
+            <div className={fieldRowClass(5)} data-testid="field-estimate">
+              <dt>Estimate</dt>
+              <dd>
+                <input
+                  className="gn-field__input gn-ticket-sheet__estimate-input"
+                  type="number"
+                  min={1}
+                  max={365}
+                  step={1}
+                  inputMode="numeric"
+                  aria-label="Estimate (days)"
+                  value={estimateDraft ?? (estimate === null ? '' : String(estimate))}
+                  disabled={estimateSaving}
+                  onChange={(event) => setEstimateDraft(event.target.value)}
+                  onBlur={() => {
+                    if (estimateDraft !== null) void submitEstimate(estimateDraft);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      if (estimateDraft !== null) void submitEstimate(estimateDraft);
+                      return;
+                    }
+                    if (event.key === 'Escape') {
+                      // The Start row's reason: `Sheet` listens for Escape on the document.
+                      event.preventDefault();
+                      setEstimateDraft(null);
+                      setEstimateInvalid(false);
+                    }
+                  }}
+                />
+                {estimateInvalid ? (
+                  <span role="alert" className="gn-refusal gn-refusal--preview">
+                    Estimate must be a whole number of days from 1 to 365.
+                  </span>
+                ) : estimate === null ? (
+                  <span className="gn-ticket-sheet__absent">No estimate</span>
+                ) : (
+                  <span className="gn-ticket-sheet__claim">{optimistic.overlaidFields.has('estimate') || estimateClaim === undefined ? SAVING_CLAIM : `set by ${nameOf(estimateClaim.actorId)} on ${formatDate(estimateClaim.serverTime)}`}</span>
+                )}
+              </dd>
+            </div>
+            <div className={fieldRowClass(6)} data-testid="field-type">
               <dt>Type</dt>
               <dd>
                 {/* The NAME from the workspace ladder, or the id when the
@@ -4161,7 +4463,7 @@ export function TicketSheet({
               actually known. The loop below now skips `description`, so the row
               is drawn once.
             */}
-            <div className={fieldRowClass(6)} data-testid="field-visibility">
+            <div className={fieldRowClass(7)} data-testid="field-visibility">
               <dt>Visibility</dt>
               <dd>
                 {/*
@@ -4179,6 +4481,11 @@ export function TicketSheet({
                   suite is a test-design decision this correction does not take: *owner,
                   whoever next touches either file.*
                 */}
+                {isDraft ? (
+                  // Spec R17 and R7 (planner ruling 2026-10-04, follow-up): a draft's audience is its author alone,
+                  // and the server refuses `visibility.set` on it, so the block is replaced rather than offered.
+                  <p className="gn-draft-reason">{DRAFT_VISIBILITY_DISCLOSURE}</p>
+                ) : (
                 <VisibilityEditor
                   dataSource={dataSource}
                   workspaceId={workspaceId}
@@ -4193,6 +4500,7 @@ export function TicketSheet({
                     history.reload();
                   }}
                 />
+                )}
               </dd>
             </div>
             {Object.entries(state.fields)
@@ -4263,6 +4571,8 @@ export function TicketSheet({
             ticketId={ticketId}
             canEdit={editorSlot !== undefined}
             make={make}
+            isDraft={isDraft}
+            isDecision={state.typeId === DECISION_TYPE_ID}
             links={links}
             {...(queryTickets === undefined ? {} : { queryTickets })}
             {...(resolveTicketHref === undefined ? {} : { resolveTicketHref })}
@@ -4346,7 +4656,7 @@ export function TicketSheet({
               >
                 {`The server counts ${subtaskExpected} subtask${subtaskExpected === 1 ? '' : 's'} you can see, and ${subtaskRows.length} could be read, so this list is not shown rather than shown short.`}
               </p>
-            ) : subtaskRows.length === 0 ? (
+            ) : subtaskRows.length === 0 && pendingChildRows.length === 0 ? (
               <p className="gn-ticket-sheet__subtasks-empty" data-testid="sheet-subtasks-empty">
                 No subtasks. A subtask is a ticket of its own: it gets a state, an assignee, a date
                 and a history.
@@ -4401,6 +4711,26 @@ export function TicketSheet({
                           ? `, ${row.typeId}`
                           : `, ${row.typeId}, Due ${formatDate(row.dueDate.date)}`}
                       </span>
+                    </span>
+                  </li>
+                ))}
+                {pendingChildRows.map((row) => (
+                  <li
+                    key={row.ticketId}
+                    data-testid={`subtask-pending-${row.ticketId}`}
+                    className="gn-ticket-sheet__subtask-card gn-ticket-sheet__subtask-card--pending"
+                  >
+                    {/* The key and the title share one line, the key first, with a TEXT space between them (two
+                        adjacent spans are one run of glyphs; see the card above). The card is a flex column, so the
+                        pair needs this inline wrapper or the key would take a line of its own. */}
+                    <span className="gn-ticket-sheet__subtask-head">
+                      {row.key === null ? null : <span className="gn-ticket-sheet__subtask-key">{row.key}</span>}
+                      {row.key === null ? null : ' '}
+                      <span className="gn-ticket-sheet__subtask-title">{row.title}</span>
+                    </span>
+                    <span className="gn-ticket-sheet__subtask-meta">
+                      <Chip tone={row.stateCategory}>{row.stateName}</Chip>
+                      <span className="gn-ticket-sheet__subtask-pending">{DRAFT_PENDING_CHILD_NOTE}</span>
                     </span>
                   </li>
                 ))}
@@ -4494,7 +4824,7 @@ export function TicketSheet({
             own order (spec §10.1); the Concepts row is Knowledge Graph spec
             D §6's (KG-D Task 9), directly above Notes, and draws nothing while
             the semantic layer is off or the ticket is in no concept. Its name
-            opens the Knowledge Graph tab, where the concept sits on the
+            opens the Graph tab, where the concept sits on the
             ticket's first ring. The row's `readOnly` is the host's
             `canChangeConcepts` (the viewer's workspace role: a guest reads
             only, spec D §3.3), never `editorSlot`: every web host mounts an
@@ -4508,9 +4838,18 @@ export function TicketSheet({
             make={make}
             onRefusal={(r) => setServerRefusal(r)}
             readOnly={canChangeConcepts !== true}
-            {...(KnowledgeGraphSlot === undefined ? {} : { onOpenConcept: () => setTab('graph') })}
+            {...(graphSlots.knowledge === undefined
+              ? {}
+              : {
+                  onOpenConcept: () => {
+                    // a concept lives in the Knowledge view: open the tab on it, whatever view was remembered
+                    writeGraphView('knowledge');
+                    setTab('graph');
+                  },
+                })}
           />
           <TicketNotesSection
+            sectionRef={notesRef}
             dataSource={dataSource}
             workspaceId={workspaceId}
             ticketId={ticketId}
@@ -4572,6 +4911,8 @@ export function TicketSheet({
             transient read failed, which is the more common case and the more
             expensive mistake.
           */}
+          {/* Drafts T8: comments open after publish (R61), so a draft offers no thread and no composer. */}
+          {isDraft ? null : (
           <CommentsThread
             // V4 — `comments.data` VERBATIM, never `?? []`. The collapse was
             // here, at the boundary, and it is what turned a read still in
@@ -4624,6 +4965,7 @@ export function TicketSheet({
               )
             }
           />
+          )}
           {/*
             Refusals from notes a posted comment TRIED to attach (spec §14.3,
             D27–D28) — the comment itself always stands; this only reports what
@@ -4639,15 +4981,21 @@ export function TicketSheet({
             onDismiss={() => setAttachRefusals([])}
           />
         </div>
-      ) : tab === 'graph' && KnowledgeGraphSlot !== undefined ? (
-        <div className="gn-ticket-sheet__graph">
-          <KnowledgeGraphSlot
-            workspaceId={workspaceId}
-            ticketId={ticketId}
-            onOpenTicket={onOpenTicket}
-            onShowLinks={() => setTab('details')}
-          />
-        </div>
+      ) : tab === 'graph' && hasGraph ? (
+        <GraphTab
+          slots={graphSlots}
+          workspaceId={workspaceId}
+          ticketId={ticketId}
+          selected={graphSelected}
+          onSelect={setGraphSelected}
+          onOpenTicket={onOpenTicket}
+          onShowLinks={(open) => {
+            setTab('details');
+            // planner ruling 2026-10-04: T10-Q1. `open` may be a click event from a plain button; only `{ section: 'notes' }` scrolls.
+            if (open?.section === 'notes') setNotesFor(open.ticketId ?? ticketId);
+          }}
+          onOpenField={openGraphField}
+        />
       ) : tab === 'attachments' ? (
         <div className="gn-ticket-sheet__attachments">
           {attachmentsUnavailable === undefined ? (
@@ -4767,11 +5115,13 @@ export function TicketSheet({
         <button
           type="button"
           className="gn-ticket-sheet__delete"
-          disabled={submitting}
+          disabled={submitting || isDraft}
+          aria-describedby={draftDescribedBy}
           onClick={() => setConfirmingDelete(true)}
         >
           Delete
         </button>
+        {isDraft ? <span id={draftReasonId} className="gn-draft-reason">{DRAFT_DISABLED_REASON}</span> : null}
       </footer>
 
       {/*
@@ -4802,6 +5152,15 @@ export function TicketSheet({
           }}
         />
       ) : null}
+      {discardAsk === null ? null : (
+        <DiscardDraftDialog
+          open
+          title={ticketRead.title}
+          counts={discardAsk}
+          onCancel={() => setDiscardAsk(null)}
+          onConfirm={() => void confirmDiscardThisDraft()}
+        />
+      )}
       <DeleteDialog
         open={confirmingDelete}
         kind="ticket"

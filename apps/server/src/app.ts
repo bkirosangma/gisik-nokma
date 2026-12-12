@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import Fastify from 'fastify';
 import type { FastifyError, FastifyInstance, FastifyRequest, onRouteHookHandler } from 'fastify';
 import type { Pool } from 'pg';
+import type { SubmittedEvent } from '@gisik-nokma/domain';
 import { hstsHeaderFor } from './http/hsts.js';
 import { SECURITY_HEADERS } from './http/security-headers.js';
 import { FORBIDDEN_ORIGIN_BODY, httpOriginRefused, normalizeOrigin } from './http/http-origin.js';
@@ -12,7 +13,7 @@ import { NoopErrorAlerter, alertWithoutWaiting, type ErrorAlerter } from './aler
 import { registerAuthRoutes } from './auth/routes.js';
 import { registerAuthMethodRoutes } from './routes/auth-methods.js';
 import { makeRequireSession } from './auth/require-session.js';
-import type { ClientIngest } from './ingest/ingest-service.js';
+import type { AtomicOutcome, ClientIngest } from './ingest/ingest-service.js';
 import { createNotificationFanout } from './notifications/fanout.js';
 import { nudgesEmbedding, nudgesItemEmbedding } from './search/nudge.js';
 import { createInAppTransport } from './notifications/transport.js';
@@ -20,6 +21,7 @@ import type { ObjectStore } from './attachments/object-store.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAttentionRoutes } from './routes/attention.js';
 import { registerHomeRoutes } from './routes/home.js';
+import { registerTimelineRoutes } from './routes/timeline.js';
 import { registerBoardRoutes } from './routes/board.js';
 import { registerBuilderReadRoutes } from './routes/builder-reads.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -50,8 +52,13 @@ import { registerMemberRoutes } from './routes/members.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerMyInvitationRoutes } from './routes/my-invitations.js';
 import { registerTicketHistoryRoute } from './routes/ticket-history.js';
+import { registerFlowRoutes } from './routes/flow.js';
+import { createFlowPromoter } from './flow/promote.js';
+import { createFlowSettler } from './flow/settle.js';
 import { registerTicketLinkRoutes } from './routes/ticket-links.js';
 import { registerTicketRoutes } from './routes/tickets.js';
+import { registerDraftRoutes } from './routes/drafts.js';
+import { registerDraftPublishRoutes } from './routes/drafts-publish.js';
 import { registerNoteRoutes } from './routes/notes.js';
 import { registerReferenceRoutes } from './routes/references.js';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
@@ -172,8 +179,8 @@ export type AppDeps = {
    *
    * There is deliberately no default here. `registerAttentionRoutes` owns it, so
    * "the real clock" is defined once; a second default in this file would be a
-   * second thing to keep in step. Every other route on this branch reads no
-   * clock at all, which is why this is one optional field rather than a `Clock`
+   * second thing to keep in step. The stream, Home and Timeline routes read it too (each defaults it
+   * itself); no other route reads a clock, which is why this is one optional field rather than a `Clock`
    * threaded through `AppDeps`.
    */
   now?: () => Date;
@@ -224,6 +231,21 @@ export type AppDeps = {
    * staleness is decided by the tables.
    */
   onNoteBodyCommitted?: (noteId: string) => void;
+  /**
+   * Erases a discarded draft (drafts spec R15): called with the ticket id after a `ticket.discarded` COMMITS. It
+   * is a callback, not an import, for the reason `onNoteBodyCommitted` is: `AppDeps.pool` is a `Queryable` and the
+   * erasure needs a `Pool`, and the projection registry is not an app dependency. `src/index.ts` supplies the real
+   * one. Optional because nearly every suite never discards; when absent no listener is registered, and the
+   * purge sweep (`purge/sweep.ts`) erases the draft on its next run instead.
+   */
+  onDraftDiscarded?: (ticketId: string) => Promise<void>;
+  /**
+   * The INTERNAL atomic door (`IngestService.ingestAtomic`), for the Decision settle listener alone (wtg2 T16, PS-9): a
+   * Decision's cascade is filed as one all-or-nothing batch under the Flow actor. A named capability for the reason
+   * `serverAppend` is one. Optional, like `onNoteBodyCommitted`, so the many suites that build the app without it are
+   * untouched; when absent no settle listener is registered, and the flow sweep's settle half applies the cascade instead.
+   */
+  serverAtomic?: (events: SubmittedEvent[]) => Promise<AtomicOutcome>;
 };
 
 /**
@@ -949,6 +971,13 @@ export function buildApp(
   // each enforcing visibility server-side. Same preHandler by parameter, same
   // reason: all three handlers read `request.currentUserId`.
   registerTicketRoutes(app, { pool: deps.pool }, requireSession);
+  // One ticket's flow as the Workflow graph's `FlowRead` (wtg Part 3 T3, over Part 2's FL-1 walk), for the signed-in viewer.
+  // Same preHandler by parameter, same reason as its neighbours: the handler reads `request.currentUserId`.
+  registerFlowRoutes(app, { pool: deps.pool, ingest: deps.ingest }, requireSession);
+  // The viewer's own drafts (drafts spec G8): the Drafts page and MCP's list_my_drafts. Session-subject only.
+  registerDraftRoutes(app, { pool: deps.pool }, requireSession);
+  // Publish an ordered set of the caller's drafts atomically (drafts spec R48): the gated client door, never the internal one.
+  registerDraftPublishRoutes(app, { pool: deps.pool, ingest: deps.ingest }, requireSession);
   // The note read surface (notes series, Plan 1 of 6) — list, one note, a
   // ticket's notes, comments, history and one version. Same preHandler by
   // parameter, same reason: every handler reads `request.currentUserId`, and the
@@ -1072,13 +1101,15 @@ export function buildApp(
   // constants. `deps.now` is threaded through UNDEFAULTED on purpose — the
   // default lives in `registerAttentionRoutes` — but NOT only there: Task 15's
   // `registerStreamRoute` defaults it too, for the heartbeat deadline, and so does
-  // spec E's `registerHomeRoutes`. All three get this same optional field, so
-  // pinning it pins all three. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
+  // spec E's `registerHomeRoutes`. All four (the Timeline routes too) get this same optional field, so
+  // pinning it pins all four. There is not one definition of the real clock. Same preHandler by parameter, same reason as every route
   // above it: the handler reads `request.currentUserId` and resolves its whole
   // tenancy gate from it.
   registerAttentionRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // Home (Knowledge Graph spec E): six numbers over the viewer's visible items, IST due days from `deps.now`.
   registerHomeRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
+  // The Timeline graph's index / chunk / tray reads and Home's multi-workspace summary (WTG Part 4 T3).
+  registerTimelineRoutes(app, { pool: deps.pool, now: deps.now }, requireSession);
   // View preferences (Plan 5 Task 13) — the FIRST WRITE surface among these
   // routes, and the one thing this server stores that is NOT an attributed
   // claim: preferences arrange the record rather than say anything about it
@@ -1209,6 +1240,45 @@ export function buildApp(
     });
     app.addHook('onClose', () => {
       unsubscribeEmbedNudge();
+    });
+  }
+  // The draft erasure (drafts spec R15): after a `ticket.discarded` commits, erase the draft. FIRE-AND-FORGET like the
+  // listeners above: the commit's answer must not wait on a multi-statement transaction, and a failure here is
+  // retried by the purge sweep (the flag stays set until the erasure succeeds), so it is logged, never thrown into
+  // the ingest path as an unhandled rejection. Registered ONLY when supplied, for the reason the nudge gives.
+  if (deps.onDraftDiscarded !== undefined) {
+    const onDraftDiscarded = deps.onDraftDiscarded;
+    const unsubscribeDraftErasure = deps.ingest.onEventCommitted((event) => {
+      if (event.type !== 'ticket.discarded') return;
+      Promise.resolve()
+        .then(() => onDraftDiscarded(event.entity.id))
+        .catch((error: unknown) => {
+          app.log.error({ err: error, ticketId: event.entity.id }, 'draft erasure failed; the purge sweep retries it');
+        });
+    });
+    app.addHook('onClose', () => {
+      unsubscribeDraftErasure();
+    });
+  }
+  // The auto-promotion listener (wtg Part 2, AP-5): a listener on the commit feed, fire-and-forget like the fan-out above.
+  // It files through the internal door, which an app holds only as the named capability `serverAppend`. Unlike the nudge
+  // and the erasure it is always registered: promotion is the product's behaviour on every assembled app, not an option.
+  const flowPromoter = createFlowPromoter({ pool: deps.pool, ingest: { ingestBatch: deps.serverAppend } });
+  const unsubscribeFlowPromoter = deps.ingest.onEventCommitted((event) => {
+    void flowPromoter.onCommitted(event);
+  });
+  app.addHook('onClose', () => {
+    unsubscribeFlowPromoter();
+  });
+  // The settle listener (wtg2 T16, PS-9), beside the promoter and fire-and-forget like it: a committed choice, or a Decision's
+  // finishing transition, files the Decision's cascade as ONE atomic batch through `serverAtomic`. Registered only when supplied.
+  if (deps.serverAtomic !== undefined) {
+    const flowSettler = createFlowSettler({ pool: deps.pool, ingest: { ingestAtomic: deps.serverAtomic } });
+    const unsubscribeFlowSettler = deps.ingest.onEventCommitted((event) => {
+      void flowSettler.onCommitted(event);
+    });
+    app.addHook('onClose', () => {
+      unsubscribeFlowSettler();
     });
   }
   // The attachment doors (Plan 7 Tasks 9 and 10) — upload and download. This

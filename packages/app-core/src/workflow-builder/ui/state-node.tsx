@@ -10,12 +10,9 @@ export const StateNode = memo(function StateNode(props: NodeProps) {
   const { canAuthor } = useBuilderEnv();
   // UX fixes T10 (WF-03, 23.176): WHY "Tickets can start here" is locked, as visible text — it was a hover-only
   // `title`, which a phone cannot show and a keyboard cannot reach.
-  const creatableReason =
-    data.category === 'terminal'
-      ? "A done state can't be a starting status"
-      : data.isInitial
-        ? 'The start state always allows new tickets'
-        : null;
+  // Born finished (owner ruling 2026-12-11): a done state CAN take new tickets now, so the toggle is the author's (their
+  // opt-out for one terminal state); only the start state is locked.
+  const creatableReason = data.isInitial ? 'The start state always allows new tickets' : null;
   const reasonId = `gn-state-reason-${data.stateId}`;
   const className = [
     'gn-state-node',
@@ -70,7 +67,7 @@ export const StateNode = memo(function StateNode(props: NodeProps) {
           type="checkbox"
           aria-label="Tickets can start here"
           className="nodrag"
-          disabled={!canAuthor || data.category === 'terminal' || data.isInitial}
+          disabled={!canAuthor || data.isInitial}
           title={creatableReason ?? undefined}
           aria-describedby={creatableReason === null ? undefined : reasonId}
           checked={data.creatable}

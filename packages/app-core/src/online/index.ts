@@ -98,6 +98,7 @@ export {
   listWorkspaceId,
   mapActors,
   mapAttention,
+  mapFlow,
   mapHome,
   mapBoardView,
   mapHistory,

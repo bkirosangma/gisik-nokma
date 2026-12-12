@@ -109,6 +109,11 @@ function vectorLiteral(vector: Float32Array): string {
  * - embed outside any transaction;
  * - a `FOR SHARE` recheck, then REPLACE.
  * The staleness key is a hash because `proj_tickets` has no per-entity seq.
+ *
+ * Drafts are skipped (`t.draft_author_id IS NULL` on the pick, the recheck and the cleanup): a draft
+ * is visible to its author alone and leaves no trace until publish, and a chunk row is a trace. A
+ * draft's comments are skipped with it (their `t` is the parent ticket), the cleanup removes any
+ * residue, and `ticket.published` nudges the worker so the text is embedded as soon as it is public.
  */
 const TICKET_TEXT_HASH = `md5(coalesce(t.fields->'title'->>'value', '') || E'\\n' || coalesce((t.fields->'description'->'value')::text, ''))`;
 const COMMENT_TEXT_HASH = `md5(coalesce(k.body::text, ''))`;
@@ -128,7 +133,7 @@ async function itemsPass(pool: Pool, embedTexts: (texts: string[]) => Promise<Fl
   // deleted (or erased) ticket's rows and a deleted comment's rows are never reached by it.
   const cleaned = await pool.query(
     `DELETE FROM search_item_chunks c
-      WHERE NOT EXISTS (SELECT 1 FROM proj_tickets t WHERE t.ticket_id = c.ticket_id AND t.deleted_at IS NULL)
+      WHERE NOT EXISTS (SELECT 1 FROM proj_tickets t WHERE t.ticket_id = c.ticket_id AND t.deleted_at IS NULL AND t.draft_author_id IS NULL)
          OR (c.item_kind = 'comment'
              AND NOT EXISTS (SELECT 1 FROM proj_ticket_comments k WHERE k.comment_id = c.item_id AND k.deleted_at IS NULL))`,
   );
@@ -142,14 +147,14 @@ async function itemsPass(pool: Pool, embedTexts: (texts: string[]) => Promise<Fl
          FROM proj_tickets t
          LEFT JOIN (SELECT item_id, min(source_hash) AS h, min(model) AS model
                       FROM search_item_chunks WHERE item_kind = 'ticket' GROUP BY item_id) c ON c.item_id = t.ticket_id
-        WHERE t.deleted_at IS NULL AND (c.item_id IS NULL OR c.h <> ${TICKET_TEXT_HASH} OR c.model <> $1)
+        WHERE t.deleted_at IS NULL AND t.draft_author_id IS NULL AND (c.item_id IS NULL OR c.h <> ${TICKET_TEXT_HASH} OR c.model <> $1)
        UNION ALL
        SELECT 'comment'::text, k.comment_id, k.ticket_id, k.workspace_id, '', k.body, ${COMMENT_TEXT_HASH}
          FROM proj_ticket_comments k
          JOIN proj_tickets t ON t.ticket_id = k.ticket_id
          LEFT JOIN (SELECT item_id, min(source_hash) AS h, min(model) AS model
                       FROM search_item_chunks WHERE item_kind = 'comment' GROUP BY item_id) c ON c.item_id = k.comment_id
-        WHERE k.deleted_at IS NULL AND t.deleted_at IS NULL
+        WHERE k.deleted_at IS NULL AND t.deleted_at IS NULL AND t.draft_author_id IS NULL
           AND (c.item_id IS NULL OR c.h <> ${COMMENT_TEXT_HASH} OR c.model <> $1)
      ) s
      ORDER BY s.item_id DESC
@@ -175,10 +180,10 @@ async function itemsPass(pool: Pool, embedTexts: (texts: string[]) => Promise<Fl
       // transaction, so the ticket (or the comment) may have been deleted or erased since it was picked.
       const still =
         item.item_kind === 'ticket'
-          ? await client.query('SELECT 1 FROM proj_tickets WHERE ticket_id = $1 AND deleted_at IS NULL FOR SHARE', [item.item_id])
+          ? await client.query('SELECT 1 FROM proj_tickets WHERE ticket_id = $1 AND deleted_at IS NULL AND draft_author_id IS NULL FOR SHARE', [item.item_id])
           : await client.query(
               `SELECT 1 FROM proj_ticket_comments k JOIN proj_tickets t ON t.ticket_id = k.ticket_id
-                WHERE k.comment_id = $1 AND k.deleted_at IS NULL AND t.deleted_at IS NULL FOR SHARE OF k, t`,
+                WHERE k.comment_id = $1 AND k.deleted_at IS NULL AND t.deleted_at IS NULL AND t.draft_author_id IS NULL FOR SHARE OF k, t`,
               [item.item_id],
             );
       if (still.rowCount === 0) {

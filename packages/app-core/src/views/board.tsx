@@ -22,6 +22,7 @@ import {
 import { Avatar, Button, Card, Chip, FireIcon, FlagIcon, LeafIcon, PlusIcon, SnowflakeIcon, useScrollEdges } from '@gisik-nokma/ui';
 import type { ClientStateCache } from '../cache.js';
 import type { DataSource } from '../data-source.js';
+import { ColumnCreateButton } from './column-create-button.js';
 import { precheckEvent, type PrecheckResult } from '../precheck.js';
 import { writeFailureCopy, writeFailureRefusalClass } from '../session-expired.js';
 import { actorLabel, formatCardProvenance, formatDate } from '../provenance.js';
@@ -1596,41 +1597,23 @@ function BoardGroupSection({
              */}
             {column.cards.length === 0 ? (
               <div className="gn-board__column-empty">
-                {/* V1: the `+` is the one part of an empty column that reads as
-                    a CONTROL, and it must never render unaccompanied — a glyph
-                    that looks pressable with nothing behind it is the dead
-                    affordance this board refuses elsewhere. Gated on the same
-                    condition the button below is. */}
-                {onCreateTicket !== undefined && column.creatable ? (
-                  <span className="gn-board__column-empty-icon" aria-hidden="true">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <path d="M12 5.5v13M5.5 12h13" />
-                  </svg>
-                  </span>
-                ) : null}
+                {/* R2: no decorative `+` disc here any more; the column's bottom ColumnCreateButton carries its own plus. */}
                 <p className="gn-board__column-empty-copy">
                   {column.epicsHidden === true ? EMPTY_COLUMN_EPICS_COPY : EMPTY_COLUMN_COPY}
                 </p>
-                {onCreateTicket !== undefined && column.creatable ? (
-                  <Button
-                    aria-label={`Create ticket in ${column.name}`}
-                    onClick={() =>
-                      onCreateTicket({ workflowId: group.workflowId, stateId: column.stateId })
-                    }
-                  >
-                    Create ticket
-                  </Button>
-                ) : null}
               </div>
             ) : null}
+            {/* R2 (2026-12-11): ONE create control at the bottom of every creatable column, empty or not;
+                it replaces the empty column's own button. It follows `column.creatable` and nothing else. */}
+            <ColumnCreateButton
+              stateName={column.name}
+              creatable={column.creatable}
+              onCreate={
+                onCreateTicket === undefined
+                  ? undefined
+                  : () => onCreateTicket({ workflowId: group.workflowId, stateId: column.stateId })
+              }
+            />
               </>
             )}
           </section>
@@ -2131,7 +2114,7 @@ const BoardCardSlot = memo(function BoardCardSlot({
 
 /**
  * A card never renders a state as a standing fact. It says what happened — "Moved to
- * Doing by Anselma Marak on 19 Aug" (UX fixes T7, audit BRD-03; it was a "who · when" placeholder) — through
+ * Doing by Anselma Marak on 19 Aug", or "Created in Done by …" when the state claim is a creation (`via`) (UX fixes T7, audit BRD-03; it was a "who · when" placeholder) — through
  * `formatCardProvenance`, which is the module that knows a nameless claim still names its actor
  * and that every instant this product shows goes through the domain's one `formatIstInstant`.
  * Pressing the line unfolds it to the same sentence with the year. Inlining either half here
@@ -2264,7 +2247,7 @@ function BoardCardView({
           <Avatar name={actorLabel(card.assignee.id, card.assignee.name)} size="small" />
         ) : null}
         {card.pending ? <Chip tone="pending">claim in transit</Chip> : null}
-        {card.cause !== null ? (
+        {card.cause?.kind === 'reopened-for-child' ? (
           <Chip tone="active" title="This parent was reopened because it acquired live work">
             reopened, live work added
           </Chip>

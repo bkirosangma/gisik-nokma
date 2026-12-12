@@ -1392,11 +1392,11 @@ failure this bucket has recorded before, caught here by a compiler instead of by
   `{status:'offline', queued:0, failed:0}` before, `{status:'offline', queued:2, failed:0}` after two
   accepted claims. This is one of the two channels ruling P30 names for accepted-for-now, and the case
   measures it moving rather than existing.
-- 12.185 ✅ **TWENTY-TWO methods refuse, enumerated by id rather than counted**, and the enumeration is
+- 12.185 ✅ **The methods that refuse, enumerated by id rather than counted**, and the enumeration is
   compared against `Object.keys(REPLICA_GAPS)` so the registry and the behaviour cannot drift:
   `getMyWorkspaces`, `getGroups`, `getDeletedItems`, `getMembers`, `getTicketAttachments`,
-  `getTicketComments`, `search`, `searchNotes`, `getMyWork`, `getAttention`, `getHome`,
-  `getWorkspaceSettings`, `getPreferences`, `putPreferences`, `getMyWorkPreferences`, `putMyWorkPreferences`, `getLinkedFrom`, `getConcept`, `getConceptHistory`, `getSuggestions`, `getConceptAudience`, `getItemConcepts`. **⚠ CORRECTED 2026-10-06 (the merge of KG-D Task 8 into KG-D Task 9): this read "TWENTY-ONE" and listed twenty-one while the test ("TWENTY-TWO methods refuse") and `REPLICA_GAPS` held twenty-two: Task 9's `getItemConcepts` (27.548) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (KG-D Task 8): this read "SEVENTEEN" and listed seventeen while the test ("TWENTY-ONE methods refuse") and `REPLICA_GAPS` held twenty-one: the four concept reads (27.520) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (the sync of main's My work global release): this read "FIFTEEN" until the merge added main's two user-level My work preference halves (30.029).** **⚠ CORRECTED 2026-10-05
+  `getTicketComments`, `search`, `searchNotes`, `getMyWork`, `getAttention`, `getHome`, `getTimelineIndex`, `getTimelineChunk`, `getTimelineTray`, `getHomeSummary`, `getFlow`, `publishFlow`, `previewDecide`, `decide`,
+  `getWorkspaceSettings`, `getPreferences`, `putPreferences`, `getMyWorkPreferences`, `putMyWorkPreferences`, `getLinkedFrom`, `getConcept`, `getConceptHistory`, `getSuggestions`, `getConceptAudience`, `getItemConcepts`. **⚠ AMENDED 2026-12-11 (WTG Part 3 T9, 29.269): `publishFlow` joined the list after `getFlow`.** **⚠ AMENDED 2026-12-10 (WTG Part 3 T11, 29.279): `previewDecide` and `decide` joined the list after `getFlow`.** **⚠ AMENDED 2026-12-10 (Workflow and Timeline graphs Part 4 T4, 29.308): the four timeline reads joined the list after `getHome`.** **⚠ AMENDED 2026-10-06 (the sync of main into the workflow-graph release): the count is gone from the line (it was TWENTY-TWO on main) and `getFlow` (Workflow graph Part 3 T3, 29.245) joined the list after `getHome`; the list is the claim.** **⚠ CORRECTED 2026-10-06 (the merge of KG-D Task 8 into KG-D Task 9): this read "TWENTY-ONE" and listed twenty-one while the test ("TWENTY-TWO methods refuse") and `REPLICA_GAPS` held twenty-two: Task 9's `getItemConcepts` (27.548) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (KG-D Task 8): this read "SEVENTEEN" and listed seventeen while the test ("TWENTY-ONE methods refuse") and `REPLICA_GAPS` held twenty-one: the four concept reads (27.520) had joined the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-10-06 (the sync of main's My work global release): this read "FIFTEEN" until the merge added main's two user-level My work preference halves (30.029).** **⚠ CORRECTED 2026-10-05
   (Knowledge Graph E Task 3, which added `getHome`): this read "NINE" and listed nine while the test held
   fourteen — `getGroups`, `getDeletedItems`, `getTicketComments`, `searchNotes` and `getLinkedFrom` had joined
   the registry without joining this list. Recounted from the test's own list.** **⚠ CORRECTED 2026-09-20, and the count
@@ -1421,8 +1421,9 @@ failure this bucket has recorded before, caught here by a compiler instead of by
   `apps/server/test/integration/client-contract.test.ts` measures each against a real `/v1` body, and a
   REPLICA absence has no route to measure — feeding one into `SERVING_GAPS` would either break that
   suite or pass vacuously through a `wireRoute: null`, which is a check that cannot fail wearing the
-  costume of one that can. Every `owner` is checked to start with `Plan 10 — `, i.e. to name something
-  the CLIENT would have to change. And the two methods that do NOT refuse are named beside them
+  costume of one that can. Every `owner` is checked to start with a named plan and `: ` (`Plan 10`, `Plan 2 of the notes series`,
+  `Trash series Plan 3`, `Prefixes and groups plan`, `Knowledge Graph spec [A-E]`, `Workflow graph plan`),
+  i.e. to name something the CLIENT would have to change. And the two methods that do NOT refuse are named beside them
   (`getTicketTypes`, `getTicketHistory`), because a refusal list is only evidence next to the list of
   what answers.
 - 12.186 ✅ **`subscribe` hands its callback a real `ServerStreamFrame` — the kind `useLiveQuery` acts on.** *(Written as `StreamItem`; closure 3 deleted that duplicate and the client now re-exports the domain union.)*

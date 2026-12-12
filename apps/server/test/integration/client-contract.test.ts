@@ -17,7 +17,7 @@ import { buildTestApp } from '../helpers/app.js';
 // `no-http-in-views.test.ts` enforces a seam between views and HTTP code, and
 // the mappers live behind it — so this import uses the door the package already
 // provides instead of widening its root surface for a test.
-import { mapListPage, mapTicketRead } from '@gisik-nokma/app-core/online';
+import { createOnlineDataSource, mapFlow, mapListPage, mapTicketRead, type FetchLike } from '@gisik-nokma/app-core/online';
 import { createTestDatabase, type TestDatabase } from '../helpers/db.js';
 import { signInWithPhone } from '../helpers/session.js';
 import { fakeSocket } from '../helpers/stream-socket.js';
@@ -1087,11 +1087,13 @@ describe('GET /v1/projects/:projectId/board vs BoardView', () => {
     // this file, so it would pin nothing on the client side at all — the day
     // the fourth field arrived in `app-core` this case would have stayed green.
     const CLIENT_ROLLUP_FIELDS = clientTypeFields('view-types.ts', 'RollupToViewer');
-    // The pin and its own positive control in one line: the client type is
-    // these three fields, in this order, and no others. It is what turns
-    // "exactly three" from a transcription into a measurement, and it is what
-    // goes red the day anybody adds a fourth to `RollupToViewer`.
-    expect(CLIENT_ROLLUP_FIELDS).toEqual(['totalChildren', 'terminalChildren', 'restrictedCount']);
+    // The pin and its own positive control in one line: the client type is three required fields plus
+    // the optional `notTakenChildren`, in this order, and no others. It is what turns
+    // "exactly these" from a transcription into a measurement, and it is what
+    // goes red the day anybody adds another field to `RollupToViewer`. wtg2 T17 (29.374) added the OPTIONAL
+    // `notTakenChildren`, which the server sends only when a child is closed Not taken: it is not the fourth
+    // field this case is about (the server's `uncategorizedChildren` is still the one the client lacks).
+    expect(CLIENT_ROLLUP_FIELDS).toEqual(['totalChildren', 'terminalChildren', 'notTakenChildren', 'restrictedCount']);
 
     // The PARENT's rollup, non-null because a real `ticket.created` naming it
     // as parent went through the gate. Asserting this against a leaf's `null`
@@ -1109,8 +1111,9 @@ describe('GET /v1/projects/:projectId/board vs BoardView', () => {
     // The divergence itself: one server key the client type cannot hold.
     expect(CLIENT_ROLLUP_FIELDS).not.toContain('uncategorizedChildren');
     // Positive control, same two lists, same run — the other three DO line up,
-    // so "the client is missing a key" is not "the two types share nothing".
-    for (const field of CLIENT_ROLLUP_FIELDS) {
+    // so "the client is missing a key" is not "the two types share nothing". The optional `notTakenChildren` is
+    // left out: this parent's child is not Not taken, so the exact key set above pins it ABSENT (29.374).
+    for (const field of CLIENT_ROLLUP_FIELDS.filter((f) => f !== 'notTakenChildren')) {
       expect(rollup).toHaveProperty(field);
     }
 
@@ -1811,6 +1814,143 @@ describe('GET /v1/workspaces/:ws/attention vs AttentionItem', () => {
     for (const item of body.items) {
       expect(['blocked', 'stale', 'due-soon']).toContain(item.kind);
     }
+  });
+});
+
+describe('GET /v1/workspaces/:ws/tickets/:id/flow vs FlowRead', () => {
+  /**
+   * 29.245 — AGREEMENT, executed: the wire IS the view type (`FlowRead` lives in `@gisik-nokma/domain` and both halves import
+   * it), so the client's `mapFlow` is a guard and not a reshape. What can still drift is the guard: a key the route stops
+   * sending, or one it renames, is a `mapFlow` refusal here rather than an empty graph on a page.
+   */
+  it('29.245 the REAL route body passes the REAL mapper unchanged, and carries every FlowRead key', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/workspaces/${workspaceId}/tickets/${ticketId}/flow`,
+      headers: owner.headers,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual([
+      'autoMoves',
+      'draftCount',
+      'edges',
+      'end',
+      'flowId',
+      'nodes',
+      'order',
+      'reached',
+      'rootId',
+      'start',
+      'truncated',
+    ]);
+    // non-vacuity: a ticket in no flow is a flow of one, so the round trip carries a real node and not an empty list
+    const view = mapFlow(body);
+    expect(view).toEqual(body);
+    expect(view.nodes.map((n) => [n.id, n.title])).toEqual([[ticketId, 'Sweep the aisle']]);
+    // control, same run: the same body without its nodes is refused by name
+    const { nodes: _nodes, ...spineless } = body;
+    expect(() => mapFlow(spineless)).toThrow(new Error('mapFlow: nodes is missing or not an array'));
+  });
+});
+
+describe('POST /v1/workspaces/:ws/tickets/:id/decide vs previewDecide and decide', () => {
+  /**
+   * 29.279 — AGREEMENT, executed through the REAL transport: `createOnlineDataSource` over a `FetchLike` that is `app.inject`
+   * (the seam `list-narrowing-roundtrip.test.ts` uses), so the door's body, its `dryRun` flag, the refusals as data and the
+   * mappers all meet the real route. A dry run and a stale `from` write nothing; the real write files the batch.
+   */
+  const injectFetch = (headers: { authorization: string }): FetchLike =>
+    (async (input: string, init?: RequestInit) => {
+      const rawBody = init?.body;
+      const res = await app.inject({
+        method: (init?.method ?? 'GET') as 'GET' | 'POST',
+        url: input,
+        headers: typeof rawBody === 'string' ? { ...headers, 'content-type': 'application/json' } : headers,
+        ...(typeof rawBody === 'string' ? { payload: rawBody } : {}),
+      });
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => res.json() as unknown } as Response;
+    }) as FetchLike;
+  const ledgerCount = async (): Promise<number> =>
+    (await db.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM events WHERE workspace_id = $1', [workspaceId])).rows[0]!.n;
+
+  it('29.279 the real route and the real door agree: plan, refusals as data, the not-found answer, the write and the record-only write', async () => {
+    const make = async (title: string, typeId: string): Promise<string> => {
+      const id = newUlid();
+      await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id }, type: 'ticket.created', payload: { typeId, projectId, parentId: null, title }, actorId: owner.userId });
+      return id;
+    };
+    const link = (from: string, to: string, label: string) =>
+      post(owner.headers, { workspaceId, entity: { kind: 'ticket', id: from }, type: 'ticket.link_added', payload: { kind: 'leads_to', targetId: to, label }, actorId: owner.userId });
+    const d1 = await make('Pick a supplier', 'decision');
+    const yes1 = await make('Order from Lee', 'task');
+    const no1 = await make('Order from Ama', 'task');
+    await link(d1, yes1, 'Yes');
+    await link(d1, no1, 'No');
+    const d2 = await make('Pick a venue', 'decision');
+    const yes2 = await make('Book the hall', 'task');
+    await link(d2, yes2, 'Yes');
+    const ds = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(owner.headers) }).query;
+
+    const before = await ledgerCount();
+    const preview = await ds.previewDecide(workspaceId, d1, { outcome: 'Yes' });
+    // the default workflow has no way from To do into a finished state: the dry run says so (`finish`, no reachable state) instead of leaving the dead end to the write
+    expect(preview).toEqual({ ok: true, plan: { moves: [{ ticketId: no1, kind: 'not-taken' }], hiddenMoves: false, started: [], blocked: null, finish: { options: [] } } });
+    const stale = await ds.decide(workspaceId, d1, { outcome: 'Yes', from: 'No' });
+    expect(stale).toMatchObject({ ok: false, rule: 'decision.stale-from' });
+    expect(await ledgerCount()).toBe(before); // a dry run and a refusal write nothing
+
+    const stranger = await signedIn();
+    const strangerDs = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(stranger.headers) }).query;
+    expect(await strangerDs.decide(workspaceId, d1, { outcome: 'Yes' })).toEqual({ ok: false, rule: 'decision.not-found', reason: 'That decision is no longer here.' });
+    expect(await ledgerCount()).toBe(before);
+
+    // the default workflow has no To do -> Done edge: the finishing transition is the engine's to refuse, and it is data
+    expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toMatchObject({ ok: false, rule: 'illegal-transition' });
+    expect(await ledgerCount()).toBe(before);
+    await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id: d1 }, type: 'ticket.transitioned', payload: { to: 'doing' }, actorId: owner.userId });
+    expect((await ds.previewDecide(workspaceId, d1, { outcome: 'Yes' }) as { plan: object }).plan).not.toHaveProperty('finish'); // from Doing the default finishing move works: nothing is asked
+    expect(await ds.decide(workspaceId, d1, { outcome: 'Yes' })).toEqual({ ok: true, filed: ['ticket.decided', 'ticket.transitioned'], pass: 1, revised: null });
+    expect(await ds.decide(workspaceId, d2, { outcome: 'Yes', finishStateId: null })).toEqual({ ok: true, filed: ['ticket.decided'], pass: 1, revised: null });
+  });
+});
+
+describe('POST /v1/workspaces/:ws/drafts/publish vs publishFlow', () => {
+  /**
+   * 29.269 — AGREEMENT, executed through the REAL transport (`createOnlineDataSource` over `app.inject`): two real drafts publish
+   * parent first and the mapped result is the route's body; a child listed before its unpublished parent is a refusal that names
+   * it, as data, and publishes nothing.
+   */
+  const injectFetch = (headers: { authorization: string }): FetchLike =>
+    (async (input: string, init?: RequestInit) => {
+      const rawBody = init?.body;
+      const res = await app.inject({
+        method: (init?.method ?? 'GET') as 'GET' | 'POST',
+        url: input,
+        headers: typeof rawBody === 'string' ? { ...headers, 'content-type': 'application/json' } : headers,
+        ...(typeof rawBody === 'string' ? { payload: rawBody } : {}),
+      });
+      return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => res.json() as unknown } as Response;
+    }) as FetchLike;
+
+  it('29.269 the real route and the real door agree: parent-first publishes, a child before its parent is refused as data and nothing publishes', async () => {
+    const draft = async (title: string, parentId: string | null, typeId = 'task'): Promise<string> => {
+      const id = newUlid();
+      await post(owner.headers, { workspaceId, entity: { kind: 'ticket', id }, type: 'ticket.created', payload: { typeId, projectId, parentId, title, start: 'backlog', draft: true }, actorId: owner.userId });
+      return id;
+    };
+    const parent = await draft('Parent draft', null);
+    const child = await draft('Child draft', parent, 'sub-task');
+    const ds = createOnlineDataSource({ baseUrl: '', fetchImpl: injectFetch(owner.headers) }).query;
+    const refused = await ds.publishFlow(workspaceId, [child, parent]);
+    expect(refused).toMatchObject({ ok: false, ticketId: child, rule: 'draft.parent-unpublished' });
+    const res = await app.inject({ method: 'POST', url: `/v1/workspaces/${workspaceId}/drafts/publish`, headers: { ...owner.headers, 'content-type': 'application/json' }, payload: JSON.stringify({ ticketIds: [parent, child] }) });
+    expect(res.statusCode, res.body).toBe(200);
+    // the first call published nothing, so the same ids are still drafts and the ordered call is the one that publishes them
+    const body = res.json() as { results: Array<{ ticketId: string; key: string }> };
+    expect(body.results.map((r) => r.ticketId)).toEqual([parent, child]);
+    const again = await ds.publishFlow(workspaceId, [parent]);
+    expect(again).toMatchObject({ ok: false });
   });
 });
 

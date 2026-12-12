@@ -137,7 +137,7 @@ describe('checkTicketCreated', () => {
           entity: { kind: 'ticket', id: PARENT },
           payload: { typeId: 'story', projectId: PROJECT, parentId: null, title: 'Quarterly filings' },
         }),
-        // The destination field is `to`, NOT `toStateId` (`workflow.ts:137-145`,
+        // The destination field is `to`, NOT `toStateId` (`workflow.ts:138-146`,
         // pre-flight A10 + addendum 1). The transition LOG ENTRY this produces
         // separately and correctly spells `toStateId`; both spellings are real.
         // Spelled `toStateId` here the reducer throws at SETUP and this test
@@ -203,7 +203,7 @@ describe('checkTicketCreated', () => {
   });
 
   /**
-   * The two-layer guard (pre-flight A19, the precedent `transition.ts:11-28`
+   * The two-layer guard (pre-flight A19, the precedent `transition.ts:12-29`
    * set). On the server, ingest's door has already checked the entity kind and
    * parsed the payload against the registered schema before the engine runs —
    * but the fixture suite and Plan 10's offline replica enter at
@@ -518,11 +518,20 @@ describe('checkTicketCreated — which refusal names the event when two are avai
       expect(await checkTicketCreated(created(NEW, 'task', null, PROJECT), ctxWith())).toEqual({ refused: false });
     });
 
-    it('refuses a terminal state, naming it', async () => {
-      expect(await checkTicketCreated(createdWithState('done'), ctxWith())).toEqual({
+    it('29.463 accepts a terminal state (born finished, owner ruling 2026-12-11)', async () => {
+      expect(await checkTicketCreated(createdWithState('done'), ctxWith())).toEqual({ refused: false });
+    });
+
+    it('refuses the universal Backlog as a stateId, naming it', async () => {
+      expect(await checkTicketCreated(createdWithState('backlog'), ctxWith())).toMatchObject({ refused: true, rule: 'workflow.state-not-creatable' });
+    });
+
+    it('refuses a terminal state that the workflow author marked creatable:false, naming it', async () => {
+      const wf: PublishedWorkflowDef = { ...WF, states: [...WF.states, { id: 'shipped', name: 'Shipped', category: 'terminal', creatable: false }], transitions: [...WF.transitions, { from: '*', to: 'shipped', rules: [] }] };
+      expect(await checkTicketCreated(createdWithState('shipped'), buildMemoryContext([wf], [typeDefined(TASK)]))).toEqual({
         refused: true,
         rule: 'workflow.state-not-creatable',
-        reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+        reason: 'Tickets cannot start in "Shipped". Pick another status, or allow it in the workflow\'s settings.',
       });
     });
 
@@ -548,13 +557,67 @@ describe('checkTicketCreated — which refusal names the event when two are avai
         type: 'ticket.created',
         entity: { kind: 'ticket', id: NEW },
         workspaceId: WS,
-        payload: { typeId: 'sub-task', projectId: PROJECT, parentId: null, title: 'x', stateId: 'done' },
+        payload: { typeId: 'sub-task', projectId: PROJECT, parentId: null, title: 'x', stateId: 'archived' },
       });
       expect(await checkTicketCreated(envelope, ctx)).toEqual({
         refused: true,
         rule: 'workflow.state-not-creatable',
-        reason: 'Tickets cannot start in "Done". Pick another status, or allow it in the workflow\'s settings.',
+        reason: 'Tickets cannot start in "Archived". Pick another status, or allow it in the workflow\'s settings.',
       });
+    });
+  });
+
+  /**
+   * 29.463 to 29.466 — born finished (owner ruling 2026-12-11): a ticket may be created in a terminal state. What it must
+   * not do: be a Decision (its finish is the act of deciding), or skip authored rules on the finish from the start.
+   */
+  describe('born finished', () => {
+    const DECISION_TYPE: TicketTypeDef = { id: 'decision', name: 'Decision', icon: 'diamond', rank: 3, workflowId: 'wf-basic', fields: [] };
+    const born = (typeId: string, parentId: string | null = null, stateId = 'done'): EventEnvelope =>
+      makeEnvelope({
+        type: 'ticket.created',
+        entity: { kind: 'ticket', id: NEW },
+        workspaceId: WS,
+        payload: { typeId, projectId: PROJECT, parentId, title: 'born done', stateId },
+      });
+    const finishedParentCtx = (wf: PublishedWorkflowDef = WF) =>
+      buildMemoryContext([wf], [typeDefined(STORY), typeDefined(TASK), typeDefined(DECISION_TYPE), created(PARENT, 'story', null),
+        makeEnvelope({ type: 'ticket.transitioned', entity: { kind: 'ticket', id: PARENT }, payload: { to: 'done' } })]);
+
+    it('29.463 a task is accepted born in Done, at the root and under an open parent', async () => {
+      expect(await checkTicketCreated(born('task'), baseCtx())).toEqual({ refused: false });
+      expect(await checkTicketCreated(born('task', PARENT), baseCtx())).toEqual({ refused: false });
+    });
+
+    it('29.464 a Decision is refused born finished, with its own rule and sentence; control: born open it is accepted', async () => {
+      const ctx = buildMemoryContext([WF], [typeDefined(DECISION_TYPE)]);
+      expect(await checkTicketCreated(born('decision'), ctx)).toEqual({
+        refused: true,
+        rule: 'decision.not-born-finished',
+        reason: 'A decision is finished by deciding, so it cannot be created finished. Create it in an open state, then choose its outcome.',
+      });
+      expect(await checkTicketCreated(born('decision', null, 'doing'), ctx)).toEqual({ refused: false });
+    });
+
+    it('29.465 a finished child under a FINISHED parent is accepted; control: a live child under it is still refused toward the reopen', async () => {
+      expect(await checkTicketCreated(born('task', PARENT), finishedParentCtx())).toEqual({ refused: false });
+      expect(await checkTicketCreated(born('task', PARENT, 'doing'), finishedParentCtx())).toMatchObject({ refused: true, rule: 'hierarchy.parent-terminal' });
+    });
+
+    it('29.465 a finished child keeps every other parent rule: rank and cross-project still refuse', async () => {
+      expect(await checkTicketCreated(born('story', PARENT), finishedParentCtx())).toMatchObject({ refused: true, rule: 'hierarchy.rank' });
+    });
+
+    it('29.466 a finish that carries authored rules from the start cannot be a birth; the sentence names the state; a rule on another edge does not', async () => {
+      const ruled: PublishedWorkflowDef = { ...WF, transitions: [{ from: 'todo', to: 'done', rules: [{ kind: 'require-comment' }] }, { from: '*', to: 'doing', rules: [] }] };
+      const ctx = buildMemoryContext([ruled], [typeDefined(TASK)]);
+      expect(await checkTicketCreated(born('task'), ctx)).toEqual({
+        refused: true,
+        rule: 'workflow.born-finished-has-rules',
+        reason: 'Tickets cannot be created in "Done", because moving a ticket there has rules to follow. Create it in "To do" and move it.',
+      });
+      const elsewhere: PublishedWorkflowDef = { ...WF, transitions: [{ from: 'doing', to: 'done', rules: [{ kind: 'require-comment' }] }, { from: '*', to: 'done', rules: [] }] };
+      expect(await checkTicketCreated(born('task'), buildMemoryContext([elsewhere], [typeDefined(TASK)]))).toEqual({ refused: false });
     });
   });
 });

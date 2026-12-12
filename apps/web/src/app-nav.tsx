@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu.js";
 import { InboxNavLink } from "./inbox-nav-link.js";
+import { DraftsNavLink } from "./drafts-nav-link.js";
 import { useTabletBar } from "./use-tablet-bar.js";
 import { NavBrand } from "./nav-brand.js";
 import { NotesNavLink } from "./notes-nav-link.js";
@@ -27,7 +28,8 @@ import { useWorkspaceLookup } from "./use-workspace-name.js";
  * (`workspaceId` undefined — `/workspaces`, `/inbox`, `/help`, `/account`,
  * `/settings`, `/mcp/*`) only the four ALWAYS items render (Workspaces, Inbox,
  * Help, Account) plus a scope note. With one, the workspace's own served name,
- * My work, Members and Settings join them.
+ * My work, Drafts (drafts T8, with the viewer's own draft count), Members and
+ * Settings join them.
  *
  * ## There is NO Board item, and the `projectId` prop went with it (Round 23,
  * ## owner: "the board on the nav bar doesn't work. lets remove it")
@@ -357,13 +359,11 @@ export function AppNav({ workspaceId }: { workspaceId?: string }) {
         {/* NO Board item (Round 23, owner: "the board on the nav bar doesn't
             work. lets remove it"). See the docblock above for why it could
             never have worked. */}
-        {!noWorkspace ? (
-          <Link
-            href="/my-work"
-            aria-current={currentSection("/my-work")}
-          >
-            <NavPending>My work</NavPending>
-          </Link>
+        {/* My work LEFT this group on 2026-12-11 (owner: "the corner right before Notes"): it is the global `/my-work` (every
+            workspace), so it needs no workspace in scope and lives in the signed-in corner below. */}
+        {/* Drafts T8 (spec §12.2): the viewer's own drafts, beside My work, with their count. */}
+        {!noWorkspace && effectiveWorkspaceId !== undefined ? (
+          <DraftsNavLink workspaceId={effectiveWorkspaceId} current={currentSection(`/w/${effectiveWorkspaceId}/drafts`)} />
         ) : null}
         {!noWorkspace ? (
           <Link
@@ -526,6 +526,12 @@ export function AppNav({ workspaceId }: { workspaceId?: string }) {
               Case 18.182 walks both spellings and the control. */}
           {!hasBottomBar ? (
             <>
+              {/* My work, immediately before Notes (owner, 2026-12-11; spec R3). Signed in is the corner's own gate, so it shows
+                  with or without a workspace. At phone/tablet width the bottom bar carries it (DEFAULT_BAR: Board, My work,
+                  Notes, Inbox) and the stylesheet's tablet arm hides this one too. */}
+              <Link href="/my-work" className="gn-nav__mywork" aria-current={currentSection("/my-work")}>
+                <NavPending>My work</NavPending>
+              </Link>
               <NotesNavLink active={pathname === "/notes" || pathname.startsWith("/notes/")} />
               <InboxNavLink active={pathname === "/inbox"} />
             </>

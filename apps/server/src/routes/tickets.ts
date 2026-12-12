@@ -2,14 +2,15 @@ import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import { ticketKey, type TicketRollup, type TicketState } from '@gisik-nokma/domain';
 import type { Queryable } from '../db/queryable.js';
 import { getTicketStateFromDb } from '../projections/tickets.js';
-import { ticketIsLive } from '../read/live-ticket.js';
+import { ticketIsLive, ticketIsOpenable } from '../read/live-ticket.js';
 import { stateProvenanceFor } from '../read/state-provenance.js';
 import { assignedProvenanceFor } from '../read/assigned-provenance.js';
 import { listTicketAttachments } from '../attachments/attachment-repo.js';
 import { sanitizeFilename } from '../attachments/filename.js';
 import { listTicketComments } from '../read/ticket-comments.js';
 import { canSee } from '../visibility/can-see.js';
-import { targetSight, withholdEvent, withholdLinks } from '../visibility/withhold-link-targets.js';
+import { canOpen } from '../visibility/can-open.js';
+import { targetSight, withholdEvent, withholdState } from '../visibility/withhold-link-targets.js';
 import { rollupFor, type RollupView } from '../visibility/rollup.js';
 import { listVisibleTickets } from '../visibility/visible-tickets.js';
 import { ticketNumber } from '../read/ticket-numbers.js';
@@ -206,7 +207,8 @@ export type AncestorRef =
  * `title` on the visible branch, and its ABSENCE on the restricted branch, are
  * one decision made once (ruling P25 clause 1).
  *
- * The rule applied is `canSee` (`../visibility/can-see.ts:227`), at the call the
+ * The rule applied is `canOpen` (`../visibility/can-open.ts`: `canSee`, or the viewer's own openable draft,
+ * drafts T4), at the call the
  * handler below already makes about the parent — the branch that chooses between
  * these two members IS the rule's answer. So the title travels on exactly the
  * arm where the viewer may read the parent, which is the arm on which a direct
@@ -290,7 +292,10 @@ export type LedgerRow = {
  * ticket's title. The claim is not cut: the event, its id, type, actor, origin,
  * both clocks and seq all go out. Only the other end's id and a contest's cause
  * are withheld, by `visibility/withhold-link-targets.ts`, which the `/events`
- * handler applies to this function's output.
+ * handler applies to this function's output. The same module withholds a flow
+ * cause's ticket and person from a viewer who cannot see that ticket, on
+ * `ticket.transitioned` / `ticket.closed` / `ticket.reopened`
+ * (`withholdFlowCause`, wtg-flow-cause-withhold).
  *
  * Both instants are rendered with `.toISOString()` rather than left to the JSON
  * serializer, for the reason `sync/contests-route.ts` gives at the same spot:
@@ -325,9 +330,11 @@ export function toEventView(row: LedgerRow): LedgerEventView {
  * outsider gets `200 { tickets: [] }`, because "you may not see this" and
  * "there is nothing here" must not be tellable apart on a collection either.
  *
- * ## The visibility decision is `canSee`'s, always
+ * ## The visibility decision is `canOpen`'s on the detail route and the attachments list, and `canSee`'s on every other read here
  *
- * No SQL here re-states who may see what. `canSee` resolves the viewer's
+ * No SQL here re-states who may see what. `canOpen` (drafts T4) is `canSee` or the viewer's own openable
+ * draft (`../visibility/can-open.ts`), so the author reads their draft and its crumbs on the detail route, and
+ * their draft's attachments on the attachments list (drafts T9, G10), and nowhere else in this file. `canSee` resolves the viewer's
  * `EffectiveRole` itself (never a direct `proj_memberships` read, whose
  * project-scope rows survive a revocation by design) and answers `false` alike
  * for an invisible ticket and one with no row. This route adds exactly one
@@ -379,11 +386,14 @@ export function registerTicketRoutes(
       if (ticket === undefined) {
         return reply.code(404).send(NOT_FOUND_BODY);
       }
-      if (!(await canSee(deps.pool, request.currentUserId, ticketId))) {
+      // The author reads their own draft here (drafts G7). The response needs no `draft` member of its own:
+      // `ticketState` is the head state and carries `draft` (T3), and `key` is `null` because a draft has no
+      // numbering row (T2). Everyone else gets the not-found answer an unknown id gets.
+      if (!(await canOpen(deps.pool, request.currentUserId, ticketId))) {
         return reply.code(404).send(NOT_FOUND_BODY);
       }
 
-      // The ticket's own domain state, read AFTER `canSee` said yes and scoped
+      // The ticket's own domain state, read AFTER `canOpen` said yes and scoped
       // to the workspace the path names. `getTicketStateFromDb` is the reader
       // Plan 3 Task 12 shipped for `proj_tickets`; nothing here re-expresses it.
       const state = await getTicketStateFromDb(deps.pool, workspaceId, ticketId);
@@ -433,7 +443,7 @@ export function registerTicketRoutes(
           // A parent_id naming no row. The projection already resolved this
           // ticket as a root; claiming a restricted parent would invent one.
           parent = null;
-        } else if (await canSee(deps.pool, request.currentUserId, ticket.parent_id)) {
+        } else if (await canOpen(deps.pool, request.currentUserId, ticket.parent_id)) {
           // The title is read INSIDE this branch, so the read itself is gated by
           // the answer rather than being filtered afterwards — there is no code
           // path on which a restricted parent's title is in a variable at all.
@@ -519,6 +529,7 @@ export function registerTicketRoutes(
           : {
               totalChildren: rollupView.total,
               terminalChildren: rollupView.terminal,
+              ...(rollupView.notTaken === undefined ? {} : { notTakenChildren: rollupView.notTaken }),
               uncategorizedChildren: rollupView.uncategorized,
               restrictedCount: rollupView.restrictedCount,
             };
@@ -600,19 +611,20 @@ export function registerTicketRoutes(
        * THE GRANDPARENT — the nearest PROPER ancestor whose type carries the
        * epic rank, or `null` when there is none.
        *
-       * ## Why this walks with `canSee` instead of calling `epicAncestors`
+       * ## Why this walks with `canOpen` instead of calling `epicAncestors`
        *
        * `routes/list.ts` groups a whole PAGE by epic with one recursive CTE,
        * and that CTE carries `visibleTicketsWhere` — a SQL visibility
        * expression. **This route may not have one.** Its own docblock is
-       * explicit (`:309-316`): *"The visibility decision is `canSee`'s,
-       * always. No SQL here re-states who may see what."*
+       * explicit (the "visibility decision" section above): the decision is
+       * `canOpen`'s here (`canSee`, or the viewer's own draft, drafts T4), and
+       * *"No SQL here re-states who may see what."*
        *
        * So the walk is the `parent` branch directly above, repeated: **the same
-       * `loadTicketRow` existence test FIRST**, then the same `canSee`, the
+       * `loadTicketRow` existence test FIRST**, then the same `canOpen`, the
        * same `getTicketStateFromDb`, the same soft-delete arm, the same
        * `restricted` shape for an ancestor this viewer may not see. **No
-       * visibility rule is restated** — each hop asks `canSee` the question it
+       * visibility rule is restated** — each hop asks `canOpen` the question it
        * already answers — and the two reads agree by construction because they
        * are the same calls.
        *
@@ -681,7 +693,7 @@ export function registerTicketRoutes(
         if (row === undefined) {
           break;
         }
-        if (!(await canSee(deps.pool, request.currentUserId, cursor))) {
+        if (!(await canOpen(deps.pool, request.currentUserId, cursor))) {
           epic = { kind: 'restricted', id: cursor };
           break;
         }
@@ -707,11 +719,14 @@ export function registerTicketRoutes(
         depth += 1;
       }
 
-      // Spec A §2.4: the folded links are the engine's whole truth; a reader gets
-      // only the targets they can see, and no key at all when none remain (the
+      // Spec A §2.4 and drafts R41: the folded links are the engine's whole truth;
+      // a reader gets only the entries whose OTHER end they can open (`from` for a
+      // draft-side entry, else `targetId`), and no key at all when none remain (the
       // reducer's absent-not-empty shape), so nothing counts a hidden one. The
       // one predicate every door uses (`withhold-link-targets.ts`, typed-links T4b).
-      const servedState: TicketState = await withholdLinks(state, targetSight(deps.pool, request.currentUserId));
+      // A flow close cause naming a Decision this viewer cannot see goes out with
+      // that Decision and its decider nulled (`withholdState`, wtg-flow-cause-withhold).
+      const servedState: TicketState = await withholdState(state, targetSight(deps.pool, request.currentUserId));
 
       return {
         ticket: toTicketView(ticket),
@@ -781,13 +796,18 @@ export function registerTicketRoutes(
    *
    * Same guards, same order, same body: `loadTicketRow` → 404, then `canSee`
    * → 404, and — since the soft-delete change — `ticketIsLive` → 404, which is
-   * the THIRD guard the DETAIL route carries and this pair did not. That is
-   * deliberate rather than convenient — "may this caller see this ticket" is
-   * asked in exactly one place (`../visibility/can-see.ts:227`), and a second,
-   * weaker answer to it is this project's signature failure. The deletion
-   * question is a DIFFERENT one and is asked in its own one place
-   * (`../read/live-ticket.ts`), because folding it into `canSee` would break
-   * that predicate's cross-check and its callers — see `visible-where.ts`.
+   * the THIRD guard the DETAIL route carries and this pair did not. Drafts T9
+   * (G10) made this door's second and third guards `canOpen` (which asks
+   * `canSee` first, then admits the author of a draft) and `ticketIsOpenable`
+   * (`ticketIsLive` without the draft clause); the events door above keeps
+   * `canSee`. That is deliberate rather than convenient — "may this caller see
+   * this ticket" is asked in exactly one place (`../visibility/can-see.ts:298`),
+   * and a second, weaker answer to it is this project's signature failure;
+   * "may this caller open this draft" is likewise one place
+   * (`../visibility/can-open.ts`). The deletion question is a DIFFERENT one and
+   * is asked in its own one place (`../read/live-ticket.ts`), because folding it
+   * into `canSee` would break that predicate's cross-check and its callers — see
+   * `visible-where.ts`.
    *
    * ⚠ **The ORDER of the first two is a copy, not a measurement** — recorded
    * because a reader would otherwise take "in the same order" for a witnessed
@@ -880,26 +900,29 @@ export function registerTicketRoutes(
     async (request, reply) => {
       const { workspaceId, ticketId } = request.params;
       // The same two guards, in the same order, answering the same body.
+      // G10 (drafts spec R56): canOpen, then ticketIsOpenable; the events (:750) and comments (:991) doors keep canSee
+      // and ticketIsLive, a draft's history and comments are closed even to its author.
       if ((await loadTicketRow(deps.pool, workspaceId, ticketId)) === undefined) {
         return reply.code(404).send(NOT_FOUND_BODY);
       }
-      if (!(await canSee(deps.pool, request.currentUserId, ticketId))) {
+      if (!(await canOpen(deps.pool, request.currentUserId, ticketId))) {
         return reply.code(404).send(NOT_FOUND_BODY);
       }
       // …and the THIRD, which the DETAIL route above carries and this pair did
-      // not. `canSee` is the visibility predicate and does not mean "not
-      // deleted" — `read/visible-where.ts` says so in its own words — so until
+      // not. `canOpen` (and the `canSee` it asks first) is the visibility
+      // predicate and does not mean "not deleted" — `read/visible-where.ts` says so in its own words — so until
       // this landed a tombstoned ticket kept serving its file list while the
       // ticket itself answered 404: a ticket absent from every view and
       // reachable at its URL, which is the half-state the detail route's
       // docblock refuses by name.
       //
-      // `ticketIsLive` is `LIVE_TICKET_WHERE` asked at a route, and NOT a
-      // widened `canSee`: folding deletion into the visibility predicate breaks
+      // `ticketIsOpenable` is `LIVE_BASE_WHERE` asked at a route (`ticketIsLive`
+      // without the draft clause: `canOpen` above has already decided who may
+      // open a draft, drafts T9 G10), and NOT a widened `canSee`: folding deletion into the visibility predicate breaks
       // the `canSeeResolved` cross-check AND makes `listVisibleTickets` — whose
       // SELECT has no `proj_tickets` in its FROM — a runtime "missing FROM-clause
       // entry". `read/live-ticket.ts` carries both reasons.
-      if (!(await ticketIsLive(deps.pool, workspaceId, ticketId))) {
+      if (!(await ticketIsOpenable(deps.pool, workspaceId, ticketId))) {
         return reply.code(404).send(NOT_FOUND_BODY);
       }
 

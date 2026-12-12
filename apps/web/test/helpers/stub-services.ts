@@ -220,10 +220,19 @@ export function stubServices(
     // an invented blank and pass.
     getMyWork: unstubbed('getMyWork'),
     getAttention: unstubbed('getAttention'),
+    getFlow: unstubbed('getFlow'),
+    previewDecide: unstubbed('previewDecide'),
+    decide: unstubbed('decide'),
+    publishFlow: unstubbed('publishFlow'),
     // UNSTUBBED, the same rule (Knowledge Graph E Task 3): six zeros would be this helper asserting the workspace is
     // empty — a claim about the world. Home renders a rejection as its own refusal, so a case that never asked for the
     // numbers is unaffected by it.
     getHome: unstubbed('getHome'),
+    // UNSTUBBED, the same rule (WTG Part 4 T4): a page that draws the Timeline or Home's scope summary stubs the read it needs.
+    getTimelineIndex: unstubbed('getTimelineIndex'),
+    getTimelineChunk: unstubbed('getTimelineChunk'),
+    getTimelineTray: unstubbed('getTimelineTray'),
+    getHomeSummary: unstubbed('getHomeSummary'),
     // UNSTUBBED, same rule again (second wave Task 6). The settings screen's
     // whole job is to show what this workspace CHOSE, so a default here would
     // be this helper inventing a choice — `staleDays: 7` with
@@ -231,6 +240,7 @@ export function stubServices(
     // and the case asserting "renders the current values" would pass without
     // the server being asked anything.
     getWorkspaceSettings: unstubbed('getWorkspaceSettings'),
+    getMyDrafts: async () => [],
     getPreferences: async () => EMPTY_PREFERENCES,
     putPreferences: async () => undefined,
     // UNSTUBBED, the settings rule above (my-work-global T3): the global My work page shows

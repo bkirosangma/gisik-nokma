@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventEnvelope } from '../src/envelope.js';
 import type { TicketState } from '../src/entity-state.js';
 import { makeEnvelope } from '../src/testing.js';
+import { ticketCreatedPayload } from '../src/events/ticket-events.js';
 import {
   applyTicketEvent,
   foldTicketToWorkflowVersion,
@@ -285,10 +286,43 @@ describe('applyTicketEvent', () => {
     );
   });
 
-  it('4.61 a terminal stateId throws', () => {
-    expect(messageOf(() => fold([createdWith({ stateId: 'done' })]))).toBe(
-      'applyTicketEvent: workflow "wf-basic" cannot create a ticket in state "done" — the engine must refuse ticket.created before it reaches a projection',
+  it('4.61 a Backlog stateId throws (a terminal one no longer does, 29.462)', () => {
+    expect(messageOf(() => fold([createdWith({ stateId: 'backlog' })]))).toBe(
+      'applyTicketEvent: workflow "wf-basic" cannot create a ticket in state "backlog" — the engine must refuse ticket.created before it reaches a projection',
     );
+  });
+
+  /**
+   * 29.462 — born finished (owner ruling 2026-12-11): exactly the ticket a creation in the initial state plus an
+   * immediate finish would leave, minus the history. Category terminal; no transition log entry; no work period
+   * (`actual` stays null, where a TRANSITION into Done records a zero-length one); `closed` null (the close is a later
+   * act, as for any finished ticket, and a set flag would refuse every move); `reopenedAt` null.
+   */
+  it('29.462 a terminal stateId is born there: category terminal, no transitions, no periods, not closed', () => {
+    const born = fold([createdWith({ stateId: 'done' })]);
+    expect(born.stateId).toBe('done');
+    expect(born.stateCategory).toBe('terminal');
+    expect(born.transitions).toEqual([]);
+    expect(born.periods).toBeUndefined();
+    expect('periods' in born).toBe(false);
+    expect(born.closed).toBeNull();
+    expect(born.reopenedAt).toBeNull();
+  });
+
+  it('29.462 control: the same ticket finished by a TRANSITION records the zero-length period the birth must not', () => {
+    const moved = applyTicketEvent(createdState(), makeEnvelope({ type: 'ticket.transitioned', entity: { kind: 'ticket', id: TICKET }, payload: { to: 'done' }, seq: 2 }), deps);
+    expect(moved.periods).toHaveLength(1);
+  });
+
+  it('29.462 an active birth still opens its period (the suppression is for terminal births only)', () => {
+    expect(fold([createdWith({ stateId: 'doing' })]).periods).toHaveLength(1);
+  });
+
+  it('29.462 a born-finished ticket reopens like any finished ticket: a transition out clears nothing it never had and opens a period', () => {
+    const reopened = applyTicketEvent(fold([createdWith({ stateId: 'done' })]), makeEnvelope({ type: 'ticket.transitioned', entity: { kind: 'ticket', id: TICKET }, payload: { to: 'doing' }, seq: 2 }), deps);
+    expect(reopened.stateCategory).toBe('active');
+    expect(reopened.periods).toHaveLength(1);
+    expect(reopened.periods?.[0]?.end).toBeNull();
   });
 
   it('4.61 a creatable:false stateId throws', () => {
@@ -673,7 +707,7 @@ describe('applyTicketEvent', () => {
 });
 
 describe('TICKET_EVENT_TYPES', () => {
-  it('lists exactly the registered types whose entity kind is a ticket', () => {
+  it('28.009 lists exactly the registered types whose entity kind is a ticket; nineteen members, both draft types among them', () => {
     // MEMBERSHIP, not identity, since the notes series (Plan 1 of 6): the
     // registry's `entityKind` may now name a LIST, and `comment.added` — the one
     // type in this list that has one — declares `['ticket', 'note']` because a
@@ -694,6 +728,10 @@ describe('TICKET_EVENT_TYPES', () => {
     // ticket: a type's workflow binding changes what NEW tickets get, never
     // where an existing one sits.
     expect((TICKET_EVENT_TYPES as readonly string[]).includes('ticket-type.defined')).toBe(false);
+    // TWENTY of the TWENTY-FIVE (wtg2 T5, 2026-10-04, case 29.135: 'ticket.decided' joined the list — it folds
+    // into `outcome` and `passes`).
+    // NINETEEN of the TWENTY-FOUR (drafts T1, 2026-10-03, case 28.009: 'ticket.published' and
+    // 'ticket.discarded' joined the list — both fold into `draft`).
     // SEVENTEEN of the TWENTY-TWO registered against entityKind 'ticket' (typed-links T1, 2026-10-03:
     // 'ticket.link_added' and 'ticket.link_removed' joined the list — both fold into `links`).
     // The earlier arithmetic read FIFTEEN of EIGHTEEN (backlog/closed
@@ -709,7 +747,10 @@ describe('TICKET_EVENT_TYPES', () => {
     // iterates. A pair added to the registry but not to this list would parse at
     // the door and then be skipped by every fold that iterates it — the two would
     // disagree with no error anywhere, which is why the count is asserted at all.
-    expect(TICKET_EVENT_TYPES).toHaveLength(17);
+    expect(TICKET_EVENT_TYPES).toHaveLength(20);
+    for (const type of ['ticket.published', 'ticket.discarded', 'ticket.decided']) {
+      expect((TICKET_EVENT_TYPES as readonly string[]).includes(type), type).toBe(true);
+    }
   });
 });
 
@@ -768,6 +809,30 @@ describe('3.965 ticket.created writes the priority claim — every ticket has on
       clientTime: '2026-08-21T08:00:00.000Z',
       serverTime: '2026-08-21T08:00:00.900Z',
     });
+  });
+});
+
+describe('29.154-29.156 estimate, rework estimate, wait-for-all', () => {
+  const base = { typeId: 'task', projectId: '01J9GPRJ000000000000000000', parentId: null, title: 'T' };
+  it('29.154 ticket.created takes an optional whole-day estimate', () => {
+    expect(ticketCreatedPayload.parse({ ...base, estimate: 7 }).estimate).toBe(7);
+    for (const bad of [0, 366, 2.5, '3', null]) expect(ticketCreatedPayload.safeParse({ ...base, estimate: bad }).success, String(bad)).toBe(false);
+    expect('estimate' in ticketCreatedPayload.parse(base)).toBe(false); // control: absent stays absent
+  });
+  it('29.155 the creation fold writes the estimate claim, or no key', () => {
+    const state = fold([createdWith({ estimate: 4 })]);
+    expect(state.fields.estimate).toEqual({ value: 4, actorId: createdWith({}).actorId, clientTime: createdWith({}).clientTime, serverTime: createdWith({}).serverTime });
+    expect(Object.keys(createdState().fields).sort()).toEqual(['priority', 'title']); // control
+  });
+  it('29.156 field_set folds the three claims: set, replace, clear', () => {
+    const set = (fieldId: string, value: unknown) => makeEnvelope({ type: 'ticket.field_set', entity: { kind: 'ticket', id: TICKET }, payload: { fieldId, value }, actorId: 'user-anselma' });
+    let state = fold([createdWith({}), set('estimate', 3), set('reworkEstimate', 2), set('waitForAll', true), set('estimate', 5)]);
+    expect(state.fields.estimate?.value).toBe(5);
+    expect(state.fields.reworkEstimate?.value).toBe(2);
+    expect(state.fields.waitForAll).toMatchObject({ value: true, actorId: 'user-anselma' });
+    state = applyTicketEvent(state, set('waitForAll', null), deps);
+    expect(state.fields.waitForAll?.value).toBeNull(); // a clearing CLAIM, not a deleted key
+    expect(state.fields.priority?.value).toBe('P2'); // control
   });
 });
 

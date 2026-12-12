@@ -5,6 +5,10 @@
 export * from './engine.js';
 export { evaluateEvent } from './evaluate.js';
 export { REFUSAL_RULES } from './refusal-rules.js';
+export { DRAFT_NOT_ALLOWED_RULE } from './checks/drafts.js';
+export { DRAFT_LINK_BETWEEN_DRAFTS_REASON, DRAFT_LINK_FORM_RULE } from './checks/links.js';
+// wtg2 T8: the forgery guard and the flow's synthetic edge (spec AP-2, PS-11).
+export { flowCauseForgery, flowExemptEdge } from './checks/flow-cause.js';
 /**
  * **The refusal VOCABULARY — the exact plain-language words this engine refuses
  * with.** Added because its absence was a measured defect, not a tidiness item.
@@ -56,16 +60,22 @@ export { REFUSAL_RULES } from './refusal-rules.js';
  */
 export {
   REFUSALS,
+  bornFinishedRulesRefusal,
   builtinRankRefusal,
   deepestRankParentRefusal,
   fieldKindRefusal,
+  labelDuplicateRefusal,
   parentTerminalRefusal,
   rankRefusal,
   reboundSameWorkflowRefusal,
   reboundUnknownStateRefusal,
   reboundUnknownWorkflowRefusal,
+  sameOutcomeRefusal,
+  staleFromRefusal,
+  unknownOutcomeRefusal,
   workflowStateNotCreatableRefusal,
 } from './checks/refusals.js';
+export { branchesOf, checkTicketDecided, decisionOutcomeRequired, outcomeLabels } from './checks/decision.js';
 export { evaluateWorkflowDefined } from './workflow-defined.js';
 export { evaluateTicketTransitioned } from './transition.js';
 // `ContestLookup` needs no line of its own: it is declared in `engine.ts`,

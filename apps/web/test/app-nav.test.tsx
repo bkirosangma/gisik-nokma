@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync } from 'node:fs';
@@ -207,7 +207,7 @@ describe('AppNav — the mounts, not the components', () => {
    * no workspace in scope, which is the one conditional in this file — makes the
    * whole nav a measured surface rather than only the line this round added.
    */
-  it('11.171 carries Workspaces always and My work only inside a workspace', async () => {
+  it('11.171 carries Workspaces and My work always, with or without a workspace in scope', async () => {
     currentPath = '/workspaces';
     const { rerender } = render(
       <Providers services={NO_NAV_SERVICES}>
@@ -215,8 +215,8 @@ describe('AppNav — the mounts, not the components', () => {
       </Providers>,
     );
     expect(screen.getByRole('link', { name: 'Workspaces' })).toHaveAttribute('href', '/workspaces');
-    // Absent, not empty: no workspace is in scope, so there is nowhere for it to go.
-    expect(screen.queryByRole('link', { name: 'My work' })).not.toBeInTheDocument();
+    // My work is the global `/my-work` (owner, 2026-12-11), so it is offered with no workspace in scope too.
+    expect(screen.getByRole('link', { name: 'My work' })).toHaveAttribute('href', '/my-work');
 
     currentPath = '/w/ws_1/my-work';
     rerender(
@@ -263,7 +263,7 @@ describe('AppNav — the mounts, not the components', () => {
       // so `getAllByRole('link')` cannot see them by design. Their reachability
       // is asserted where it now lives — the account-menu block below.
       // 27.620: the brand is a link to Home since spec E
-      expect(hrefs).toEqual(['/', '/workspaces', '/notes', '/inbox']);
+      expect(hrefs).toEqual(['/', '/workspaces', '/my-work', '/notes', '/inbox']);
     });
 
     it('WITH a workspace, no project: the served name, My work and Members join, Board does not', async () => {
@@ -280,7 +280,8 @@ describe('AppNav — the mounts, not the components', () => {
         '/',
         '/workspaces',
         '/w/ws_1',
-        '/my-work',
+        // Drafts T8 (spec §12.2): the viewer's own drafts (My work left this group for the corner, 2026-12-11).
+        '/w/ws_1/drafts',
         '/w/ws_1/members',
         '/settings?workspaceId=ws_1',
         // `/help` and `/account` moved into `AccountMenu` (Round 24) and are
@@ -288,6 +289,8 @@ describe('AppNav — the mounts, not the components', () => {
         // `/notes` joined in Plan 5 of the notes series, immediately LEFT of
         // `/inbox` in the nav's corner (spec §9.1) — this case reddened by name
         // when it landed, which is the tripwire working.
+        // My work sits in the corner immediately LEFT of Notes (owner, 2026-12-11).
+        '/my-work',
         '/notes',
         '/inbox',
       ]);
@@ -341,11 +344,14 @@ describe('AppNav — the mounts, not the components', () => {
         '/workspaces',
         '/w/ws_1',
         '/w/ws_1/p/p_beta',
-        '/my-work',
+        // Drafts T8 (spec §12.2): the viewer's own drafts (My work left this group for the corner, 2026-12-11).
+        '/w/ws_1/drafts',
         '/w/ws_1/members',
         '/settings?workspaceId=ws_1',
         // `/notes` joined in Plan 5 of the notes series, immediately LEFT of
         // `/inbox` (spec §9.1).
+        // My work sits in the corner immediately LEFT of Notes (owner, 2026-12-11).
+        '/my-work',
         '/notes',
         '/inbox',
       ]);
@@ -365,7 +371,8 @@ describe('AppNav — the mounts, not the components', () => {
         '/',
         '/workspaces',
         '/w/ws_1',
-        '/my-work',
+        // Drafts T8 (spec §12.2): the viewer's own drafts (My work left this group for the corner, 2026-12-11).
+        '/w/ws_1/drafts',
         '/w/ws_1/members',
         '/settings?workspaceId=ws_1',
         // `/help` and `/account` moved into `AccountMenu` (Round 24) and are
@@ -373,6 +380,8 @@ describe('AppNav — the mounts, not the components', () => {
         // `/notes` joined in Plan 5 of the notes series, immediately LEFT of
         // `/inbox` in the nav's corner (spec §9.1) — this case reddened by name
         // when it landed, which is the tripwire working.
+        // My work sits in the corner immediately LEFT of Notes (owner, 2026-12-11).
+        '/my-work',
         '/notes',
         '/inbox',
       ]);
@@ -381,6 +390,31 @@ describe('AppNav — the mounts, not the components', () => {
       expect(hrefs).not.toContain('/w/ws_1/p/p_1');
       expect(screen.queryByRole('link', { name: 'Board' })).toBeNull();
     });
+  });
+});
+
+/**
+ * 11.250 / 11.251 — My work moved from the left group into the corner, immediately before Notes (owner, 2026-12-11; spec R3).
+ * It is the global `/my-work`, so it is shown whenever signed in, with or without a workspace. At phone/tablet width the bottom
+ * bar carries it beside Notes (its default is Board, My work, Notes, Inbox) and the corner draws none.
+ */
+describe('11.250 My work sits in the corner right before Notes, not in the left group', () => {
+  it('11.250 with a workspace AND with none: the corner reads My work, Notes, Inbox; the left link group holds no My work (kills: nav link still in the left group)', async () => {
+    for (const services of [workspacesOf([workspace({ id: 'ws_1', name: 'Convenience Corner' })]), NO_NAV_SERVICES]) {
+      cleanup();
+      currentPath = '/workspaces';
+      const { container } = render(
+        <Providers services={services}>
+          <AppNav {...(services === NO_NAV_SERVICES ? {} : { workspaceId: 'ws_1' })} />
+        </Providers>,
+      );
+      await screen.findByRole('link', { name: 'Notes' });
+      const corner = container.querySelector('.gn-nav__corner') as HTMLElement;
+      expect(within(corner).getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)).toEqual(['My work', 'Notes', 'Inbox']);
+      expect(within(corner).getByRole('link', { name: 'My work' })).toHaveAttribute('href', '/my-work');
+      const group = container.querySelector('.gn-nav__links') as HTMLElement;
+      expect(within(group).queryByRole('link', { name: 'My work' })).toBeNull();
+    }
   });
 });
 
@@ -621,7 +655,8 @@ describe('13.391 the nav is contextual', () => {
     // merely slow.
     expect(await screen.findByText(/No workspace selected/)).toBeInTheDocument();
     expect(screen.queryByText('Convenience Corner')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'My work' })).toBeNull();
+    // My work is the GLOBAL page and left the workspace-scoped group for the corner (owner, 2026-12-11): it stays offered with no workspace in scope.
+    expect(screen.getByRole('link', { name: 'My work' })).toHaveAttribute('href', '/my-work');
   });
 
   /**
@@ -648,7 +683,8 @@ describe('13.391 the nav is contextual', () => {
     // The inbox link is the settled-render witness: it proves the bar painted,
     // so "no My work" below is a decision and not a snapshot taken too early.
     expect(await screen.findByRole('link', { name: 'Inbox' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'My work' })).toBeNull();
+    // My work is the GLOBAL page and left the workspace-scoped group for the corner (owner, 2026-12-11): it stays offered with no workspace in scope.
+    expect(screen.getByRole('link', { name: 'My work' })).toHaveAttribute('href', '/my-work');
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
@@ -730,7 +766,8 @@ describe('13.391 the nav is contextual', () => {
       </Providers>,
     );
     expect(screen.queryByRole('link', { name: 'Convenience Corner' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'My work' })).toBeNull();
+    // My work is the GLOBAL page and left the workspace-scoped group for the corner (owner, 2026-12-11): it stays offered with no workspace in scope.
+    expect(screen.getByRole('link', { name: 'My work' })).toHaveAttribute('href', '/my-work');
   });
 
   /**
@@ -1181,6 +1218,7 @@ describe('13.392 every nav target resolves to a real page.tsx', () => {
     // this table, so a stale row here would fail as "nav does not render it"
     // rather than sitting unnoticed.
     ['/my-work', 'app/my-work/page.tsx'],
+    ['/w/ws_1/drafts', 'app/w/[workspaceId]/drafts/page.tsx'],
     ['/notes', 'app/notes/page.tsx'],
     ['/inbox', 'app/inbox/page.tsx'],
     ['/w/ws_1/members', 'app/w/[workspaceId]/members/page.tsx'],

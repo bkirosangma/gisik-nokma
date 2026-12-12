@@ -9,7 +9,7 @@ import { HOME_NUMBERS } from './home-copy.js';
  * from the workspace, so no ticket is ever clear, and the manual promises that items further out are counted in the note.
  * "None to light up." is only a true zero.
  */
-export function highlightNote(a: { key: HomeNumberKey; total: number; lit: number; further: number; dueSoonDays: number }): { text: string; further: number } {
+export function highlightNote(a: { key: HomeNumberKey; total: number; lit: number; further: number; dueSoonDays: number | null }): { text: string; further: number } {
   const spec = HOME_NUMBERS.find((n) => n.key === a.key);
   if (spec === undefined || a.total === 0) return { text: '', further: 0 };
   if (a.lit === 0) {

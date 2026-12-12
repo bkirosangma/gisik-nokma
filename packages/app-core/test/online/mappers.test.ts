@@ -484,10 +484,31 @@ describe('3.37 mapBoardView — a pure regrouping of the flat columns, plus the 
       ],
     } as unknown as BoardResponse;
     expect(() => mapBoardView(withUnknownCause)).toThrow(
-      /stateProvenance\.cause\.kind: expected reopened-for-child \(got reopened-by-decree\)/,
+      /stateProvenance\.cause\.kind: expected reopened-for-child, led-to, reopened-by-flow, branch-not-taken \(got reopened-by-decree\)/,
     );
     // Control: `null` is the wire's own value for "no cause" and still passes.
     expect(mapBoardView(body).groups[0]?.columns[0]?.cards[0]?.cause).toBeNull();
+  });
+
+  it('29.207 maps the three flow kinds to { kind } only; reopened-for-child keeps its child; reopened-by-decree still throws', () => {
+    const withCause = (cause: unknown) =>
+      ({
+        ...body,
+        columns: [
+          {
+            ...body.columns[0],
+            cards: [{ ...serverBoardCard(), stateProvenance: { ...serverBoardCard().stateProvenance, cause } }],
+          },
+        ],
+      }) as unknown as BoardResponse;
+    const mapped = (cause: unknown) => mapBoardView(withCause(cause)).groups[0]?.columns[0]?.cards[0]?.cause;
+    // The server serves a flow cause as its kind (`servedCause`); a stray id on the wire is dropped, never carried.
+    expect(mapped({ kind: 'led-to' })).toEqual({ kind: 'led-to' });
+    expect(mapped({ kind: 'reopened-by-flow' })).toEqual({ kind: 'reopened-by-flow' });
+    expect(mapped({ kind: 'branch-not-taken', decisionTicketId: 'dec_1' })).toEqual({ kind: 'branch-not-taken' });
+    // Control: the old kind still carries its child, and an unknown kind still refuses.
+    expect(mapped({ kind: 'reopened-for-child', childTicketId: 'child_1' })).toEqual({ kind: 'reopened-for-child', childTicketId: 'child_1' });
+    expect(() => mapped({ kind: 'reopened-by-decree' })).toThrow(/got reopened-by-decree/);
   });
 
   it('3.43 REFUSES a card whose required nullable fields are ABSENT, not merely null', () => {
@@ -618,6 +639,14 @@ describe('3.37 mapBoardView — a pure regrouping of the flat columns, plus the 
 });
 
 describe('3.37 mapHistory and mapWorkflowDef — the two shapes that already agree', () => {
+  it('29.373 mapHistory carries causeTicket as {key}, null and absent', () => {
+    const wire = (id: string, extra: Record<string, unknown>) => ({ id, type: 'ticket.closed', version: 1, payload: {}, actorId: ANSELMA, origin: 'web', clientTime: 'c', serverTime: 's', seq: 1, ...extra });
+    const [keyed, withheld, bare] = mapHistory({ ticketId: 't', events: [wire('e1', { causeTicket: { key: 'GN-1' } }), wire('e2', { causeTicket: null }), wire('e3', {})] });
+    expect(keyed?.causeTicket).toEqual({ key: 'GN-1' });
+    expect(withheld?.causeTicket).toBeNull();
+    expect(bare).not.toHaveProperty('causeTicket');
+  });
+
   it('validates every history event rather than casting the array', () => {
     const events = mapHistory({
       ticketId: 't',
@@ -1833,6 +1862,14 @@ describe('3.42 getTickets and getTicket map, and the withheld case is withheld',
     };
   }
 
+  it('29.374 mapListPage carries the card notTaken mark and mapRollup carries notTakenChildren; absent stays absent', () => {
+    const page = (card: ListCard): ListResponse => ({ workspaceId: '01J9GWS0000000000000000000', projectId: 'p', groupBy: 'flat', groups: [{ key: 'all', label: 'All', cards: [card] }], nextCursor: null });
+    expect(mapListPage(page(serverListCard({ ticketId: 't1', notTaken: true }))).rows[0]?.notTaken).toBe(true);
+    expect(mapListPage(page(serverListCard({ ticketId: 't2' }))).rows[0]).not.toHaveProperty('notTaken');
+    expect(mapRollup({ totalChildren: 8, terminalChildren: 4, notTakenChildren: 1, uncategorizedChildren: 0, restrictedCount: 0 })).toEqual({ totalChildren: 8, terminalChildren: 4, notTakenChildren: 1, restrictedCount: 0 });
+    expect(mapRollup({ totalChildren: 8, terminalChildren: 5, uncategorizedChildren: 0, restrictedCount: 0 })).not.toHaveProperty('notTakenChildren');
+  });
+
   it('maps a list body into rows carrying all five formerly-absent facts', () => {
     const body: ListResponse = {
       workspaceId: '01J9GWS0000000000000000000',
@@ -2006,6 +2043,31 @@ describe('3.42 getTickets and getTicket map, and the withheld case is withheld',
         ticketReadBody({ kind: 'ticket', id: 'parent-1', title: 'The epic' }, null, null, null, 42),
       ),
     ).toThrow(MappingError);
+  });
+
+  it('29.358 mapTicketRead carries a Decision outcome and passes onto TicketState; absent when absent', () => {
+    const passes = [
+      {
+        pass: 1,
+        outcome: 'Yes',
+        by: 'u',
+        at: '2026-10-03T09:00:00.000Z',
+        revisions: [{ from: null, to: 'Yes', by: 'v', at: '2026-10-03T09:05:00.000Z' }],
+      },
+    ];
+    const body = ticketReadBody({ kind: 'ticket', id: 'parent-1', title: 'The epic' });
+    const wire = body['ticketState'] as Record<string, unknown>;
+    const mapped = mapTicketRead({ ...body, ticketState: { ...wire, outcome: 'Yes', passes } }).ticket;
+    expect(mapped.outcome).toBe('Yes');
+    expect(mapped.passes).toEqual(passes);
+    // control: a ticket never decided maps to a state with neither key (the wire omits both)
+    expect(['outcome', 'passes'].filter((k) => k in mapTicketRead(body).ticket)).toEqual([]);
+    // a cleared outcome sent as null is absent too; the pass record stays
+    const cleared = mapTicketRead({ ...body, ticketState: { ...wire, outcome: null, passes } }).ticket;
+    expect('outcome' in cleared).toBe(false);
+    expect(cleared.passes).toEqual(passes);
+    // the VALUE is policed: a numeric pass is refused, not cast
+    expect(() => mapTicketRead({ ...body, ticketState: { ...wire, passes: [{ ...passes[0], pass: '1' }] } })).toThrow(MappingError);
   });
 
   it('13.703 refuses a wire rank that is not a rank key, rather than passing it through', () => {
@@ -2800,6 +2862,57 @@ describe('3.42 getTickets and getTicket map, and the withheld case is withheld',
       ],
     };
     expect(mapTicketLinks(two)).toEqual(two.links);
+  });
+  it('29.126 mapTicketState and mapTicketLinks carry a leads_to label and write no label key when there is none; a non-string label is refused by its path', () => {
+    const X = '01J9GTKX000000000000000000';
+    const Y = '01J9GTKY000000000000000000';
+    const stateWith = (links: unknown) => {
+      const body = ticketReadBody({ kind: 'ticket', id: 'parent-1', title: 'The epic' });
+      (body['ticketState'] as Record<string, unknown>)['links'] = links;
+      return mapTicketRead(body).ticket;
+    };
+    const st = stateWith([{ kind: 'leads_to', targetId: X, label: 'Yes' }, { kind: 'blocks', targetId: Y }]);
+    expect(st.links).toEqual([{ kind: 'leads_to', targetId: X, label: 'Yes' }, { kind: 'blocks', targetId: Y }]);
+    expect(Object.keys(st.links![1]!).sort()).toEqual(['kind', 'targetId']); // control: no `label` key at all
+    expect(() => stateWith([{ kind: 'leads_to', targetId: X, label: 7 }])).toThrow(/ticket\.ticketState\.links\[0\]\.label/);
+    const views = mapTicketLinks({ links: [
+      { kind: 'leads_to', direction: 'out', ticket: { id: X, projectId: 'p1', key: 'GN-1', title: 't', stateCategory: 'active' }, label: 'Yes' },
+      { kind: 'blocks', direction: 'in', ticket: { id: Y, projectId: 'p1', key: 'GN-2', title: 'u', stateCategory: 'active' } },
+    ] });
+    expect(views[0]!.label).toBe('Yes');
+    expect('label' in views[1]!).toBe(false); // control
+    expect(() => mapTicketLinks({ links: [
+      { kind: 'leads_to', direction: 'out', ticket: { id: X, projectId: 'p1', key: 'GN-1', title: 't', stateCategory: 'active' }, label: null },
+    ] })).toThrow(/links\.links\[0\]\.label/);
+  });
+
+  it("28.196 mapHistory carries linkDirection 'in' and 'out', keeps an absent one absent, and refuses any other value by its path", () => {
+    const historyEvent = (extra: Record<string, unknown>) =>
+      mapHistory({
+        ticketId: 't',
+        events: [
+          { id: 'e1', type: 'ticket.link_added', version: 1, payload: { kind: 'blocks', targetId: null, from: null }, actorId: ANSELMA, origin: 'web', clientTime: 'c', serverTime: 's', seq: 1, ...extra },
+        ],
+      })[0]!;
+    expect(historyEvent({ linkDirection: 'in' }).linkDirection).toBe('in');
+    expect(historyEvent({ linkDirection: 'out' }).linkDirection).toBe('out');
+    expect('linkDirection' in historyEvent({})).toBe(false); // an older server: absent, and the copy reads it out
+    expect(() => historyEvent({ linkDirection: 'sideways' })).toThrow(MappingError);
+    expect(() => historyEvent({ linkDirection: 'sideways' })).toThrow(/history\.events\[0\]\.linkDirection: expected one of out\/in/);
+  });
+
+  it('28.126 mapTicketState carries a draft-side link\'s from and leaves the key off a plain one', () => {
+    const body = ticketReadBody({ kind: 'ticket', id: 'parent-1', title: 'The epic' });
+    (body['ticketState'] as Record<string, unknown>)['links'] = [
+      { kind: 'blocks', targetId: 'draft-1', from: 'src-1' },
+      { kind: 'relates', targetId: 'other-1' },
+    ];
+    const links = mapTicketRead(body).ticket.links;
+    expect(links).toEqual([
+      { kind: 'blocks', targetId: 'draft-1', from: 'src-1' },
+      { kind: 'relates', targetId: 'other-1' },
+    ]);
+    expect(links?.[1]).not.toHaveProperty('from');
   });
 });
 

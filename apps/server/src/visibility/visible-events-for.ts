@@ -8,7 +8,7 @@ import type { Queryable } from '../db/queryable.js';
 import { rowToEnvelope, type EventRow } from '../ledger/event-store.js';
 import { resolveEffectiveRole } from '../permissions/effective-role.js';
 import { canReadNote, loadNoteForVisibility, noteArmReach } from './can-read-note.js';
-import { canSee } from './can-see.js';
+import { canOpen, noteEventVisibleTo, ticketAccess } from './can-open.js';
 import { targetSight, withholdEvent } from './withhold-link-targets.js';
 import {
   grantNoticeFor,
@@ -299,8 +299,9 @@ function audienceClassOf(kind: EntityKind): AudienceClass {
       //
       // ## Why `'note'` is a class rather than `'ticket'` with a note arm
       //
-      // The ticket branch asks `canSee(db, userId, env.entity.id)` — a question
-      // about `proj_visibility`, keyed by ticket. A note has no row there, so
+      // The ticket branch asks `canOpen(db, userId, env.entity.id)` (`canSee`, or
+      // the reader's own draft, drafts G2) — a question about `proj_visibility`
+      // and `proj_tickets`, keyed by ticket. A note has no row there, so
       // `canSee` answers false for every note and for every reader: the author's
       // own copy of their own note disappears along with everyone else's. The
       // two audience questions are genuinely different functions over different
@@ -348,7 +349,7 @@ function isRevocationOf(row: EventRow, userId: string): boolean {
  */
 type LostScope = 'workspace' | { projectId: string };
 
-/** Every ticket in the lost scope this user cannot see now. */
+/** Every ticket in the lost scope this user cannot see now (their own draft: cannot open now, R18). */
 async function nowInvisibleTicketsInScope(
   db: Queryable,
   userId: string,
@@ -357,18 +358,23 @@ async function nowInvisibleTicketsInScope(
 ): Promise<string[]> {
   const result =
     scope === 'workspace'
-      ? await db.query<{ ticket_id: string }>(
-          'SELECT ticket_id FROM proj_visibility WHERE workspace_id = $1 ORDER BY ticket_id',
+      ? await db.query<{ ticket_id: string; draft_author_id: string | null }>(
+          'SELECT ticket_id, draft_author_id FROM proj_visibility WHERE workspace_id = $1 ORDER BY ticket_id',
           [workspaceId],
         )
-      : await db.query<{ ticket_id: string }>(
-          `SELECT ticket_id FROM proj_visibility
+      : await db.query<{ ticket_id: string; draft_author_id: string | null }>(
+          `SELECT ticket_id, draft_author_id FROM proj_visibility
            WHERE workspace_id = $1 AND project_id = $2 ORDER BY ticket_id`,
           [workspaceId, scope.projectId],
         );
   const out: string[] = [];
   for (const row of result.rows) {
-    if (!(await canSee(db, userId, row.ticket_id))) {
+    // Another person's draft is "an id for an entity the recipient stands in no relationship to" (the
+    // docblock at the head of this file bans exactly that): never named (drafts T3, C4).
+    if (row.draft_author_id !== null && row.draft_author_id !== userId) continue;
+    // `ticketAccess`, not `canSee`: the recipient's OWN draft is `none` only when they can no longer open it
+    // (R18), and only then does their device drop it. Another person's draft was skipped above.
+    if ((await ticketAccess(db, userId, row.ticket_id)) === 'none') {
       out.push(row.ticket_id);
     }
   }
@@ -506,7 +512,11 @@ export async function* visibleEventsFor(
     const env = rowToEnvelope(row);
     switch (audienceClassOf(env.entity.kind)) {
       case 'ticket': {
-        if (await canSee(db, userId, env.entity.id)) {
+        // `canOpen` (drafts G2): the author's own devices receive their draft's events (R20); no other reader
+        // does. A draft event that is a grant trigger (`ticket.assigned`, `ticket.reparented`) names nothing:
+        // `grantNoticeFor` asks `canSee` of every candidate, the trigger ticket included, which is false for a
+        // draft, so no `reach-granted` is ever built from one (case 28.073).
+        if (await canOpen(db, userId, env.entity.id)) {
           // CLOSURE 5, THE GRANT HALF (ruling P37). An event that can change
           // this ticket's resolved audience, reaching a reader who may see it
           // NOW, hands back the pre-cursor history their cursor ran past while
@@ -545,14 +555,21 @@ export async function* visibleEventsFor(
             // The candidate set is every ticket this notice would name —
             // including the trigger ticket itself, which is why `dependents`
             // starts with it rather than using `tickets` alone. `notesAttachedTo`
-            // then keeps only `inherit`-scoped, non-deleted notes, and
-            // `noteGrantNoticeFor` decides which of those this reader may
-            // actually read.
+            // then keeps only `inherit`-scoped, non-deleted notes (a
+            // `ticket.published` adds the trigger ticket's notes of EVERY scope,
+            // drafts T9 R66), and `noteGrantNoticeFor` decides which of those
+            // this reader may actually read.
             //
-            // **That second question is redundant on THIS path and is kept
-            // anyway, which is worth stating rather than leaving to be
-            // re-derived.** Every id in `dependents` came either from the
-            // trigger ticket — already `canSee`-admitted by the `if` above — or
+            // **That second question is redundant on THIS path for the
+            // `inherit` candidates and is kept anyway, which is worth stating
+            // rather than leaving to be re-derived.** (For the any-scope notes a
+            // publish adds it is load-bearing: a `workspace`, `project` or
+            // `explicit` note is not readable by definition of the ticket's
+            // audience; 28.194 names an explicit note to the owner and not to
+            // the admin.) Every id in `dependents` came either from the
+            // trigger ticket — already admitted by the `if` above (`canOpen`:
+            // `canSee`, or the reader's own draft, whose notes are asked
+            // below like any other) — or
             // from `grantNoticeFor`, which `canSee`s each candidate itself. And
             // an `inherit` note attached to a ticket the reader may see is
             // readable BY DEFINITION of `canReadNote`'s `inherit` arm, which
@@ -573,7 +590,12 @@ export async function* visibleEventsFor(
             // workspace: `audienceDependents` carries no workspace predicate
             // (its own docblock records this, owner unassigned).
             const dependents = [env.entity.id, ...tickets.map((t) => t.id)];
-            const noteIds = await notesAttachedTo(db, dependents);
+            // A publish also names the notes linked to the draft, whatever their scope (drafts R66): the withheld
+            // `note.attached` sits on the stream of a `workspace`, `project` or `explicit` note as well.
+            const inheritNotes = await notesAttachedTo(db, dependents);
+            const draftNotes =
+              env.type === 'ticket.published' ? await notesAttachedTo(db, [env.entity.id], { anyScope: true }) : [];
+            const noteIds = [...new Set([...inheritNotes, ...draftNotes])];
             const notes =
               noteIds.length === 0
                 ? []
@@ -722,12 +744,16 @@ export async function* visibleEventsFor(
         // included, because a comment filed against a note is filed against the
         // note (`NOTE_EVENT_TYPES` names it for exactly this reason) and so
         // follows the note's audience rather than any ticket's. Routing note
-        // comments through the ticket branch would ask `canSee` about a note id
+        // comments through the ticket branch would ask `canOpen` about a note id
         // and withhold them from everybody, the author included.
         const loaded = await loadNoteForVisibility(db, env.entity.id);
         if (loaded === null) break;
         const armReach = await noteArmReach(db, userId, loaded.attachedVisibilities);
         if (!canReadNote(eff, userId, loaded.note, loaded.attachedVisibilities, armReach)) break;
+        // A `note.attached` / `note.detached` naming another person's draft goes to the author alone (drafts R66);
+        // one naming an erased draft goes to nobody (planner ruling 2026-10-04, follow-up). Withheld before the grant half
+        // below: attaching to a draft widens nobody's reach.
+        if (!(await noteEventVisibleTo(db, userId, env))) break;
         // The grant half, one entity kind over from the ticket branch above and
         // under the same ruling: a note event that can change this note's
         // resolved audience, reaching a reader who may read it NOW, hands back

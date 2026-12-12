@@ -233,10 +233,20 @@ export type ClaimProvenance = {
   actorName: string | null;
   clientTime: string;
   serverTime: string;
+  /**
+   * Which event made a STATE claim: a creation ('created') or a transition ('moved'). Only the state claim fills it; the
+   * board card's line reads it ("Created in Done by …"). Absent (an older server or snapshot) means 'moved'.
+   */
+  via?: 'created' | 'moved';
 };
 
-/** Owner decision: a reopen carries its cause; boards render it, never an anonymous flip. */
-export type TransitionCause = { kind: 'reopened-for-child'; childTicketId: string };
+/**
+ * Owner decision: a reopen carries its cause; boards render it, never an anonymous flip. The flow kinds (wtg2 T8) arrive
+ * as their kind only (the server and the replica serve `viewerSafeCause`), and the board draws no chip for them yet.
+ */
+export type TransitionCause =
+  | { kind: 'reopened-for-child'; childTicketId: string }
+  | { kind: 'led-to' | 'reopened-by-flow' | 'branch-not-taken' };
 
 /**
  * Derived child progress as shown to a viewer (prompt-pinned spelling).
@@ -245,7 +255,10 @@ export type TransitionCause = { kind: 'reopened-for-child'; childTicketId: strin
  */
 export type RollupToViewer = {
   totalChildren: number;
+  /** Done children: terminal and not closed Not taken (wtg2 T17). */
   terminalChildren: number;
+  /** wtg2 T17 (Q1): terminal children closed Not taken, counted APART from `terminalChildren`; ABSENT when 0. */
+  notTakenChildren?: number;
   restrictedCount: number;
 };
 
@@ -547,7 +560,19 @@ export type ListRow = {
    * after them by `ticketId`, so the distinction is the whole sort.
    */
   rank: string | null;
+  /** wtg2 T17 (Q1): closed "Not taken" by the flow; ABSENT otherwise. Optional (unlike `closed`) so no legacy literal changes; read by `countRows` and `toTicketDatesInput` (the web Timeline's mark, 29.440). */
+  notTaken?: true;
+  /**
+   * The paper pin's counts (Workflow and Timeline graphs, TG-11 and TV-10): the notes THIS viewer may read in the ticket's
+   * workspace that are attached to it, and the attachments it owns there. OPTIONAL, unlike most fields above, and on purpose:
+   * `undefined` means "this producer does not know" (the offline replica holds no attachments, so it leaves the field off rather
+   * than claim zero), and `{ notes: 0, attachments: 0 }` means "known: none". The server always sends it (case 29.113).
+   */
+  pin?: TicketPin;
 };
+
+/** How many notes and attachments a ticket has, as the viewer is allowed to count them (TG-11). */
+export type TicketPin = { notes: number; attachments: number };
 
 export type TicketListView = { projectId: string; rows: ListRow[] };
 
@@ -753,6 +778,12 @@ export type TicketRead = {
    * unchanged.
    */
   epic: ParentRef;
+  /**
+   * Drafts plan, Task 8: `true` exactly when the ticket is an unpublished draft the reader may open (its author).
+   * Mapped from `ticketState.draft` (`mapTicketRead`), never read from a second wire field. Absent for every
+   * other ticket, so a published ticket's read is byte-identical to what it was.
+   */
+  draft?: true;
 };
 
 /** Plan 3's history event: the ledger filtered, both clocks, no summarising. */
@@ -772,6 +803,19 @@ export type TicketHistoryEvent = {
    * when this event was not labelled (any other type, or an older server).
    */
   linkTarget?: { key: string | null } | null;
+  /**
+   * Flow-caused events only (wtg2 T17's History route): the key of the ticket the cause names (the finished source, or
+   * the Decision), `null` when the server withheld a ticket this viewer cannot see (and nulled the cause's ids), absent
+   * for an event with no flow cause, an older server, or the offline replica (all three read as "cannot name it").
+   */
+  causeTicket?: { key: string | null } | null;
+  /**
+   * Link events only (drafts T6 FIX 1): which way the link reads from THIS
+   * ticket. `'in'` is a draft-side `from` entry on a published draft's stream
+   * ("is blocked by"), `'out'` every other link. Absent from an older server
+   * or on any other type, and `describeEvent` reads that as `'out'`.
+   */
+  linkDirection?: 'out' | 'in';
 };
 
 /**
@@ -785,6 +829,8 @@ export type TicketLinkView = {
   kind: TicketLinkKind;
   direction: 'out' | 'in';
   ticket: { id: string; projectId: string; key: string | null; title: string; stateCategory: StateCategory };
+  /** A `leads_to` branch name (workflow-timeline-graphs LK-2), in both directions; ABSENT when none. */
+  label?: string;
 };
 
 export type WorkItem = {
@@ -1048,3 +1094,20 @@ export function prefsOriginOf(prefs: ProjectViewPrefs): PrefsOrigin {
     ? 'stored'
     : 'default';
 }
+
+/**
+ * One row of the Drafts page (drafts plan, Task 8). Never carries a key: a draft has none. `projectName` and
+ * `attachmentCount` are `null` when the source cannot say (the offline copy has neither); `pending` is true while a
+ * claim about the draft is still in transit.
+ */
+export type DraftRow = {
+  ticketId: string;
+  projectId: string;
+  projectName: string | null;
+  typeId: string;
+  title: string;
+  parentId: string | null;
+  updatedAt: string;
+  attachmentCount: number | null;
+  pending: boolean;
+};

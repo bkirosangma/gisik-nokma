@@ -4,6 +4,7 @@ import { HttpError } from '../http-client.js';
 import type { Session } from '../session.js';
 import { bodyAsMarkdown } from './markdown-io.js';
 import { readLinkedFrom, readOrNotFound } from './reads.js';
+import { withFlowFacts } from './ticket-flow-facts.js';
 
 export type ToolDefinition = {
   name: string;
@@ -35,6 +36,31 @@ const NO_SCOPE =
 const TWO_SCOPES =
   'list_tickets takes one scope, not both: pass projectId (the tickets of one project) OR ' +
   'workspaceId (every project you can see in that workspace).';
+
+/** `get_ticket` shows at most this many attached notes; `notesTotal` counts every one the caller can read (MCP sweep 2 §3.2). */
+const MAX_TICKET_NOTES = 50;
+const notesUnread = (why: string): string =>
+  `The ticket was read but the notes attached to it could not be (${why}), so nothing is returned: an empty list would read as "no notes".`;
+
+type AttachedNote = { noteId: string; title: string; authorId: string; updatedAt: string };
+
+/**
+ * The notes attached to a ticket that THIS caller may read, as the Notes section of the ticket sheet reads them
+ * (`GET …/tickets/:id/notes`, `apps/server/src/routes/notes.ts:88-98`). The route has no visibility check of its own (it
+ * answers an empty list for another person's draft or an erased one, drafts T9, and nothing more), so the caller reads
+ * the ticket first. Any failure here fails the call (GT-5).
+ */
+async function attachedNotes(session: Session, path: string): Promise<AttachedNote[]> {
+  let body: unknown;
+  try {
+    body = await session.get(path);
+  } catch (error) {
+    throw new Error(notesUnread(error instanceof Error ? error.message : String(error)));
+  }
+  const list = (body as { notes?: unknown } | null)?.notes;
+  if (!Array.isArray(list)) throw new Error(notesUnread('the answer was not a list of notes'));
+  return (list as AttachedNote[]).map((n) => ({ noteId: n.noteId, title: n.title, authorId: n.authorId, updatedAt: n.updatedAt }));
+}
 
 /** What `/members` and `/actor-names` carry, narrowed to what this tool reads. */
 type RosterRow = { userId: string; displayName: string; role?: string; email?: string; removed?: true };
@@ -152,9 +178,13 @@ export function readTools(session: Session): ToolDefinition[] {
         'Read one ticket in full: its visibility row, its folded state (assignee, collaborators, ' +
         'custom fields, transition history), its title, who last moved it, its parent, its rollup and its typed links ' +
         '(`links`: kind, direction "out"/"in" and the other ticket, visible ends only). ' +
+        '`notes` lists the notes attached to it that you can read (noteId, title, authorId, updatedAt; newest first, at most 50) and ' +
+        '`notesTotal` counts them all; read one in full with get_note. ' +
         'linkedFrom lists the first 20 tickets, notes and comments you can see that reference this ticket, with the sentence each sits in ' +
         '(the reference marked [[…]]); total counts only those. ' +
-        'A ticket you cannot see is indistinguishable from one that does not exist — both answer not_found.',
+        'A ticket you cannot see is indistinguishable from one that does not exist — both answer not_found. ' +
+        'Also: for a Decision its `passes`; for a ticket in its second round or later, `round` and `periods`; for a ticket closed as Not taken, ' +
+        'its `resolution` (the Decision is named only if you can read it); `leads_to` links carry their `label`.',
       inputSchema: { workspaceId: z.string().min(1), ticketId: z.string().min(1) },
       handler: async (args) => {
         const parsed = z.object({ workspaceId: z.string().min(1), ticketId: z.string().min(1) }).parse(args);
@@ -162,22 +192,42 @@ export function readTools(session: Session): ToolDefinition[] {
           session,
           `/v1/workspaces/${encodeURIComponent(parsed.workspaceId)}/tickets/${encodeURIComponent(parsed.ticketId)}`,
           'ticket',
-        )) as { ticketState?: { fields?: Record<string, { value: unknown }>; links?: unknown } } & Record<string, unknown>;
-        // Typed links, both directions, visible ends only (typed-links T4): the links route, not the folded outbound `ticketState.links`.
+        )) as { ticketState?: { fields?: Record<string, { value: unknown }>; links?: unknown; draft?: unknown } } & Record<string, unknown>;
+        // Typed links, both directions, visible ends only (typed-links T4): the links route, not the folded `ticketState.links` (this stream's ids only).
         const linked = (await readOrNotFound(
           session,
           `/v1/workspaces/${encodeURIComponent(parsed.workspaceId)}/tickets/${encodeURIComponent(parsed.ticketId)}/links`,
           'ticket',
-        )) as { links: Array<{ kind: string; direction: 'out' | 'in'; ticket: { id: string; key: string | null; title: string } }> };
+        )) as { links: Array<{ kind: string; direction: 'out' | 'in'; ticket: { id: string; key: string | null; title: string }; label?: string }> };
+        // AFTER the ticket read: the notes route does not check the ticket (GT-1).
+        const notes = await attachedNotes(
+          session,
+          `/v1/workspaces/${encodeURIComponent(parsed.workspaceId)}/tickets/${encodeURIComponent(parsed.ticketId)}/notes`,
+        );
         // The description is a document: answer it as Markdown (with what Markdown cannot show), never as the raw tree.
         const { description, ...fields } = detail.ticketState?.fields ?? {};
-        // One representation of links: `ticketState.links` (outbound ids only) is dropped in favour of `links`.
-        const { links: _outbound, ...state } = detail.ticketState ?? {};
+        // One representation of links: `ticketState.links` (the ids held on this ticket's stream: its outbound links, plus a
+        // draft's inbound `from` entries) is dropped in favour of `links`.
+        const { links: _held, ...state } = detail.ticketState ?? {};
+        // The flow facts (Graph Part 5 T2): passes, round, periods and a Not-taken resolution leave `ticketState` for the
+        // top level, and `closed.cause` is dropped, so a Decision the caller cannot read is named nowhere.
+        const flow = detail.ticketState === undefined ? undefined : await withFlowFacts(session, parsed.workspaceId, state);
         return {
           ...detail,
-          ...(detail.ticketState === undefined ? {} : { ticketState: { ...state, ...(detail.ticketState.fields === undefined ? {} : { fields }) } }),
+          ...(flow?.facts ?? {}),
+          ...(flow === undefined ? {} : { ticketState: { ...flow.state, ...(detail.ticketState?.fields === undefined ? {} : { fields }) } }),
+          // The author's own draft says so at the top level, next to `key: null`; a published ticket has no such member.
+          ...(detail.ticketState?.draft === undefined ? {} : { draft: true }),
           description: bodyAsMarkdown(description?.value ?? null),
-          links: linked.links.map((l) => ({ kind: l.kind, direction: l.direction, ticket: { id: l.ticket.id, key: l.ticket.key, title: l.ticket.title } })),
+          // A `leads_to` branch label rides along when there is one (wtg2 T2, 29.126); no key otherwise.
+          links: linked.links.map((l) => ({
+            kind: l.kind,
+            direction: l.direction,
+            ticket: { id: l.ticket.id, key: l.ticket.key, title: l.ticket.title },
+            ...(l.label === undefined ? {} : { label: l.label }),
+          })),
+          notes: notes.slice(0, MAX_TICKET_NOTES),
+          notesTotal: notes.length,
           // "Linked from" (Knowledge Graph spec B §4): read last, so a ticket the caller cannot see has already answered not_found.
           linkedFrom: await readLinkedFrom(session, parsed.workspaceId, { kind: 'ticket', id: parsed.ticketId }),
         };

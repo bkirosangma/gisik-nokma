@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { ISO_DATETIME_REGEX, isRealCalendarDatetime, ulidString, type EventEnvelope } from '../envelope.js';
+import { branchNotTakenCauseSchema, reopenedByFlowCauseSchema } from '../flow/causes.js';
+import { linkLabelSchema } from '../link-label.js';
 import { RANK_KEY_REGEX, isRankKey } from '../rank.js';
-import { dueDateValueSchema, prioritySchema } from '../ticket-types.js';
+import { dueDateValueSchema, estimateValueSchema, prioritySchema } from '../ticket-types.js';
 
 /**
  * The payload shapes of the ticket vocabulary (spec §3). Schemas only — the
@@ -149,6 +151,20 @@ export const ticketCreatedPayload = z
      */
     startDate: dueDateValueSchema.optional(),
     dueDate: dueDateValueSchema.optional(),
+    /**
+     * The birth ESTIMATE in whole days (ES-1). OPTIONAL, AND ABSENT MEANS NO CLAIM, the `startDate` rule above:
+     * the reducer writes no key for an absent member, because a null claim would be a clearing nobody made.
+     */
+    estimate: estimateValueSchema.optional(),
+    /**
+     * Drafts (spec `2026-10-03-drafts-design.md` §2.2): this ticket is born PRIVATE, with no key.
+     * OPTIONAL, AND ABSENT MEANS PUBLISHED AT BIRTH — what every stored `ticket.created` meant, so the
+     * additive-field rule `start`, `priority` and the rest follow holds. `z.literal(true)`, never a
+     * boolean: `draft: false` would be a second spelling of "absent", and a reader that tested
+     * `payload.draft !== undefined` would then count a published ticket as a draft. The key query
+     * (`read/ticket-numbers.ts`) reads this member from JSON, so its ONE spelling is also its safety.
+     */
+    draft: z.literal(true).optional(),
   })
   .refine((p) => !(p.start === 'backlog' && p.stateId !== undefined), {
     // The owner's ruling (starting-status design): a backlog ticket has no
@@ -157,6 +173,13 @@ export const ticketCreatedPayload = z
     // is the domain's own door for a payload built some other way.
     message: 'a backlog ticket has no starting status, so a ticket.created cannot carry both start: "backlog" and stateId',
     path: ['stateId'],
+  })
+  .refine((p) => p.draft !== true || (p.start === 'backlog' && p.stateId === undefined), {
+    // Owner ruling 2026-10-03 (drafts D5): a draft is born in the Backlog and publishes as a Backlog
+    // ticket ("Publishing makes every draft a Backlog ticket"). Neither `start: 'focus'` nor an absent
+    // `start` (= focus) nor a starting status is a thing a draft can mean.
+    message: 'a draft is born in the backlog: send start: "backlog" and no stateId',
+    path: ['start'],
   });
 
 export const ticketAssignedPayload = z.object({ assigneeId: z.string().min(1).nullable() });
@@ -166,7 +189,8 @@ export const ticketCollaboratorPayload = z.object({ userId: z.string().min(1) })
 /**
  * Shape-only at the door: {fieldId, value}. Semantics (does the field exist,
  * does the value fit its kind) are the engine's job — see checkTicketFieldSet.
- * value: null is the clearing claim; built-ins title/description/dueDate/startDate/priority ride
+ * value: null is the clearing claim; built-ins title/description/dueDate/startDate/priority and the
+ * three flow built-ins estimate/reworkEstimate (whole days, 1 to 365) and waitForAll (`true`) ride
  * this same event, and a due date value is always { date, note? } — a claim.
  *
  * `value` is REQUIRED, and `z.unknown()` alone does not make it so: probed
@@ -205,18 +229,47 @@ export const ticketFieldSetPayload = z.object({
     .refine((value) => value !== undefined, 'is required: a field claim with no value would record a clearing nobody made'),
 });
 
-export const ticketReparentedPayload = z.object({ newParentId: ulidString.nullable() });
+/**
+ * `childId` (drafts spec R4, owner ruling O1, drafts T6): filed ONLY on a draft D's stream. `{ newParentId: D,
+ * childId: C }` holds the published C as D's pending child; `{ newParentId: null, childId: C }` withdraws it. C's
+ * stream is never written until D is published, when the server re-files `{ newParentId: D }` on C's own stream.
+ */
+export const ticketReparentedPayload = z
+  .object({ newParentId: ulidString.nullable(), childId: ulidString.optional() })
+  .refine((p) => p.childId === undefined || p.childId !== p.newParentId, { message: 'a ticket cannot be its own pending child' });
 
 /**
  * Typed ticket links (Knowledge Graph spec A §2.2). Both events go on the
- * SOURCE ticket's stream, whoever writes them, so a link has one history.
+ * SOURCE ticket's stream, whoever writes them, so a link has one history,
+ * with ONE exception: a link whose target is a DRAFT (below).
  * `relates` is stored as written; its "either direction" rule is the engine's
  * (`rule-engine/src/checks/links.ts`), not this schema's.
+ *
+ * `from` (drafts spec R42): the SOURCE of a link filed on the stream of a DRAFT it points at. A link whose
+ * source is a published ticket S and whose target is a draft D is never written on S's stream (that stream is
+ * public and would name a private ticket); it is written on D's stream as `{ kind, targetId: D, from: S }` and
+ * re-filed on S's stream, plain, when D is published. A payload without `from` is exactly what it always was.
+ *
+ * `leads_to` and `label` (workflow-timeline-graphs LK-1, LK-2): "A leads to B" is a step in a flow. Its optional
+ * `label` names the branch ("Yes"), on `ticket.link_added` only and on `leads_to` only (the second refine);
+ * `ticket.link_removed` names a link by kind and ends and stays `{kind, targetId, from?}`. A relabel is a removal
+ * then an add (LK-4). An absent label is no label: no stored event changes meaning.
  */
-export const TICKET_LINK_KINDS = ['blocks', 'relates', 'duplicates'] as const;
+export const TICKET_LINK_KINDS = ['blocks', 'relates', 'duplicates', 'leads_to'] as const;
 export type TicketLinkKind = (typeof TICKET_LINK_KINDS)[number];
-export const ticketLinkAddedPayload = z.object({ kind: z.enum(TICKET_LINK_KINDS), targetId: ulidString }).strict();
-export const ticketLinkRemovedPayload = z.object({ kind: z.enum(TICKET_LINK_KINDS), targetId: ulidString }).strict();
+const linkPayloadShape = {
+  kind: z.enum(TICKET_LINK_KINDS),
+  targetId: ulidString,
+  from: ulidString.optional(),
+};
+const fromDiffersFromTarget = (p: { targetId: string; from?: string | undefined }): boolean => p.from !== p.targetId;
+const FROM_MESSAGE = 'a link\'s "from" must be a different ticket from its target';
+export const ticketLinkAddedPayload = z
+  .object({ ...linkPayloadShape, label: linkLabelSchema.optional() })
+  .strict()
+  .refine(fromDiffersFromTarget, { message: FROM_MESSAGE })
+  .refine((p) => p.label === undefined || p.kind === 'leads_to', { message: 'a label belongs to a leads_to link only', path: ['label'] });
+export const ticketLinkRemovedPayload = z.object(linkPayloadShape).strict().refine(fromDiffersFromTarget, { message: FROM_MESSAGE });
 export const TICKET_LINK_EVENT_TYPES = ['ticket.link_added', 'ticket.link_removed'] as const;
 export function isTicketLinkEvent(type: string): boolean {
   return (TICKET_LINK_EVENT_TYPES as readonly string[]).includes(type);
@@ -224,15 +277,47 @@ export function isTicketLinkEvent(type: string): boolean {
 
 /**
  * The payload a link event is SERVED with when this viewer may not be told
- * its target (typed-links T4b; spec A §2.4). Never stored: the ledger holds
+ * its other end (typed-links T4b; spec A §2.4). Never stored: the ledger holds
  * the real id, and the server builds this per viewer at every door
  * (`apps/server/src/visibility/withhold-link-targets.ts`). One constructor and
- * one key order, so a hidden, a purged and a never-minted target serialise
- * byte for byte the same. The purge precedent is `redactedTicketCreatedPayload`
- * (`purge.ts`).
+ * one key order per direction, so a hidden, a purged and a never-minted end
+ * serialise byte for byte the same. A plain link (`'out'`) is
+ * `{kind, targetId: null}`. A draft-side `from` entry (`'in'`, drafts T6, R42)
+ * keeps its `from` key with the id withheld, `{kind, targetId: null, from:
+ * null}`, so every reader still reads it from the end it points into (drafts
+ * T6 FIX 1, planner ruling 2026-10-04 21:08). A `leads_to` branch `label`
+ * is KEPT, last, on `'out'` only, and absent when the link has none. On
+ * `'out'` the withheld end is the target and the label is the visible
+ * source's own branch (workflow-timeline-graphs LK-6, planner ruling
+ * 2026-10-04 13:01). On `'in'` the hidden end IS the source, so the label is
+ * that hidden ticket's branch text and is DROPPED, fail closed: the copy is
+ * D6's `{kind, targetId: null, from: null}` exactly (planner ruling
+ * 2026-10-05 00:13; LK-6 "a redacted source's label is withheld"). This is
+ * the one place that decides it: the server's doors, the replica (served
+ * copies) and MCP's `redactedPayload` all take the label from here (29.126).
+ * The purge precedent is `redactedTicketCreatedPayload` (`purge.ts`).
  */
-export function withheldLinkPayload(kind: TicketLinkKind): { kind: TicketLinkKind; targetId: null } {
-  return { kind, targetId: null };
+export function withheldLinkPayload(
+  kind: TicketLinkKind,
+  direction: 'out' | 'in',
+  label?: string,
+): { kind: TicketLinkKind; targetId: null; from?: null; label?: string } {
+  const withheld = direction === 'in' ? { kind, targetId: null, from: null } : { kind, targetId: null };
+  return label === undefined || direction === 'in' ? withheld : { ...withheld, label };
+}
+
+/**
+ * Which way a link event reads from the ticket whose stream holds it (drafts
+ * T6, R42; spec A §2.1). `'in'` for a payload with a `from` key: a draft-side
+ * entry pointing INTO that ticket, whose other end is `from` (an id, or `null`
+ * when served withheld). `'out'` for every other payload, whose other end is
+ * `targetId`. It reads the KEY, never its value, so a withheld `from: null`
+ * still reads `'in'`. ONE rule, read by the server's withhold and History
+ * route, the offline replica and MCP (drafts T6 FIX 1, planner rulings
+ * 2026-10-04 20:52 and 21:08).
+ */
+export function linkPayloadDirection(payload: unknown): 'out' | 'in' {
+  return payload !== null && typeof payload === 'object' && 'from' in payload ? 'in' : 'out';
 }
 
 /** True exactly for a served-withheld link event; `=== null`, as `isRedactedTicketCreated` uses `=== true`. */
@@ -245,6 +330,7 @@ const READINGS: Record<TicketLinkKind, { out: string; in: string }> = {
   blocks: { out: 'blocks', in: 'is blocked by' },
   relates: { out: 'relates to', in: 'relates to' },
   duplicates: { out: 'duplicates', in: 'is duplicated by' },
+  leads_to: { out: 'leads to', in: 'comes after' },
 };
 /** How a link reads from one end (spec §2.1). One table for the engine's reasons, History, the app and MCP. */
 export function linkReading(kind: TicketLinkKind, direction: 'out' | 'in'): string {
@@ -329,10 +415,29 @@ export const ticketWorkflowReboundPayload = z.object({
   toStateId: z.string().min(1),
 });
 
-/** `ticket.closed` (spec §1.2) — the envelope carries actor and time; the payload says nothing. */
-export const ticketClosedPayload = z.object({}).strict();
-/** `ticket.reopened` (spec §1.2) — the explicit reopen; same empty payload. */
-export const ticketReopenedPayload = z.object({}).strict();
+/**
+ * `ticket.closed` (spec §1.2) — the envelope carries actor and time. A person's close says nothing more; the flow's
+ * "Not taken" close carries its `branch-not-taken` cause (wtg2 T8, PS-5), the only flow cause a close may carry.
+ */
+export const ticketClosedPayload = z.object({ cause: branchNotTakenCauseSchema.optional() }).strict();
+/** `ticket.reopened` (spec §1.2) — the explicit reopen; empty for a person, `reopened-by-flow` for the flow's loop reset (wtg2 T8, PS-4). */
+export const ticketReopenedPayload = z.object({ cause: reopenedByFlowCauseSchema.optional() }).strict();
+
+/** Most tickets one `ticket.decided` may ask the settle to close "Not taken" while they are started (PS-6). */
+export const DECISION_CLOSE_STARTED_MAX = 50;
+/**
+ * `ticket.decided` (DC-4): the outcome of a Decision. `outcome: null` clears it. `from` is the outcome the sender saw: the
+ * engine refuses a stale one (`decision.stale-from`, T6). `closeStarted` is a request to the settle (T15/T16), recorded
+ * here so the ledger shows what the person chose; it folds into nothing. `outcome` is REQUIRED: an absent member would be a
+ * clear nobody asked for.
+ */
+export const ticketDecidedPayload = z
+  .object({
+    outcome: linkLabelSchema.nullable(),
+    from: linkLabelSchema.nullable().optional(),
+    closeStarted: z.array(ulidString).max(DECISION_CLOSE_STARTED_MAX).optional(),
+  })
+  .strict();
 
 /**
  * `ticket.deleted` — the SOFT delete. The ticket stops appearing in views; its
@@ -346,7 +451,7 @@ export const ticketReopenedPayload = z.object({}).strict();
  * > "This is why the product says \"deleted\" rather than \"erased\"."
  *
  * The envelope carries the actor and the instant — the payload says nothing,
- * exactly as `ticket.closed` does, and for the same reason: there is nothing
+ * exactly as a person's `ticket.closed` does, and for the same reason: there is nothing
  * here for a client to assert. `restored` is the name of the undo because the
  * product already pairs `project.archived` with `project.restored`
  * (`events/membership.ts`); a second word for the same act would be a second
@@ -358,6 +463,23 @@ export const ticketReopenedPayload = z.object({}).strict();
 export const ticketDeletedPayload = z.object({}).strict();
 /** `ticket.restored` — the UNDO of `ticket.deleted`. Same empty, strict payload. */
 export const ticketRestoredPayload = z.object({}).strict();
+
+/**
+ * `ticket.published` (drafts spec §2.2): the draft becomes an ordinary Backlog ticket, and its KEY is
+ * its position among the project's numbering rows (`read/ticket-numbers.ts`). It carries the ticket's
+ * project so the key query is ledger-only and a purge can redact it to the same shape as a creation
+ * (`{projectId, purged: true}`). The engine refuses a `projectId` that is not the draft's project
+ * (`draft.project-mismatch`, T5). Strict: a redacted row (`purged: true`) no longer parses, which is why
+ * every replay reader asks `isRedactedTicketPublished` first (T2).
+ */
+export const ticketPublishedPayload = z.object({ projectId: ulidString }).strict();
+
+/**
+ * `ticket.discarded` (drafts spec §2.2): the author's intent to erase a draft. Empty and strict. The
+ * server erases the stream after it commits (`purge/discard-draft.ts`, T5); it is an EVENT only so an
+ * offline device can queue it in its outbox.
+ */
+export const ticketDiscardedPayload = z.object({}).strict();
 
 /**
  * `ticket.ranked` (spec §8.1) — one reorder is one event carrying the new key,

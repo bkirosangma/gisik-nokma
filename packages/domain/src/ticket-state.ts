@@ -3,25 +3,29 @@ import type { EventEnvelope } from './envelope.js';
 // (coordination doc §4): this reducer PRODUCES the type, it does not redefine
 // it. Deliberately NOT re-exported from this module — the package index already
 // star-exports entity-state, and a second export of the same names collides.
-import type { FieldClaim, TicketState } from './entity-state.js';
+import type { FieldClaim, PassRecord, TicketLink, TicketState } from './entity-state.js';
 import {
   ticketAssignedPayload,
   ticketClosedPayload,
   ticketCollaboratorPayload,
   ticketCreatedPayload,
+  ticketDecidedPayload,
   ticketDeletedPayload,
+  ticketDiscardedPayload,
   ticketFieldSetPayload,
   isWithheldLinkEvent,
   ticketLinkAddedPayload,
   ticketLinkRemovedPayload,
+  ticketPublishedPayload,
   ticketRankedPayload,
   ticketReopenedPayload,
   ticketReparentedPayload,
   ticketRestoredPayload,
   ticketWorkflowReboundPayload,
 } from './events/ticket-events.js';
-import { DEFAULT_PRIORITY, type TicketTypeDef } from './ticket-types.js';
-import { isRedactedTicketCreated } from './purge.js';
+import type { TicketLinkKind } from './events/ticket-events.js';
+import { DECISION_TYPE_ID, DEFAULT_PRIORITY, type TicketTypeDef } from './ticket-types.js';
+import { isRedactedTicketCreated, isRedactedTicketPublished } from './purge.js';
 // `ticket.transitioned`'s schema lives in workflow.ts, not with the rest of the
 // ticket vocabulary: Plan 2 shipped it there because the engine parses it, and
 // events/ticket-events.ts says so in its own header. Its destination field is
@@ -40,6 +44,8 @@ import {
   type WorkflowDef,
 } from './workflow.js';
 import { isCreatableState, stateCategoryOf } from './workflow-helpers.js';
+import { foldWorkPeriods, setPeriods } from './flow/periods.js';
+import { isWithheldFlowCause, type FlowCause, type WithheldFlowCause } from './flow/causes.js';
 
 /**
  * What the reducer needs looked up, and nothing more.
@@ -61,7 +67,7 @@ export type TicketStateDeps = {
 };
 
 /**
- * The event types this reducer folds — SEVENTEEN of the TWENTY-TWO registered against
+ * The event types this reducer folds — TWENTY of the TWENTY-FIVE registered against
  * `entityKind: 'ticket'`, not all of them. **This is not the ticket-entity
  * set**, and reading it as one has already cost a defect: `visibility.set`,
  * `claim.contested` and `claim.contested_resolved` are filed against a ticket
@@ -79,7 +85,8 @@ export type TicketStateDeps = {
  * whole job is to stop a reader mistaking the list for the entity set, and a
  * stale count is the first half of that mistake. The link pair (spec A) moved both
  * numbers again, to seventeen and twenty-two: they fold into `links`, so they belong here
- * too. (`comment.edited` and `comment.deleted` are the other two absent from this list;
+ * too. The draft pair (drafts spec §2.2) moved both numbers again, to nineteen and twenty-four:
+ * `ticket.published` and `ticket.discarded` fold into `TicketState.draft`. `ticket.decided` (wtg2 T5) moved both numbers again, to twenty and twenty-five: it folds into `outcome` and `passes`. (`comment.edited` and `comment.deleted` are the other two absent from this list;
  * `sync-routes.ts` backfills them with the three above.)
  *
  * `ticket-type.defined` is deliberately absent for a different reason: it is
@@ -103,12 +110,52 @@ export const TICKET_EVENT_TYPES = [
   'ticket.restored',
   'ticket.link_added',
   'ticket.link_removed',
+  'ticket.decided',
+  'ticket.published',
+  'ticket.discarded',
   'comment.added',
   'attachment.added',
 ] as const;
 
+/** Bump when a retroactive member joins `TicketState`: a snapshot written under an older value is restated (T9). 2 = work periods and rounds. */
+export const TICKET_FOLD_VERSION = 2;
+
 function claim(value: unknown, env: EventEnvelope): FieldClaim {
   return { value, actorId: env.actorId, clientTime: env.clientTime, serverTime: env.serverTime };
+}
+
+/**
+ * Entries are the same link only when kind, target AND `from` agree: a from entry never swallows a plain one. The
+ * label is not part of a link's identity: a second add of the same pair with another label is a no-op (LK-5).
+ */
+const sameLink = (l: TicketLink, p: { kind: string; targetId: string; from?: string | undefined }): boolean =>
+  l.kind === p.kind && l.targetId === p.targetId && l.from === p.from;
+/** `from` and `label` are written only when present: absent, never `undefined` (the shape `rowToTicketState` reads back). */
+const entryOf = (p: { kind: TicketLinkKind; targetId: string; from?: string | undefined; label?: string | undefined }): TicketLink => ({
+  kind: p.kind,
+  targetId: p.targetId,
+  ...(p.from === undefined ? {} : { from: p.from }),
+  ...(p.label === undefined ? {} : { label: p.label }),
+});
+
+/**
+ * A SERVED copy's payload on the three flow-cause types (wtg-flow-cause-withhold, planner ruling 2026-10-06 03:49, Q1 =
+ * A). A server door hands a viewer who cannot see a cause's ticket the cause with that ticket and its person NULLED
+ * (`isWithheldFlowCause`, `visibility/withhold-link-targets.ts`), and the strict payload schema refuses a null id. So
+ * the cause is set aside, the rest parsed strictly as before, and the withheld cause put back: the fold still knows its
+ * kind (a reset counts, a not-taken move opens no period, a not-taken close stays Not taken, 29.447). A withheld cause
+ * of a kind this type cannot carry is parsed whole, and refused. Only a client folds a served copy; the ingest door
+ * parses with the vocabulary's strict schemas (`parse-event.ts`), so no client can FILE the shape (29.446).
+ */
+function servedPayload<T extends { cause?: unknown }>(
+  schema: { parse(payload: unknown): T },
+  payload: unknown,
+  kinds: readonly FlowCause['kind'][],
+): T | (Omit<T, 'cause'> & { cause: WithheldFlowCause }) {
+  const cause = typeof payload === 'object' && payload !== null ? (payload as { cause?: unknown }).cause : undefined;
+  if (!isWithheldFlowCause(cause) || !kinds.includes(cause.kind)) return schema.parse(payload);
+  const { cause: _withheld, ...rest } = payload as Record<string, unknown>;
+  return { ...schema.parse(rest), cause };
 }
 
 /**
@@ -137,6 +184,13 @@ export function applyTicketEvent(
   if (isRedactedTicketCreated(env)) {
     throw new Error(
       `applyTicketEvent: ticket.created for ticket ${env.entity.id} is a purged (redacted) row — fold with foldTicketEvent, which produces no ticket from it`,
+    );
+  }
+  // Drafts T2 (spec §6.3, R29): a purged ticket's `ticket.published` is kept too, redacted, as a numbering
+  // row. Refused by NAME for the same reason as the creation above.
+  if (isRedactedTicketPublished(env)) {
+    throw new Error(
+      `applyTicketEvent: ticket.published for ticket ${env.entity.id} is a purged (redacted) row; fold with foldTicketEvent, which produces nothing from it`,
     );
   }
   if (env.type === 'ticket.created') {
@@ -175,6 +229,9 @@ export function applyTicketEvent(
     if (!category) {
       throw new Error(`applyTicketEvent: workflow "${wf.id}" has no state "${bornIn}"`);
     }
+    // WP-1: a ticket born in an active state starts its first period at its creation. A ticket born FINISHED (owner ruling
+    // 2026-12-11) never started: it gets NO period (a transition into Done would record a zero-length one), so `actual` is null.
+    const born = category === 'terminal' ? [] : foldWorkPeriods([], { toStateId: bornIn, toCategory: category, at: env.serverTime, wasTerminal: false, round: 1 });
     return {
       kind: 'ticket',
       id: env.entity.id,
@@ -221,6 +278,8 @@ export function applyTicketEvent(
         // either, so absent writes NO KEY rather than a null clearing claim.
         ...(p.startDate === undefined ? {} : { startDate: claim(p.startDate, env) }),
         ...(p.dueDate === undefined ? {} : { dueDate: claim(p.dueDate, env) }),
+        // The birth estimate (wtg2 T4, spec ES-1): absent writes NO KEY, the start/due rule directly above.
+        ...(p.estimate === undefined ? {} : { estimate: claim(p.estimate, env) }),
       },
       transitions: [],
       closed: null,
@@ -264,6 +323,10 @@ export function applyTicketEvent(
       // concerned, and both read `null` — which is what the undo
       // (`ticket.restored`) folds BACK to, not a third value.
       deleted: null,
+      // Work periods (wtg2 T9, WP-1): ABSENT when the ticket was not born in work, the `links` rule.
+      ...(born.length > 0 ? { periods: [...born] } : {}),
+      // Drafts (spec §2.3): the key is ABSENT for a published ticket, never `undefined`.
+      ...(p.draft === true ? { draft: { authorId: env.actorId, at: env.serverTime } } : {}),
     };
   }
 
@@ -275,7 +338,7 @@ export function applyTicketEvent(
 
   switch (env.type) {
     case 'ticket.transitioned': {
-      const p = ticketTransitionedPayloadSchema.parse(env.payload);
+      const p = servedPayload(ticketTransitionedPayloadSchema, env.payload, ['led-to', 'reopened-by-flow', 'branch-not-taken']);
       const wf = deps.getWorkflow(state.workflowId);
       if (!wf) {
         throw new Error(
@@ -286,7 +349,22 @@ export function applyTicketEvent(
       if (!category) {
         throw new Error(`applyTicketEvent: workflow "${wf.id}" has no state "${p.to}"`);
       }
-      return {
+      // PS-2 (wtg2 T9): the flow's loop reset counts BEFORE the periods fold, so a reset into an active initial state
+      // opens the next period with the new round. Only the TRANSITION counts: the paired `ticket.reopened` adds nothing.
+      const reset = p.cause?.kind === 'reopened-by-flow';
+      const round = (state.rounds ?? 1) + (reset ? 1 : 0);
+      // A not-taken move places nobody in work (PS-8): it opens and closes nothing.
+      const periods =
+        p.cause?.kind === 'branch-not-taken'
+          ? (state.periods ?? [])
+          : foldWorkPeriods(state.periods ?? [], {
+              toStateId: p.to,
+              toCategory: category,
+              at: env.serverTime,
+              wasTerminal: state.stateCategory === 'terminal',
+              round,
+            });
+      const moved: TicketState = setPeriods({
         ...state,
         stateId: p.to,
         stateCategory: category,
@@ -330,7 +408,11 @@ export function applyTicketEvent(
         // a "was the last event before this state's entry a reopen" query would
         // have to walk the log per candidate on every hourly run.
         reopenedAt: null,
-      };
+        ...(reset ? { rounds: round } : {}),
+      }, periods);
+      // PS-2's last rule (wtg2 T8): the flow's loop reset of a Decision releases its current outcome and leaves `passes`
+      // alone, so the next choice opens the next pass. Only `reopened-by-flow`, and only on a Decision (29.206).
+      return p.cause?.kind === 'reopened-by-flow' && moved.typeId === DECISION_TYPE_ID ? releaseOutcome(moved) : moved;
     }
     case 'ticket.assigned': {
       const p = ticketAssignedPayload.parse(env.payload);
@@ -364,13 +446,21 @@ export function applyTicketEvent(
     }
     case 'ticket.reparented': {
       const p = ticketReparentedPayload.parse(env.payload);
+      if (p.childId !== undefined) {
+        // Drafts T6 (owner ruling O1): held on the DRAFT as pending; neither ticket's `parentId` moves.
+        const held = state.pendingChildren ?? [];
+        const next =
+          p.newParentId === null ? held.filter((id) => id !== p.childId) : held.includes(p.childId) ? held : [...held, p.childId];
+        const { pendingChildren: _held, ...rest } = state;
+        return { ...rest, ...(next.length > 0 ? { pendingChildren: next } : {}) };
+      }
       return { ...state, parentId: p.newParentId };
     }
     case 'ticket.workflow_rebound': {
       // The one payload in this vocabulary whose destination field genuinely IS
       // `toStateId` — the outgoing and incoming workflows are unrelated graphs,
       // so the claim names where the ticket lands rather than leaving it to be
-      // guessed (events/ticket-events.ts:151-156).
+      // guessed (events/ticket-events.ts:152-157).
       const p = ticketWorkflowReboundPayload.parse(env.payload);
       const wf = deps.getWorkflow(p.toWorkflowId);
       if (!wf) {
@@ -390,25 +480,39 @@ export function applyTicketEvent(
       // them out instead of walking them through a chain they were never
       // written in. Rewriting them would destroy the very fact that filter
       // reads.
-      return {
-        ...state,
-        workflowId: p.toWorkflowId,
-        workflowVersion: wf.version,
-        stateId: p.toStateId,
-        stateCategory: category,
-      };
+      // WP-1: a rebound that lands the ticket in an active or terminal state opens (or closes) a period like a move.
+      return setPeriods(
+        {
+          ...state,
+          workflowId: p.toWorkflowId,
+          workflowVersion: wf.version,
+          stateId: p.toStateId,
+          stateCategory: category,
+        },
+        foldWorkPeriods(state.periods ?? [], {
+          toStateId: p.toStateId,
+          toCategory: category,
+          at: env.serverTime,
+          wasTerminal: state.stateCategory === 'terminal',
+          round: state.rounds ?? 1,
+        }),
+      );
     }
     case 'ticket.closed': {
       // Terminal-only is the engine's door to police (Plan 3's refusal layer),
       // not the reducer's: this fold only replays what the engine already
       // accepted, per this function's own header. `stateId` is untouched — the
-      // flag and the state are orthogonal, on purpose (spec §1.2).
-      ticketClosedPayload.parse(env.payload);
-      return { ...state, closed: { actorId: env.actorId, at: env.serverTime } };
+      // flag and the state are orthogonal, on purpose (spec §1.2). The flow's "Not
+      // taken" close keeps its cause on the flag (wtg2 T8); a person's close has
+      // none, and the key is then absent rather than undefined (29.206).
+      const p = servedPayload(ticketClosedPayload, env.payload, ['branch-not-taken']);
+      return { ...state, closed: { actorId: env.actorId, at: env.serverTime, ...(p.cause === undefined ? {} : { cause: p.cause }) } };
     }
     case 'ticket.reopened': {
-      // The explicit reopen (spec §1.2): clears the flag, moves nothing else.
-      ticketReopenedPayload.parse(env.payload);
+      // The explicit reopen (spec §1.2): clears the flag, moves nothing else. A
+      // flow reopen's `reopened-by-flow` cause is provenance only here; `closed:
+      // null` drops a not-taken close's cause with the flag (wtg2 T8).
+      servedPayload(ticketReopenedPayload, env.payload, ['reopened-by-flow']);
       return {
         ...state,
         closed: null,
@@ -465,17 +569,65 @@ export function applyTicketEvent(
       if (isWithheldLinkEvent(env)) throw new Error(`applyTicketEvent: ${env.type} on ticket ${env.entity.id} carries a withheld target (a served copy, never a ledger row); fold it with foldTicketEvent`);
       const p = ticketLinkAddedPayload.parse(env.payload);
       const links = state.links ?? [];
-      if (links.some((l) => l.kind === p.kind && l.targetId === p.targetId)) return state;
-      return { ...state, links: [...links, { kind: p.kind, targetId: p.targetId }] };
+      if (links.some((l) => sameLink(l, p))) return state;
+      return { ...state, links: [...links, entryOf(p)] };
     }
     case 'ticket.link_removed': {
       if (isWithheldLinkEvent(env)) throw new Error(`applyTicketEvent: ${env.type} on ticket ${env.entity.id} carries a withheld target (a served copy, never a ledger row); fold it with foldTicketEvent`);
       const p = ticketLinkRemovedPayload.parse(env.payload);
-      const rest = (state.links ?? []).filter((l) => !(l.kind === p.kind && l.targetId === p.targetId));
+      const rest = (state.links ?? []).filter((l) => !sameLink(l, p));
       if (rest.length > 0) return { ...state, links: rest };
       // Absent, never `[]`: the shape `rowToTicketState` reads back (T1 "Why links is absent").
       const { links: _dropped, ...without } = state;
       return without;
+    }
+    case 'ticket.decided': {
+      const p = ticketDecidedPayload.parse(env.payload);
+      return foldDecided(state, p.outcome, env);
+    }
+    case 'ticket.published': {
+      ticketPublishedPayload.parse(env.payload);
+      if (state.draft === undefined) {
+        throw new Error(
+          `applyTicketEvent: ticket.published for ticket ${state.id} that is not a draft; the engine must refuse it before it reaches a projection`,
+        );
+      }
+      // Re-pin to the type's binding in force NOW (spec §2.3): a draft may sit for weeks, and
+      // `migrate_ticket_type` cannot touch it. The ticket "is created" under the workflow in force at
+      // publish — the owner's rule that a ticket pins the workflow it was created under (2026-08-26).
+      const type = deps.getTicketType(state.typeId);
+      const workflow = type === undefined ? undefined : deps.getWorkflow(type.workflowId);
+      if (type === undefined || workflow === undefined) {
+        throw new Error(
+          `applyTicketEvent: ticket.published for ticket ${state.id}: its type "${state.typeId}" or that type's workflow is not defined; the engine must refuse it first`,
+        );
+      }
+      // Backlog is `open` in every workflow, but ask rather than assume.
+      const category = stateCategoryOf(workflow, state.stateId);
+      if (!category) {
+        throw new Error(`applyTicketEvent: workflow "${workflow.id}" has no state "${state.stateId}"`);
+      }
+      // The draft-side entries (`from`) and the pending children are re-filed on their own streams by the server
+      // in the same transaction (spec R44, owner ruling O1) and live there from now on; the draft's own outgoing
+      // links stay.
+      const { draft: _published, links: held, pendingChildren: _refiled, ...rest } = state;
+      const kept = (held ?? []).filter((l) => l.from === undefined);
+      return {
+        ...rest,
+        ...(kept.length > 0 ? { links: kept } : {}),
+        workflowId: type.workflowId,
+        workflowVersion: workflow.version,
+        stateCategory: category,
+      };
+    }
+    case 'ticket.discarded': {
+      ticketDiscardedPayload.parse(env.payload);
+      if (state.draft === undefined) {
+        throw new Error(
+          `applyTicketEvent: ticket.discarded for ticket ${state.id} that is not a draft; the engine must refuse it before it reaches a projection`,
+        );
+      }
+      return { ...state, draft: { ...state.draft, discarded: true } };
     }
     case 'comment.added':
     case 'attachment.added':
@@ -496,9 +648,11 @@ export function applyTicketEvent(
 
 /**
  * `applyTicketEvent` for a caller whose state may be absent and whose stream
- * may hold one of two rows that fold to nothing, so the input state comes back
+ * may hold one of three rows that fold to nothing, so the input state comes back
  * unchanged:
  * - a purged ticket's redacted creation (spec §5.4, D7), which produces no ticket;
+ * - since drafts T2, its redacted `ticket.published` (a kept numbering row), which
+ *   produces no ticket either;
  * - a link event SERVED with its target withheld (`isWithheldLinkEvent`, typed-links
  *   T4b, spec A §2.4): the viewer may not be told the other end, so their copy
  *   holds no link for it. It is never a ledger row, so the server's own folds
@@ -514,8 +668,41 @@ export function foldTicketEvent(
   env: EventEnvelope,
   deps: TicketStateDeps,
 ): TicketState | undefined {
-  if (isRedactedTicketCreated(env) || isWithheldLinkEvent(env)) return state;
+  if (isRedactedTicketCreated(env) || isRedactedTicketPublished(env) || isWithheldLinkEvent(env)) return state;
   return applyTicketEvent(state, env, deps);
+}
+
+/**
+ * PS-2, rules 1-4. Rule 1 (a new pass) applies when a choice arrives with no current outcome AND the last pass is not an
+ * open one: there is no pass yet, or the last pass still holds the outcome a loop RELEASED. Otherwise the choice is a
+ * revision of the last pass, from the current outcome (null after a clear, which is rule 2's fill-in) to the new one (rule
+ * 3), or to null (rule 4). A clear with no pass at all is a ledger the engine would have refused; it records nothing.
+ */
+function foldDecided(state: TicketState, outcome: string | null, env: EventEnvelope): TicketState {
+  const current = state.outcome ?? null;
+  const passes = state.passes ?? [];
+  const last = passes[passes.length - 1];
+  const stamp = { by: env.actorId, at: env.serverTime };
+  let next: PassRecord[];
+  if (last === undefined || (current === null && last.outcome !== null)) {
+    if (outcome === null) return state;
+    next = [...passes, { pass: passes.length + 1, outcome, ...stamp, revisions: [] }];
+  } else {
+    const revised: PassRecord = { ...last, outcome, revisions: [...last.revisions, { from: current, to: outcome, ...stamp }] };
+    next = [...passes.slice(0, -1), revised];
+  }
+  const { outcome: _previous, ...rest } = state;
+  return { ...rest, ...(outcome === null ? {} : { outcome }), passes: next };
+}
+
+/**
+ * PS-2's last rule: a `reopened-by-flow` transition on the Decision itself releases the current outcome and leaves `passes`
+ * alone, so the next choice opens the next pass. The `ticket.transitioned` arm above calls it (wtg2 T8, 29.206).
+ */
+export function releaseOutcome(state: TicketState): TicketState {
+  if (state.outcome === undefined) return state;
+  const { outcome: _released, ...rest } = state;
+  return rest;
 }
 
 /**
@@ -568,7 +755,7 @@ export function foldTicketToWorkflowVersion(
     //
     // The message names the id at the point the chain BROKE and no version
     // beside it, because `foldStateIdForward` reports the break-point id, not
-    // the one it started from (workflow.ts:158): on a chain longer than two
+    // the one it started from (workflow.ts:159): on a chain longer than two
     // that id can belong to a version the ticket never sat in, and naming a
     // state and a version that never coexisted is worse than naming neither.
     // Same reasoning, same wording discipline as the engine's stranded-state

@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { EntityKind } from '@gisik-nokma/domain';
+import { TICKET_FOLD_VERSION, type EntityKind } from '@gisik-nokma/domain';
 
 /**
  * Snapshots bound per-entity replay: state as of seq, so a replay starts from
@@ -21,7 +21,8 @@ import type { EntityKind } from '@gisik-nokma/domain';
  * `null` for `assigned` is a fact (nobody is assigned), not an absence.
  */
 export type SnapshotProvenance = {
-  state: { actorId: string; clientTime: string; serverTime: string };
+  /** `via` (`'created' | 'moved'`) is absent on a row written before it existed; a reader treats absent as `'moved'`. */
+  state: { actorId: string; clientTime: string; serverTime: string; via?: 'created' | 'moved' };
   assigned: { actorId: string; clientTime: string; serverTime: string } | null;
 };
 
@@ -37,17 +38,47 @@ export type Snapshot = {
    * gave before this column existed rather than a new and quieter one.
    */
   provenance: SnapshotProvenance | null;
+  /**
+   * The `TICKET_FOLD_VERSION` of the fold that wrote the row (wtg2 T9). 1 is every row written before work periods
+   * existed: its `state` has no `periods` and no `rounds`, so the snapshot pass restates it from the ticket's full
+   * history (`foldTicketHead`) instead of resuming from it. Never passed by a writer: both writes stamp the current
+   * version, because a row is always written by the current fold. The database also sets 1 on a ticket row whose UPDATE
+   * left `write_token` unchanged (an old instance's write during a rolling deploy; `writeSnapshot` below).
+   */
+  foldVersion: number;
+  /**
+   * `snapshots.created_at`: when the row was first inserted, on the DATABASE clock (the insert's own,
+   * `clock_timestamp()`, not its transaction's start). An `overwriteSnapshot` landing on the row's seq leaves it as it
+   * was; a demoted UPDATE (an old instance's, `writeSnapshot` below) re-stamps it with that write's clock. Read by
+   * `bootstrapTicket` (wtg2 fold-version overlap, planner ruling E): a stale row created after `bootRestate.dueAt` (the
+   * database clock the boot restate pass read before its due query) was written by an old instance during a rolling
+   * deploy, not left behind by a restate that failed. Never passed by a writer: the column's default stamps it.
+   */
+  createdAt: Date;
 };
 
-export async function writeSnapshot(client: PoolClient, snapshot: Snapshot): Promise<void> {
+/** What a writer hands over: a snapshot without its fold version, which the write stamps (`TICKET_FOLD_VERSION`), or its creation time. */
+export type SnapshotInput = Omit<Snapshot, 'foldVersion' | 'createdAt'>;
+
+/**
+ * Both writes set a fresh `write_token` (wtg2 fold-version writer token, planner ruling F,
+ * `migrations/1792800300000_snapshots-write-token.sql`). A rolling deploy runs the OLD instance's `overwriteSnapshot`
+ * beside this code, and its DO UPDATE sets no `fold_version`: on a row this code restated it would write old-shape state
+ * under the current fold. The trigger `snapshots_demote_tokenless_update` tells the two apart by the token: an UPDATE of
+ * a ticket row that leaves it as it was is demoted (`fold_version` 1 and `created_at` that write's clock), so the
+ * bootstrap refuses the row and the next pass restates it. A new UPDATE path that forgets the token is demoted too,
+ * which costs one restate and never serves a stale row. The INSERT carries one so every row a writer leaves has its own.
+ */
+export async function writeSnapshot(client: PoolClient, snapshot: SnapshotInput): Promise<void> {
   await client.query(
-    'INSERT INTO snapshots (entity_kind, entity_id, seq, state, provenance) VALUES ($1, $2, $3, $4, $5)',
+    'INSERT INTO snapshots (entity_kind, entity_id, seq, state, provenance, fold_version, write_token) VALUES ($1, $2, $3, $4, $5, $6, gen_random_uuid())',
     [
       snapshot.entityKind,
       snapshot.entityId,
       snapshot.seq,
       JSON.stringify(snapshot.state),
       snapshot.provenance === null ? null : JSON.stringify(snapshot.provenance),
+      TICKET_FOLD_VERSION,
     ],
   );
 }
@@ -68,12 +99,13 @@ export async function writeSnapshot(client: PoolClient, snapshot: Snapshot): Pro
  * `writeSnapshot`, because that would silence the pass's collision too — the
  * one `test/sync/snapshot-writer.test.ts` case 12.89 exists to observe.
  */
-export async function overwriteSnapshot(client: PoolClient, snapshot: Snapshot): Promise<void> {
+export async function overwriteSnapshot(client: PoolClient, snapshot: SnapshotInput): Promise<void> {
   await client.query(
-    `INSERT INTO snapshots (entity_kind, entity_id, seq, state, provenance)
-       VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO snapshots (entity_kind, entity_id, seq, state, provenance, fold_version, write_token)
+       VALUES ($1, $2, $3, $4, $5, $6, gen_random_uuid())
      ON CONFLICT (entity_kind, entity_id, seq)
-       DO UPDATE SET state = excluded.state, provenance = excluded.provenance`,
+       DO UPDATE SET state = excluded.state, provenance = excluded.provenance, fold_version = excluded.fold_version,
+         write_token = excluded.write_token`,
     [
       snapshot.entityKind,
       snapshot.entityId,
@@ -84,6 +116,9 @@ export async function overwriteSnapshot(client: PoolClient, snapshot: Snapshot):
       // good block. `writeSnapshotsForWorkspace` carries the previous row's
       // block forward for exactly that reason — see its capture logic.
       snapshot.provenance === null ? null : JSON.stringify(snapshot.provenance),
+      // A restate (wtg2 T9) lands on the seq a version-1 row already holds; the DO UPDATE above re-stamps it, so the
+      // restated ticket is not due again.
+      TICKET_FOLD_VERSION,
     ],
   );
 }
@@ -97,8 +132,10 @@ export async function readLatestSnapshot(
     seq: number;
     state: Record<string, unknown>;
     provenance: SnapshotProvenance | null;
+    fold_version: number;
+    created_at: Date;
   }>(
-    `SELECT seq, state, provenance FROM snapshots
+    `SELECT seq, state, provenance, fold_version, created_at FROM snapshots
      WHERE entity_kind = $1 AND entity_id = $2
      ORDER BY seq DESC LIMIT 1`,
     [kind, id],
@@ -118,5 +155,7 @@ export async function readLatestSnapshot(
     seq: row.seq,
     state: row.state,
     provenance: row.provenance ?? null,
+    foldVersion: row.fold_version,
+    createdAt: row.created_at,
   };
 }

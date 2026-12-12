@@ -2,7 +2,12 @@ export type {
   ClientStreamFrame,
   DataSource,
   DataSourceQuery,
+  DecideRefusalRead,
+  DecideRequest,
+  DecideResult,
   NoteListFilter,
+  PreviewDecideResult,
+  PublishFlowResult,
   ServerStreamFrame,
   Unsubscribe,
 } from './data-source.js';
@@ -101,6 +106,7 @@ export {
   type RankRow,
 } from './views/backlog-rank.js';
 export { MyWork, useMyWork, type MyWorkProps } from './views/my-work.js';
+export { MyWorkBoard, MY_WORK_BOARD_EMPTY_COPY, MY_WORK_BOARD_MAX_READS, type MyWorkBoardCreate, type MyWorkBoardProps } from './views/my-work-board.js';
 // my-work-global T3: the global My work page's pieces — the pure grouping and chip helpers,
 // the fan-out hook, and the Show / Group controls. `MyWorkGroups` is My Work's grouped arm;
 // `placeLookup` / `ItemPlace` its flat arm's per-row label (T4).
@@ -131,7 +137,23 @@ export {
   type EditorSlotUpload,
   type KnowledgeGraphSlotComponent,
 } from './views/editor-slot.js';
+export { GraphTab } from './views/graph-tab.js';
+export {
+  availableGraphViews,
+  chooseGraphView,
+  GRAPH_VIEW_LABEL,
+  GRAPH_VIEW_ORDER,
+  GRAPH_VIEW_STORAGE_KEY,
+  readGraphView,
+  writeGraphView,
+  type GraphSlotComponent,
+  type GraphSlotProps,
+  type GraphSlots,
+  type GraphViewId,
+} from './views/graph-slots.js';
 export { HistoryList } from './views/history-list.js';
+// The History sentence `HistoryList` draws, for a reader outside this package that holds a `TicketHistoryEvent`
+// (the server's History and replica legs, 28.196): the same copy, never a second one.
 export { describeEvent, HISTORY_RENDERED_TYPES, type HistoryCopyContext } from './views/history-copy.js';
 export {
   AttachmentList,
@@ -181,6 +203,7 @@ export {
   type NewTicketDraft,
 } from './views/new-ticket-dialog.js';
 export { CreateTicketFlow, type CreateTicketFlowProps } from './views/create-ticket-flow.js';
+export { ColumnCreateButton, type ColumnCreateButtonProps } from './views/column-create-button.js';
 export { usePendingCreates, type PendingCreate } from './views/board-move-state.js';
 export { useOptimisticTicket, type TicketOverlay } from './views/optimistic-ticket.js';
 export { OutsiderFinder } from './views/outsider-finder.js';
@@ -251,7 +274,6 @@ export {
   CALENDAR_ALL_HIDDEN_COPY,
   CALENDAR_EMPTY_MONTH_COPY,
   TIMELINE_EMPTY_COPY,
-  TIMELINE_OUT_OF_WINDOW_COPY,
   TIMELINE_SIDE_LIST_COPY,
   TIMELINE_SIDE_LIST_NO_DATES_COPY,
   TIMELINE_SIDE_LIST_UNDRAWABLE_COPY,
@@ -308,7 +330,8 @@ export {
   NO_DATES_NOTE,
   NO_DAY_CLAIMS_NOTE,
   buildTimelineModel,
-  type TimelineBarSpan,
+  // The paper pin's words (Workflow and Timeline graphs T12, TG-11): the Timeline view's tooltip and description part, exported for any other surface that titles a pin.
+  timelinePinLabel,
   type TimelineCustomClaim,
   type TimelineGroup,
   type TimelineModel,
@@ -316,15 +339,13 @@ export {
   type TimelineRow,
   type TimelineSideEntry,
   type TimelineSideReason,
-  type TimelineWeekCol,
 } from './timeline/timeline-model.js';
-// Plan 9 Task 11 — the week columns over that model. Named exports with the
+// Plan 9 Task 11 — the view over that model (one continuous day axis since Workflow and Timeline graphs Part 1 T9). Named exports with the
 // `.js` extension, matching every block above; `export *` would re-export this
 // module's internal helpers (`CustomClaimList`, `sideEntryClassName`) as
-// package surface. `SHIFT_DAYS` is deliberately not listed: nothing outside
-// the component reads it, and its own test measures the shift by the columns
-// that move rather than by re-stating the constant.
+// package surface.
 export { TimelineView, type TimelineViewProps } from './timeline/timeline-view.js';
+export { dayNumberOf, isoDayOf } from './timeline/timeline-days.js';
 // Plan 9 Task 12 — the inbox. Named exports with the `.js` extension, matching
 // every block above; `export *` (which the plan's draft writes five times)
 // would re-export this module's internals — `PATHS`, `sinceDay`, `CAP` — as
@@ -404,6 +425,7 @@ export {
   type ReplicaDataSource,
   type ReplicaDataSourceDeps,
   type ReplicaOnlyQuery,
+  type ReplicaDraft,
   type OfflineListEntry,
   type TicketSummary,
 } from './replica/replica-data-source.js';
@@ -487,3 +509,21 @@ export { isPurgeOverdue, istDayLabel } from './trash/dates.js';
 export { DeleteDialog, type DeleteDialogProps } from './views/delete-dialog.js';
 export { DeletedItemsSection, type DeletedItemsSectionProps } from './account/deleted-items-section.js';
 export { DeletedItemsFromCache, cachedDeletedItemsOf } from './deleted-items-from-cache.js';
+
+// Drafts plan, Task 8: the app's draft surfaces (Save as draft, the Drafts page, the sheet's Publish and Discard).
+export * from './views/drafts-copy.js';
+export { DraftSavedToast } from './views/draft-saved-toast.js';
+export { addPendingDraft, mergeDrafts, pendingDraftsOf, removePendingDraft, useMyDrafts } from './views/draft-optimism.js';
+export {
+  discardCounts,
+  discardDraft,
+  publishDraft,
+  publishEvents,
+  subDraftsOf,
+  visibleBacklogRows,
+  type DiscardCounts,
+  type DraftOutcome,
+} from './views/draft-actions.js';
+export { placeUnderEvent } from './views/draft-side-events.js';
+export { DraftsList, type DraftsListProps } from './views/drafts-list.js';
+export { DiscardDraftDialog } from './views/discard-draft-dialog.js';

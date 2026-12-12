@@ -268,7 +268,7 @@ async function directoryTicketCount(): Promise<number> {
  * valid parent of a `task` under the engine's `hierarchy.rank` rule is a bigger
  * kind of work, which in this workspace's seeded types is the epic. So the
  * parent's rollup is reachable on exactly one client surface, and this reads
- * that one. (`ListRow.rollup` — `view-types.ts:301`.)
+ * that one. (`ListRow.rollup` — `view-types.ts:306`.)
  */
 async function parentRollup(): Promise<number | null> {
   const list = (await query().getTickets(projectId, {}, 'status')) as unknown;
@@ -516,7 +516,13 @@ type AbsenceDecision =
   | 'getTicketTypes'
   | 'search'
   | 'getMyWork'
+  // Drafts T8 (28.151): the caller's own drafts.
+  | 'getMyDrafts'
   | 'getAttention'
+  | 'getFlow'
+  | 'previewDecide'
+  | 'decide'
+  | 'publishFlow'
   | 'getWorkspaceSettings'
   | 'getPreferences'
   | 'putPreferences'
@@ -551,7 +557,12 @@ type AbsenceDecision =
   // note and its snippet quotes the marker.
   | 'getLinkedFrom'
   // Knowledge Graph E Task 3. Counts and ids only: no title or body travels through it.
-  | 'getHome';
+  | 'getHome'
+  // WTG Part 4 T4 (29.308): the Timeline graph's three reads and Home's scope summary.
+  | 'getTimelineIndex'
+  | 'getTimelineChunk'
+  | 'getTimelineTray'
+  | 'getHomeSummary';
 
 /**
  * The compile-time tripwire. Widening `keyof DataSourceQuery` past
@@ -701,7 +712,20 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
     why: 'trash Plan 3: answers kinds and ids from purged_entities and nothing else — no title, key or body can travel through it, and a soft delete is not a purge',
   },
   getMyWork: { verdict: 'excluded', carries: true },
+  getMyDrafts: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'drafts T8: lists only the caller\'s own unpublished drafts, and a draft cannot be deleted (R7: `ticket.deleted` on a draft is refused `draft.not-allowed`), so the published, soft-deleted ticket this file plants can never reach it',
+  },
   getAttention: { verdict: 'excluded', carries: true },
+  getFlow: {
+    verdict: 'excluded',
+    carries: true,
+    why: 'the flow route refuses a deleted seed with the shared liveness guard (`ticketIsLive`, routes/flow.ts), and the walk reads live tickets only: a deleted ticket is a hole in a flow, never a node',
+  },
+  previewDecide: { verdict: 'excluded', carries: false, why: 'A dry-run POST, declared so the table stays total over the union. It names an id that exists nowhere, so its answer (a decision that is gone) is the same before and after a delete.' },
+  decide: { verdict: 'excluded', carries: false, why: 'A WRITE, declared rather than skipped. It names an id that exists nowhere, so it files nothing and its answer is the same before and after a delete.' },
+  publishFlow: { verdict: 'excluded', carries: false, why: 'A WRITE, declared rather than skipped so the table stays total over the union. It is called with an id that exists nowhere, so it publishes nothing and its answer is the same before and after a delete.' },
   getWorkspaceSettings: { verdict: 'excluded', carries: false },
   getPreferences: { verdict: 'excluded', carries: false },
   putPreferences: {
@@ -782,6 +806,26 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
     carries: false,
     why: 'Knowledge Graph E: six counts and their ids, no title, key or body, so the marker (a ticket TITLE) cannot reach it even before the delete. A tombstone leaves its counts and ids through `LIVE_TICKET_WHERE` in `routes/home.ts`, which 27.606 pins.',
   },
+  getTimelineIndex: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: entries carry ids, keys, segments and counts, never a title, so the marker (a ticket TITLE) cannot reach it even before the delete. The core loads through `LIVE_TICKET_WHERE` (apps/server/src/timeline/load.ts), which the timeline reads tests pin.',
+  },
+  getTimelineChunk: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: a chunk carries titles, but only for tickets with a segment in its window and this file plants no dated ticket, so the marker cannot reach it before the delete either. The same core, loaded through `LIVE_TICKET_WHERE`, serves it; a dated, deleted ticket is pinned by the timeline reads tests (29.299).',
+  },
+  getTimelineTray: {
+    verdict: 'excluded',
+    carries: true,
+    why: 'WTG Part 4: the child is undated, so it is on the tray WITH its title (the marker) before the delete; the core loads through `LIVE_TICKET_WHERE`, so after the delete the row is gone.',
+  },
+  getHomeSummary: {
+    verdict: 'excluded',
+    carries: false,
+    why: 'WTG Part 4: counts and ids, no title, key or body, so the marker cannot reach it. A tombstone leaves its counts and ids through the shared collector (29.306).',
+  },
 };
 
 /**
@@ -792,6 +836,9 @@ const DECIDED: Record<AbsenceDecision, Decision> = {
  * `putPreferences` needs a value, so it round-trips `getPreferences`'s own
  * answer rather than a hand-built document.
  */
+/** One scope over this file's workspace (WTG Part 4 T4): Everyone, no project. A function because `workspaceId` is set in `beforeAll`. */
+const timelineScope = () => ({ workspaceIds: [workspaceId], projectIds: [] as string[], mine: false });
+
 function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unknown>> {
   return {
     getMyWorkspaces: () => ds.getMyWorkspaces(),
@@ -838,7 +885,12 @@ function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unk
     getTicketTypes: () => ds.getTicketTypes(workspaceId),
     search: () => ds.search(workspaceId, MARKER),
     getMyWork: () => ds.getMyWork(workspaceId),
+    getMyDrafts: () => ds.getMyDrafts(workspaceId),
     getAttention: () => ds.getAttention(workspaceId),
+    getFlow: () => ds.getFlow(workspaceId, childId),
+    previewDecide: async () => ds.previewDecide(workspaceId, '01J9GNODECIDE000000000000X', { outcome: 'Yes' }),
+    decide: async () => ds.decide(workspaceId, '01J9GNODECIDE000000000000X', { outcome: 'Yes' }),
+    publishFlow: async () => ds.publishFlow(workspaceId, ['01J9G7D7AFT000000000000000']),
     getWorkspaceSettings: () => ds.getWorkspaceSettings(workspaceId),
     getPreferences: () => ds.getPreferences(workspaceId),
     putPreferences: async () => ds.putPreferences(workspaceId, await ds.getPreferences(workspaceId)),
@@ -866,6 +918,11 @@ function callers(ds: DataSourceQuery): Record<AbsenceDecision, () => Promise<unk
     purgedAmong: () => ds.purgedAmong([childId]),
     getLinkedFrom: () => ds.getLinkedFrom(workspaceId, { kind: 'note', id: noteId }),
     getHome: () => ds.getHome(workspaceId),
+    // One scope: this workspace, Everyone. `null` (nothing readable) would be an empty world, so the positive pass below would catch it for the tray.
+    getTimelineIndex: () => ds.getTimelineIndex(timelineScope()),
+    getTimelineChunk: () => ds.getTimelineChunk(timelineScope(), { from: '2026-01-05', to: '2026-02-01' }),
+    getTimelineTray: () => ds.getTimelineTray(timelineScope()),
+    getHomeSummary: () => ds.getHomeSummary(timelineScope()),
   };
 }
 
@@ -886,7 +943,9 @@ async function walkAll(): Promise<Map<AbsenceDecision, string>> {
   // draw the same nothing for "this ticket has no files" and "we could not read
   // them"). The throw killed this `beforeAll`, and the four cases below it
   // reported as SKIPPED — a green-looking suite that says nothing, which is the
-  // failure this file's own docblock warns about.
+  // failure this file's own docblock warns about. `getFlow` (Workflow graph, Part 3
+  // T3) is the second: its route refuses a deleted seed, and the client re-raises
+  // the 404 as `getBoard` does, so it too is in `MAY_REFUSE`.
   //
   // A refusal is not a leak: it is the strongest form of absence, so it is
   // RECORDED as its own reading rather than crashing the hook. The tolerance is
@@ -920,7 +979,7 @@ const REFUSED_PREFIX = 'REFUSED ';
  * `null`, so it still answers, and a `REFUSED` from it would be a change in the
  * client rather than the server.
  */
-const MAY_REFUSE: AbsenceDecision[] = ['getTicketAttachments'];
+const MAY_REFUSE: AbsenceDecision[] = ['getTicketAttachments', 'getFlow'];
 
 const MEMBERS = Object.keys(DECIDED) as AbsenceDecision[];
 const CARRIERS = MEMBERS.filter((key) => DECIDED[key].carries);
@@ -938,10 +997,10 @@ it('TYPE TRIPWIRE: every member of DataSourceQuery is enumerated, or tsc refuses
   // `fix/names-nav-focus` added `getActorNames`; 27 until prefixes and groups
   // Task 7 (22.123) added `getGroups`; 28 until typed links T4 added
   // `getTicketLinks`; 29 until Knowledge Graph B Task 3 added `getLinkedFrom`; 30 until Knowledge Graph E
-  // Task 3 added `getHome`; 31 until my-work-global T3 added the
-  // user-level `getMyWorkPreferences` / `putMyWorkPreferences` pair (33), and
-  // Knowledge Graph D Task 8 the four concept reads (37), and Task 9 `getItemConcepts` (38).
-  expect(MEMBERS).toHaveLength(38);
+  // Task 3 added `getHome`; 31 until drafts T8 added `getMyDrafts`; 32 until the Workflow graph (Part 3 T3) added
+  // `getFlow`; 33 until my-work-global T3 added the user-level `getMyWorkPreferences` / `putMyWorkPreferences`
+  // pair (35), and Knowledge Graph D Task 8 the four concept reads (39), and Task 9 `getItemConcepts` (40); 44 after WTG Part 4 T4 added `getTimelineIndex`, `getTimelineChunk`, `getTimelineTray` and `getHomeSummary` (29.308); 46 after WTG Part 3 T11 added `previewDecide` and `decide` (29.279); 47 after T9 added `publishFlow` (29.269).
+  expect(MEMBERS).toHaveLength(47);
   // A control on the control: a table where nothing carries would make the
   // positive pass below vacuous and the negative pass unfalsifiable.
   expect(CARRIERS.length).toBeGreaterThanOrEqual(7);

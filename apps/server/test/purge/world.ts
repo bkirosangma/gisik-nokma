@@ -110,7 +110,7 @@ export async function insertAttachment(
   );
 }
 
-/** An assignment notification: its payload names the ticket and quotes its title (`packages/domain/src/notifications.ts:51-60`). */
+/** An assignment notification: its payload names the ticket and quotes its title (`packages/domain/src/notifications.ts:53-62`). */
 export async function insertNotification(
   pool: Pool,
   base: Pick<Base, 'WS' | 'OWNER'>,
@@ -260,7 +260,7 @@ export async function buildTicketWorld(pool: Pool): Promise<TicketWorld> {
   return { ...base, P, T, C, S1, S2, keyT, keyS1, marker };
 }
 
-/** A chunk row as the embed worker writes one (`apps/server/src/search/embed-worker.ts:152-170`); the vector is irrelevant here. */
+/** A chunk row as the embed worker writes one (`apps/server/src/search/embed-worker.ts:293-307`); the vector is irrelevant here. */
 export async function insertChunk(pool: Pool, base: Pick<Base, 'WS'>, noteId: string, chunkText: string): Promise<void> {
   await pool.query(
     `INSERT INTO search_note_chunks (note_id, chunk_index, workspace_id, heading_path, chunk_text, model, source_seq, embedding)

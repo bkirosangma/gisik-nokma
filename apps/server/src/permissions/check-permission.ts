@@ -13,8 +13,12 @@ import {
   ticketAssignedPayload,
   ticketCollaboratorPayload,
   ticketCreatedPayload,
-  ticketLinkAddedPayload, ticketTransitionedPayloadSchema,
+  ticketLinkAddedPayload,
+  ticketReparentedPayload,
+  ticketTransitionedPayloadSchema,
   visibilitySetPayload,
+  draftAllows,
+  draftNotAllowedReason,
   type EventEnvelope,
 } from '@gisik-nokma/domain';
 import { REFUSAL_RULES, type Refusal } from '@gisik-nokma/rule-engine';
@@ -23,6 +27,7 @@ import { projectExists } from '../projections/proj-projects.js';
 import { getTicketStateFromDb } from '../projections/tickets.js';
 import { projectPrefixHistory } from '../read/visible-projects.js';
 import { canSee, getResolvedVisibility } from '../visibility/can-see.js';
+import { canOpen, ticketAccess } from '../visibility/can-open.js';
 import { canReadNote, loadNoteForVisibility, noteArmReach } from '../visibility/can-read-note.js';
 import { checkCommentAuthority } from './check-comment-authority.js';
 import { checkConceptPermission, checkSuggestionRejection } from './check-concept.js';
@@ -54,6 +59,14 @@ export const PERMISSION_ROLE_RULE = 'permission.role';
  * report `permission.role`. See `checkVisibilityPermission`.
  */
 export const PERMISSION_VISIBILITY_RULE = 'permission.visibility';
+
+/**
+ * The rule id for an author's event on their OWN draft that the draft allowlist does not admit (drafts spec
+ * §3.3, R7). Its own id, not `permission.role`: the sentence names the way out ("Publish it first, or
+ * discard it."). `packages/rule-engine`'s `DRAFT_NOT_ALLOWED_RULE` (`checks/drafts.ts`) spells the same id and both
+ * take the sentence from `draftNotAllowedReason`; the parity case 28.090 fails if they drift.
+ */
+export const DRAFT_NOT_ALLOWED_RULE = 'draft.not-allowed';
 
 /**
  * The rule id for "the project this event names was never founded" (Task 9
@@ -194,14 +207,16 @@ export const VISIBILITY_CLAIM_MISMATCH_REASON = 'This claim does not name the ti
 /**
  * Task 9 check 4, and the ONE sentence answering both "you may not see it" and
  * "there is no such ticket" — `canSee` cannot tell them apart by design
- * (`../visibility/can-see.ts`), and giving them different sentences here would
+ * (`../visibility/can-see.ts`; `ticketAccess` answers `none` for another person's draft in the same
+ * sentence, drafts T4), and giving them different sentences here would
  * rebuild the existence oracle Task 8's 404s removed one layer up.
  */
 export const TICKET_NOT_VISIBLE_REASON = 'This ticket is not visible to you.';
 /**
  * Typed links, rules 6 and 7 (spec A §2.3): the one sentence for a target
  * this person cannot see AND for one that does not exist, so the gate is no
- * existence oracle (`canSee` answers false for both, its own docblock).
+ * existence oracle (`canSee` answers false for both, its own docblock;
+ * `canOpen` for the viewer's own drafts; another person's draft reads the same).
  */
 export const LINK_TARGET_NOT_VISIBLE_REASON = 'The other ticket does not exist in this workspace, or you cannot see it.';
 /**
@@ -536,9 +551,11 @@ const PURGE_TYPES: ReadonlySet<string> = new Set(['purge.marked', 'purge.unmarke
  *   pure function cannot run after a database read.
  * - **5c — project-admin rights or creatorship on `visibility.set`.** Closed in
  *   `checkVisibilityPermission`, still reporting `permission.role`. It must run
- *   after `canSee` or it is an existence oracle — see that function's docblock.
- * - **Visibility.** Closed: `checkVisibilityPermission` calls `canSee` for
- *   every ticket-entity event, and `permission.visibility` now exists.
+ *   after the visibility door (`ticketAccess`) or it is an existence oracle —
+ *   see that function's docblock.
+ * - **Visibility.** Closed: `checkVisibilityPermission` calls `ticketAccess`
+ *   (`canSee`, or the author's own draft, drafts T4) for every ticket-entity
+ *   event, and `permission.visibility` now exists.
  *
  * The register's underlying rule is intact and is worth restating in the form
  * that survived: a `permission.role` refusal must be made by code that OWNS
@@ -607,7 +624,8 @@ const PURGE_TYPES: ReadonlySet<string> = new Set(['purge.marked', 'purge.unmarke
  *   *Owner: Plan 4 Task 14's successor, or Plan 6 at the invite-mint screen,
  *   which is where a bad project id would be caught before it was promised.*
  * - **The read paths and sync-down.** This module is the INGEST door. Task 8
- *   enforces `canSee` on the three ticket read routes; sync-down filtering IS
+ *   enforces `canSee` on the three ticket read routes (the detail read asks
+ *   `canOpen` since drafts T4, so a draft's author reads it); sync-down filtering IS
  *   built (`../visibility/visible-events-for.ts`, Task 11 — this entry said
  *   "is not built" until Task 14 corrected it, and a stale absence is worse
  *   than none because it sends the next reader to build a thing that exists).
@@ -1355,7 +1373,8 @@ async function siblingNameRefusal(
  * picker.
  *
  * **The two doors are in different branches of `checkVisibilityPermission`, and
- * they have to be.** The existing block runs after `canSee` — deliberately, so
+ * they have to be.** The existing block runs after the visibility door
+ * (`ticketAccess`, which asks `canSee` first) — deliberately, so
  * an actor with no standing on the ticket is never told whether the person they
  * named is a member — and `ticket.created` RETURNS before reaching it, because
  * a ticket that does not exist yet cannot be seen. So a birth assignee would
@@ -1436,7 +1455,9 @@ async function getTicketCreator(db: Queryable, ticketId: string): Promise<string
  *    without this refusal one ticket's stream authors another ticket's audience.
  * 4. **Everything else about a ticket** — transition, assign, comment, field
  *    set, reparent, `ticket.deleted`/`ticket.restored`, and `visibility.set`
- *    itself — requires `canSee`. This is also exactly the guest constraint: a
+ *    itself — requires `canSee` (through the door `ticketAccess`, which also
+ *    admits the author of an openable draft and then holds them to the draft
+ *    allowlist, drafts T4). This is also exactly the guest constraint: a
  *    guest's `canSee` is true only for tickets an explicit list names them in,
  *    so "guests may only act on tickets explicitly visible to them" falls out of
  *    the same line rather than needing a guest branch of its own.
@@ -1659,8 +1680,9 @@ export async function checkNotePermission(env: EventEnvelope, ctx: VisibilityCon
   }
   if (env.type === 'note.attached' || env.type === 'note.detached') {
     // BOTH halves, and the readability half is already spent above: a reader of
-    // the note who cannot see the ticket is refused, and a person who can see
-    // the ticket but not the note never reaches this line. Attaching is how a
+    // the note who cannot OPEN the ticket (see it, or be the author of the
+    // draft, G11 below) is refused, and a person who can see the ticket but not
+    // the note never reaches this line. Attaching is how a
     // note's audience is widened, so it is not a reader's act alone. And the
     // ticket must be in the NOTE's workspace (18.500): seeing it is asked in the
     // ticket's own workspace, so a person in both workspaces could otherwise
@@ -1669,9 +1691,12 @@ export async function checkNotePermission(env: EventEnvelope, ctx: VisibilityCon
     const { ticketId } = (env.type === 'note.attached' ? noteAttachedPayload : noteDetachedPayload).parse(
       env.payload,
     );
+    // G11 (drafts spec R66): `canOpen`, not `canSee`. The author of a draft attaches notes to it; everyone else is
+    // refused with the sentence an unknown ticket gets. `note.created {attachTicketId}` above keeps `canSee` on
+    // purpose: a creation event cannot be withheld from the note's other readers (28.191).
     if (
       !((await ticketInWorkspace(ctx.db, ticketId, loaded.note.workspaceId)) &&
-        (await canSee(ctx.db, ctx.sessionUserId, ticketId)))
+        (await canOpen(ctx.db, ctx.sessionUserId, ticketId)))
     ) {
       return refuseWith(NOTE_PERMISSION_RULE, NOTE_TICKET_REASON);
     }
@@ -1704,7 +1729,7 @@ export async function checkVisibilityPermission(
      * is — checked HERE rather than in the block below because this branch
      * returns before that one is reachable.
      *
-     * Ordering, and it is the same ordering argument the `canSee` block makes
+     * Ordering, and it is the same ordering argument the visibility door makes
      * from the other side: the project check runs FIRST, so an actor creating a
      * ticket in a project they are not on is told THAT, rather than being handed
      * a sentence about the person they named. A claim that fails for two reasons
@@ -1731,8 +1756,20 @@ export async function checkVisibilityPermission(
     }
   }
 
-  if (!(await canSee(ctx.db, ctx.sessionUserId, env.entity.id))) {
+  // THE DOOR (drafts spec G1). `canSee` is false for a draft, for its author too (T3), so the question is
+  // three-way: an ordinary reader (`visible`), the author of an openable draft (`own-draft`), or nobody.
+  // `none` is the unknown-ticket answer for EVERYONE else, the owner and the admins included (R9): this
+  // refusal is byte-identical to the one an id that never existed gets.
+  const access = await ticketAccess(ctx.db, ctx.sessionUserId, env.entity.id);
+  if (access === 'none') {
     return refuseWith(PERMISSION_VISIBILITY_RULE, TICKET_NOT_VISIBLE_REASON);
+  }
+  // The allowlist (R6, R7) is judged BEFORE every authority check below on purpose: a member's
+  // `ticket.deleted` on their own draft must read "A draft cannot be deleted. Discard it instead." and not
+  // the project-admin sentence the delete block gives. The engine twin (`checkTicketDraftGate`) judges the
+  // same list for the client precheck and the replica.
+  if (access === 'own-draft' && !draftAllows(env.type)) {
+    return refuseWith(DRAFT_NOT_ALLOWED_RULE, draftNotAllowedReason(env.type));
   }
 
   // A reopen's cause names its child (task/notes-cross-workspace-followup, 18.524), and the engine reads it as opaque:
@@ -1740,25 +1777,44 @@ export async function checkVisibilityPermission(
   // nowhere and passes (`boundElsewhere`); its birth in another workspace is refused at `ticket.created` above.
   if (env.type === 'ticket.transitioned') {
     const transition = ticketTransitionedPayloadSchema.safeParse(env.payload);
-    const child = transition.success ? transition.data.cause?.childTicketId : undefined;
+    const child = transition.success && transition.data.cause?.kind === 'reopened-for-child' ? transition.data.cause.childTicketId : undefined; // flow causes name no child
     if (child !== undefined && (await boundElsewhere(ctx.db, child, env.workspaceId))) {
       return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
     }
   }
 
   /**
-   * Typed links (spec A, rules 6 and 7). Adding needs the right to edit the
-   * source: for a ticket-stream event that right IS `canSee` (the line above,
-   * the same gate `ticket.field_set` meets). Both events also need the target
-   * to be visible. Rule 7's "either end" collapses to "both": a person who sees
-   * only one end is never shown the link (§2.4), so there is nothing they
-   * could be removing. A payload that does not parse passes through to the
-   * engine's `malformed-payload`, the named-person block's convention below.
+   * Typed links (spec A, rules 6 and 7) with drafts (spec R41, R43). Adding needs the right to edit the source,
+   * which for a ticket-stream event IS the entity access the door above just granted (the same gate
+   * `ticket.field_set` meets). Every OTHER end the payload names must also be openable by this person:
+   * `targetId` for the plain form, `from` for the from form (whose `targetId` is the entity itself). `canOpen`,
+   * not `canSee`: `canSee` is false for every draft, so an own draft would be refused here and `draft.link-form`
+   * could never be said to its author. Another person's draft, a discarded one and an id that does not exist stay
+   * indistinguishable: one sentence for all three. Rule 7's "either end" collapses to "both": a person who sees
+   * only one end is never shown the link (§2.4), so there is nothing they could be removing. A payload that does
+   * not parse passes through to the engine's `malformed-payload`, the named-person block's convention below.
    */
   if (env.type === 'ticket.link_added' || env.type === 'ticket.link_removed') {
     const link = ticketLinkAddedPayload.safeParse(env.payload);
-    if (link.success && link.data.targetId !== env.entity.id
-        && !(await canSee(ctx.db, ctx.sessionUserId, link.data.targetId))) {
+    if (link.success) {
+      const others = [link.data.targetId, link.data.from].filter((id): id is string => id !== undefined && id !== env.entity.id);
+      for (const other of others) {
+        if (!(await canOpen(ctx.db, ctx.sessionUserId, other))) {
+          return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
+        }
+      }
+    }
+  }
+
+  /**
+   * The draft-side `childId` form (drafts T6, owner ruling O1): the author holds a published child C on their
+   * draft. The door above granted the draft; the child must be one this person could reparent, the same question
+   * the door asks of a plain reparent's own entity, and with the link block's sentence for the other end it names.
+   * `canOpen`, as above: the author's own draft child reaches the engine, which says it moves on its own stream.
+   */
+  if (env.type === 'ticket.reparented') {
+    const moved = ticketReparentedPayload.safeParse(env.payload);
+    if (moved.success && moved.data.childId !== undefined && !(await canOpen(ctx.db, ctx.sessionUserId, moved.data.childId))) {
       return refuseWith(PERMISSION_VISIBILITY_RULE, LINK_TARGET_NOT_VISIBLE_REASON);
     }
   }
@@ -1788,7 +1844,7 @@ export async function checkVisibilityPermission(
    * passed through to the engine's `malformed-payload`, as the membership
    * pass does, so a shape problem is not reported as a role problem.
    *
-   * AFTER the `canSee` check, on purpose: an actor who cannot see the ticket
+   * AFTER the visibility door (`ticketAccess`), on purpose: an actor who cannot see the ticket
    * gets that sentence and nothing else, so the named person's membership is
    * never disclosed to someone with no standing on the ticket.
    */
@@ -1853,7 +1909,7 @@ export async function checkVisibilityPermission(
    *
    * ## Where the project id comes from, and why it is not the payload
    *
-   * The payload is EMPTY, like `ticket.closed`'s: the envelope carries the actor
+   * The payload is EMPTY, `z.object({}).strict()`: the envelope carries the actor
    * and the instant, and there is no project for a client to assert. So the
    * project is read from the ticket's own row through `getTicketStateFromDb` —
    * the reader that deliberately does NOT filter deleted rows, because
@@ -2171,7 +2227,7 @@ async function workspaceHasLedger(db: Queryable, workspaceId: string): Promise<b
  * copy them).
  *
  * `SubmissionContext.db` is the ingest transaction's own client, passed down
- * from `commitOne`, and that is load-bearing rather than tidy: the membership
+ * from `commitInTx` (for an atomic set, the set's one transaction), and that is load-bearing rather than tidy: the membership
  * read must see the world the workspace lock has already settled. Rewriting the
  * call site to hand it `deps.pool` would compile, pass every test, and open a
  * window in which a concurrently-committed `membership.revoked` is invisible to

@@ -17,8 +17,15 @@ import {
   PRIORITIES,
   PURGED_OUTBOX_NOTICE,
   isCreatableState,
+  isDraft,
+  isTicketLinkEvent,
+  isFlowCause,
+  isWithheldFlowCause,
   isWithheldLinkEvent,
+  linkPayloadDirection,
+  resolutionOf,
   statesWithBacklog,
+  viewerSafeCause,
   type Priority,
 } from '@gisik-nokma/domain';
 import { DeletedItemsFromCache } from '../deleted-items-from-cache.js';
@@ -241,9 +248,27 @@ export type OfflineListEntry =
  * expires**, so §12 and `test-cases/12-offline-sync-apps.md` carry it WITH the
  * command that produces it and this sentence names the authority and stops.
  */
+export type ReplicaDraft = {
+  ticketId: string;
+  projectId: string;
+  typeId: string;
+  title: string;
+  parentId: string | null;
+  /** The last confirmed event's server instant; for an offline-born draft the device clock (it is `pending`). */
+  updatedAt: string;
+  pending: boolean;
+  pendingEventIds: string[];
+};
+
 export type ReplicaOnlyQuery = {
   /** Confirmed tickets plus offline-born ones, every one badged. */
   listTicketSummaries(workspaceId: string): Promise<TicketSummary[]>;
+  /**
+   * The workspace's drafts as THIS device knows them: confirmed ones and offline-born ones, newest first. The
+   * one offline read that returns a draft, because the Drafts page is the one view that is about them. A queued
+   * discard drops a draft at once; a queued publish keeps it (with `pending`) until the server answers.
+   */
+  listDrafts(workspaceId: string): Promise<ReplicaDraft[]>;
   /**
    * The settled list PLUS the tickets born on this device, in one answer, each
    * tagged with which kind it is. `getTickets` alone omits the second kind
@@ -476,6 +501,55 @@ const ATTENTION_ABSENCES: readonly ReplicaAbsence[] = [
     because:
       'the attention strip is a COMPUTED read (spec §7, "computed, never authored") whose four buckets are defined by the server sweep: `stale` needs a last-touched horizon nothing local records, `due-soon` needs the server\'s IST day boundary rather than the device\'s clock, and `blocked`/`contested` are the only two this store could answer. Serving two of four under one method name would be an attention strip that silently never warns about the other two',
     owner: 'Plan 10: a local attention rule set, deliberately not invented here',
+  },
+];
+
+/** Workflow graph, Part 3. See `DataSourceQuery.previewDecide` and `decide`. */
+const DECIDE_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'the decide route (a whole-flow plan and one atomic batch)',
+    because:
+      'the plan is a walk over every ticket of the flow, including ones this device may not hold or may not see, and the choice is two events committed together or not at all by the server; a device that planned from its partial copy could name the wrong moves, and one that sent the events singly could stop halfway',
+    owner: 'Workflow graph plan: deciding is online only',
+  },
+];
+
+/** Workflow graph, Part 3 T3 (case 29.245). The whole method: see `DataSourceQuery.getFlow`. */
+const FLOW_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'FlowRead (the flow around a ticket, read for one viewer)',
+    because:
+      'a flow is every ticket reachable by leads_to links in both directions, with titles, keys, assignee names, other people\'s notes and attachment counts; this device holds what was already visible to it, no roster, no attachment counts and no notes of others, so a walk here would draw a partial flow as if it were whole',
+    owner: 'Workflow graph plan: a local flow fold in the replica (packages/sync-client), not a /v1 route',
+  },
+];
+
+/** Workflow graph, Part 3 T9 (case 29.269). See `DataSourceQuery.publishFlow`. */
+const PUBLISH_FLOW_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'the drafts publish route (one atomic server transaction)',
+    because:
+      'publishing a flow is every ticket.published (and its backfill rank) of a list of drafts committed or rolled back together by the server; a device that sent them one at a time could stop halfway and leave a flow half published, which is the failure the route exists to prevent',
+    owner: 'Workflow graph plan: publish is online only; offline a single draft is published by its own event (Drafts)',
+  },
+];
+
+/** Workflow and Timeline graphs, Part 4 T4 (case 29.308). The four reads of one scope: see `DataSourceQuery.getTimelineIndex`. */
+const TIMELINE_ABSENCES: readonly ReplicaAbsence[] = [
+  {
+    field: 'TimelineEntry.pin',
+    because: 'attachment counts are not replicated (see ATTACHMENTS_ABSENCES), and a pin that omitted them would say a ticket has no attachment when it has',
+    owner: 'Workflow and Timeline graphs Part 4: an attachments table',
+  },
+  {
+    field: 'HomeSummaryResponse.counts.members',
+    because: 'no roster is replicated (see MEMBERS_ABSENCES), and a scope can span workspaces the device has not synced',
+    owner: 'Workflow and Timeline graphs Part 4: a roster accessor',
+  },
+  {
+    field: 'scope',
+    because: 'a scope can name several workspaces and Me | Everyone across them; the replica serves one workspace at a time',
+    owner: 'Workflow and Timeline graphs Part 4: a multi-workspace local query',
   },
 ];
 
@@ -725,7 +799,15 @@ export const REPLICA_GAPS: Readonly<Record<string, readonly ReplicaAbsence[]>> =
   searchNotes: NOTE_SEARCH_ABSENCES,
   getMyWork: MY_WORK_ABSENCES,
   getAttention: ATTENTION_ABSENCES,
+  getFlow: FLOW_ABSENCES,
+  publishFlow: PUBLISH_FLOW_ABSENCES,
+  previewDecide: DECIDE_ABSENCES,
+  decide: DECIDE_ABSENCES,
   getHome: HOME_ABSENCES,
+  getTimelineIndex: TIMELINE_ABSENCES,
+  getTimelineChunk: TIMELINE_ABSENCES,
+  getTimelineTray: TIMELINE_ABSENCES,
+  getHomeSummary: TIMELINE_ABSENCES,
   getWorkspaceSettings: WORKSPACE_SETTINGS_ABSENCES,
   getPreferences: PREFERENCES_ABSENCES,
   putPreferences: PREFERENCES_ABSENCES,
@@ -755,6 +837,7 @@ function provenanceOf(event: LedgerEvent): ClaimProvenance {
     actorName: null,
     clientTime: event.clientTime,
     serverTime: event.serverTime,
+    ...(event.type === 'ticket.created' ? { via: 'created' as const } : {}),
   };
 }
 
@@ -763,6 +846,10 @@ function causeOf(event: LedgerEvent): TransitionCause | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const cause = (payload as { cause?: unknown }).cause;
   if (typeof cause !== 'object' || cause === null) return null;
+  // A flow cause (wtg2 T8) is served as its kind only, as the server serves it (`state-provenance.ts` `servedCause`).
+  if (isFlowCause(cause)) return viewerSafeCause(cause);
+  // So is one a server door withheld from this viewer (wtg-flow-cause-withhold): its kind is all it ever names.
+  if (isWithheldFlowCause(cause)) return { kind: cause.kind };
   const record = cause as { kind?: unknown; childTicketId?: unknown };
   if (record.kind !== 'reopened-for-child' || typeof record.childTicketId !== 'string') return null;
   return { kind: 'reopened-for-child', childTicketId: record.childTicketId };
@@ -816,13 +903,14 @@ async function claimsFor(
   // independently, so a newer local claim always wins over an older shipped one
   // — which is the only ordering that cannot serve a stale attribution.
   let block: SnapshotProvenanceBlock | null | undefined;
-  const fromBlock = (c: { actorId: string; clientTime: string; serverTime: string }): ClaimProvenance => ({
+  const fromBlock = (c: { actorId: string; clientTime: string; serverTime: string; via?: 'created' | 'moved' }): ClaimProvenance => ({
     actorId: c.actorId,
     // `null` for the same reason `provenanceOf` gives: this client resolves
     // display names from the roster, never from a stored copy that can go stale.
     actorName: null,
     clientTime: c.clientTime,
     serverTime: c.serverTime,
+    ...(c.via === 'created' ? { via: 'created' as const } : {}),
   });
   const loadBlock = async (): Promise<SnapshotProvenanceBlock | null> => {
     // Read at most once even though both claims may want it.
@@ -1046,6 +1134,41 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     };
   }
 
+  async function listDrafts(workspaceId: string): Promise<ReplicaDraft[]> {
+    const out: ReplicaDraft[] = [];
+    for (const ticket of await replica.listTickets(workspaceId)) {
+      const confirmed = ticket.confirmed;
+      if (confirmed === null || confirmed.draft === undefined || confirmed.draft.discarded === true) continue;
+      const pending = await outbox.pendingFor(confirmed.id);
+      if (pending?.pending.draft?.discarded === true) continue; // a queued discard
+      const shown = pending?.pending ?? confirmed;
+      const events = await replica.listEntityEvents(confirmed.id);
+      out.push({
+        ticketId: confirmed.id,
+        projectId: shown.projectId,
+        typeId: shown.typeId,
+        title: titleOf(shown),
+        parentId: shown.parentId,
+        updatedAt: events[events.length - 1]?.serverTime ?? confirmed.draft.at,
+        pending: pending !== null,
+        pendingEventIds: pending?.pendingEventIds ?? [],
+      });
+    }
+    for (const born of await outbox.pendingCreatedDrafts(workspaceId)) {
+      out.push({
+        ticketId: born.pending.id,
+        projectId: born.pending.projectId,
+        typeId: born.pending.typeId,
+        title: titleOf(born.pending),
+        parentId: born.pending.parentId,
+        updatedAt: born.pending.draft?.at ?? '',
+        pending: true,
+        pendingEventIds: born.pendingEventIds,
+      });
+    }
+    return out.sort((a, b) => (a.updatedAt === b.updatedAt ? (a.ticketId < b.ticketId ? 1 : -1) : a.updatedAt < b.updatedAt ? 1 : -1));
+  }
+
   async function listTicketSummaries(workspaceId: string): Promise<TicketSummary[]> {
     const out: TicketSummary[] = [];
     for (const ticket of await replica.listTickets(workspaceId)) {
@@ -1058,6 +1181,8 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       // `myWork` is a filter over it — so this one conjunct is what makes
       // "the ticket stops appearing in views" true on both shells (E6-24).
       if ((ticket.confirmed.deleted ?? null) !== null) continue;
+      // A draft is private to its author and belongs to no view (R22). The Drafts page reads `listDrafts`.
+      if (isDraft(ticket.confirmed)) continue;
       out.push(await summarise(ticket.confirmed, ticket.contests));
     }
     // Offline-born tickets exist ONLY as queued claims. They are summarised
@@ -1115,7 +1240,9 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     byId: ReadonlyMap<string, TicketState>,
     isEpicType: IsEpicType,
   ): { parent: BoardCard['parent']; epic: BoardCard['epic'] } {
-    const isLive = (candidate: TicketState): boolean => (candidate.deleted ?? null) === null;
+    // A draft parent draws no badge: the server never leaves a published ticket under a draft (R4), and this
+    // keeps a stale or planted pair from drawing one (R22).
+    const isLive = (candidate: TicketState): boolean => (candidate.deleted ?? null) === null && !isDraft(candidate);
 
     let parent: BoardCard['parent'] = null;
     if (state.parentId !== null) {
@@ -1216,6 +1343,8 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       // rig), so this fallback is aimed at hand-built states in fixtures rather
       // than at a second meaning for the field.
       rank: state.rank ?? null,
+      // wtg2 T17 (Q1): the ONE reading of the folded close cause (`resolutionOf`), as the server's card reads `closed_cause`.
+      ...(resolutionOf(state) === null ? {} : { notTaken: true as const }),
     };
   }
 
@@ -1360,18 +1489,26 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       const byId = await confirmedById(workspaceId);
       const me = byId.get(ticketId);
       if (me === undefined) return [];
-      const view = (other: TicketState, kind: TicketLinkKind, direction: 'out' | 'in'): TicketLinkView => ({
+      // A `leads_to` label rides in both directions (wtg2 T2); no key when the entry has none, as online.
+      const view = (other: TicketState, kind: TicketLinkKind, direction: 'out' | 'in', label: string | undefined): TicketLinkView => ({
         kind,
         direction,
         ticket: { id: other.id, projectId: other.projectId, key: null, title: titleOf(other), stateCategory: other.stateCategory },
+        ...(label === undefined ? {} : { label }),
       });
       const live = (t: TicketState | undefined): t is TicketState => t !== undefined && (t.deleted ?? null) === null;
+      // Drafts R41: a draft end appears only on a draft's own sheet, and a discarded draft never.
+      const shown = (t: TicketState | undefined): t is TicketState =>
+        live(t) && (t.draft === undefined || (me.draft !== undefined && t.draft.discarded !== true));
       const out = (me.links ?? []).flatMap((l) => {
-        const o = byId.get(l.targetId);
-        return live(o) ? [view(o, l.kind, 'out')] : [];
+        // A draft-side entry (`from`) is a link FROM the other ticket: it reads as incoming on the draft's sheet.
+        const o = byId.get(l.from ?? l.targetId);
+        return shown(o) ? [view(o, l.kind, l.from === undefined ? 'out' : 'in', l.label)] : [];
       });
       const incoming = [...byId.values()].flatMap((o) =>
-        o.id === ticketId || !live(o) ? [] : (o.links ?? []).filter((l) => l.targetId === ticketId).map((l) => view(o, l.kind, 'in')),
+        o.id === ticketId || !shown(o)
+          ? []
+          : (o.links ?? []).filter((l) => l.from === undefined && l.targetId === ticketId).map((l) => view(o, l.kind, 'in', l.label)),
       );
       return [...out, ...incoming];
     },
@@ -1417,8 +1554,23 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
       return (event.payload as { body?: unknown }).body ?? null;
     },
     getMyWork: () => Promise.reject(new ReplicaGapError('getMyWork', MY_WORK_ABSENCES)),
+    // Drafts T8 (decision 2): served from `listDrafts` (R22 keeps a draft off every other offline read), already
+    // newest first. The replica holds no project name and no attachment table, so both are `null`: "not known here".
+    getMyDrafts: async (workspaceId) =>
+      (await listDrafts(workspaceId)).map((d) => ({
+        ticketId: d.ticketId, projectId: d.projectId, projectName: null, typeId: d.typeId, title: d.title,
+        parentId: d.parentId, updatedAt: d.updatedAt, attachmentCount: null, pending: d.pending,
+      })),
     getAttention: () => Promise.reject(new ReplicaGapError('getAttention', ATTENTION_ABSENCES)),
+    getFlow: () => Promise.reject(new ReplicaGapError('getFlow', FLOW_ABSENCES)),
+    publishFlow: () => Promise.reject(new ReplicaGapError('publishFlow', PUBLISH_FLOW_ABSENCES)),
+    previewDecide: () => Promise.reject(new ReplicaGapError('previewDecide', DECIDE_ABSENCES)),
+    decide: () => Promise.reject(new ReplicaGapError('decide', DECIDE_ABSENCES)),
     getHome: () => Promise.reject(new ReplicaGapError('getHome', HOME_ABSENCES)),
+    getTimelineIndex: () => Promise.reject(new ReplicaGapError('getTimelineIndex', TIMELINE_ABSENCES)),
+    getTimelineChunk: () => Promise.reject(new ReplicaGapError('getTimelineChunk', TIMELINE_ABSENCES)),
+    getTimelineTray: () => Promise.reject(new ReplicaGapError('getTimelineTray', TIMELINE_ABSENCES)),
+    getHomeSummary: () => Promise.reject(new ReplicaGapError('getHomeSummary', TIMELINE_ABSENCES)),
     getWorkspaceSettings: () =>
       Promise.reject(new ReplicaGapError('getWorkspaceSettings', WORKSPACE_SETTINGS_ABSENCES)),
     getPreferences: () => Promise.reject(new ReplicaGapError('getPreferences', PREFERENCES_ABSENCES)),
@@ -1473,6 +1625,8 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
         // optional on the domain type (every fixture predating the flag) while
         // the predicate needs one answer for `undefined` and `null` alike.
         if ((state.deleted ?? null) !== null) continue;
+        // A draft is on no list (R22); the Drafts page reads `listDrafts`.
+        if (isDraft(state)) continue;
         if (!matchesFilter(state, filter)) continue;
         const pending = await outbox.pendingFor(state.id);
         rows.push(await rowOf(state, byId, types, isEpicType, stateNameOf, pending !== null));
@@ -1505,7 +1659,9 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
           (state.closed ?? null) === null &&
           // `state.deleted ?? null`, the same boundary read as `closed` one
           // line up — `deleted?` is optional on the domain type.
-          (state.deleted ?? null) === null,
+          (state.deleted ?? null) === null &&
+          // A draft is on no board (R22), in whatever state it was planted.
+          !isDraft(state),
       );
       const defs = await defsFor(inProject);
       const pendingIds = new Set<string>();
@@ -1777,6 +1933,9 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
           // (`targetId: null`), so History reads "a ticket you can't see". A real
           // target carries no label offline: this device holds no key for it.
           ...(isWithheldLinkEvent(event) ? { linkTarget: null } : {}),
+          // Drafts T6 FIX 1: which way it reads from this ticket, by the server's own rule on the payload as served
+          // (a withheld draft-side entry keeps its `from` key, so it still reads in).
+          ...(isTicketLinkEvent(event.type) ? { linkDirection: linkPayloadDirection(event.payload) } : {}),
         }));
       return limit === undefined ? kept : kept.slice(0, limit);
     },
@@ -1797,6 +1956,7 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     },
 
     listTicketSummaries,
+    listDrafts,
 
     async listProjectWithOfflineBorn(projectId, filter, grouping) {
       const settled = await query.getTickets(projectId, filter, grouping);
@@ -1899,8 +2059,8 @@ export function createReplicaDataSource(deps: ReplicaDataSourceDeps): ReplicaDat
     async searchOfflineCopy(workspaceId, text) {
       const hits: Array<{ ticketId: string; title: string }> = [];
       for (const hit of await replica.searchLocal(workspaceId, text)) {
-        const owning = await replica.getTicket(hit.ticketId);
-        if ((owning?.confirmed?.deleted ?? null) !== null) continue;
+        const owner = (await replica.getTicket(hit.ticketId))?.confirmed ?? null;
+        if (owner !== null && ((owner.deleted ?? null) !== null || isDraft(owner))) continue;
         hits.push(hit);
       }
       const needle = text.toLowerCase();

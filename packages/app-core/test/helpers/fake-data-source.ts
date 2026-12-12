@@ -84,7 +84,7 @@ export function createFakeDataSource(
     getNoteVersion: async () => null,
     getWorkflowDef: async () => null,
     // NOT `[]`, and this default is the one that is deliberately non-empty. Plan
-    // 4's bootstrap materialises the four built-ins as real
+    // 4's bootstrap materialises the built-ins as real
     // `ticket-type.defined` events in every workspace at creation, so a
     // workspace with no ticket types cannot exist and a fake answering one would
     // put every view under test in a world the product cannot produce. It is
@@ -103,7 +103,20 @@ export function createFakeDataSource(
     // defaults reads it: the fake answers the same empty view for every
     // workspace, which is what a default is for. Overrides that care take it.
     getMyWork: async () => ({ assigned: [], inTransit: [], contested: [], shared: [] }),
+    getMyDrafts: async () => [],
     getAttention: async () => [],
+    getFlow: async () => {
+      throw new Error('fake-data-source: getFlow is not stubbed');
+    },
+    previewDecide: async () => {
+      throw new Error('fake-data-source: previewDecide is not stubbed');
+    },
+    publishFlow: async () => {
+      throw new Error('fake-data-source: publishFlow is not stubbed');
+    },
+    decide: async () => {
+      throw new Error('fake-data-source: decide is not stubbed');
+    },
     // Home (Knowledge Graph E Task 3): an empty workspace's answer, with the domain's default window. A default, not
     // a claim: a case that cares about the numbers overrides it.
     getHome: async (workspaceId) => ({
@@ -113,6 +126,11 @@ export function createFakeDataSource(
       counts: { tickets: 0, open: 0, pastDue: 0, dueSoon: 0, members: 0, notes: 0 },
       ids: { tickets: [], open: [], pastDue: [], dueSoon: [], members: [], notes: [] },
     }),
+    // The Timeline graph's reads (WTG Part 4 T4): `null` is the real "nothing readable" answer, a default and not a claim about the world.
+    getTimelineIndex: async () => null,
+    getTimelineChunk: async () => null,
+    getTimelineTray: async () => null,
+    getHomeSummary: async () => null,
     // The server's REAL answer for a workspace nobody has configured, not an
     // invented blank (second wave, Task 6): `getWorkspaceSettings` applies the
     // domain's defaults and answers `provenance: null` when no row exists, so

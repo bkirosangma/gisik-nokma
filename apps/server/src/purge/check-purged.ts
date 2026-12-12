@@ -16,7 +16,7 @@ function refuse(reason: string): Refusal {
 }
 
 /**
- * The ids a payload names as a container or a link target, by type. Field names
+ * The ids a payload names as a container, a link target or a flow cause's ticket, by type. Field names
  * are the schemas' own (`events/ticket-events.ts` `ticketCreatedPayload`,
  * `ticketReparentedPayload`; `events/note-events.ts` `noteCreatedPayload`,
  * `noteMovedPayload`, `noteAttachedPayload`; `events/concept-events.ts`
@@ -39,6 +39,7 @@ export function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<
       break;
     case 'ticket.reparented':
       add('ticket', payload['newParentId']);
+      add('ticket', payload['childId']); // the draft-side pending child (drafts T6, owner ruling O1)
       break;
     case 'note.created':
       add('project', payload['homeProjectId']);
@@ -52,8 +53,33 @@ export function payloadIds(type: string, rawPayload: unknown, depth = 0): Array<
       break;
     case 'ticket.link_added':
     case 'ticket.link_removed':
-      // Spec A: the TARGET is the second ticket a link names; a purged one refuses the claim.
+      // Spec A: the TARGET is the second ticket a link names; a purged one refuses the claim. Drafts R42: a
+      // from-form link also names its SOURCE.
       add('ticket', payload['targetId']);
+      add('ticket', payload['from']);
+      break;
+    case 'ticket.decided': {
+      // wtg2 T5 (PS-6): a decision naming an erased ticket among the started ones it asks the settle to close is refused
+      // at the door, the way a link to one is.
+      const ids = payload['closeStarted'];
+      if (Array.isArray(ids)) for (const id of ids) add('ticket', id);
+      break;
+    }
+    case 'ticket.transitioned':
+    case 'ticket.closed':
+    case 'ticket.reopened': {
+      // wtg2 T8: a flow cause names the ticket that led here (`led-to` sourceTicketId) or the Decision whose outcome
+      // moved it (`decisionTicketId`); an erased one refuses the move at the door, as a link to it does.
+      const cause = payload['cause'];
+      if (typeof cause === 'object' && cause !== null) {
+        add('ticket', (cause as Record<string, unknown>)['sourceTicketId']);
+        add('ticket', (cause as Record<string, unknown>)['decisionTicketId']);
+      }
+      break;
+    }
+    case 'ticket.published':
+      // Drafts T1: the publish names its project (the key query needs it); a purged project refuses it.
+      add('project', payload['projectId']);
       break;
     case 'claim.contested': {
       // Trash Plan 3 (D10). A refused ticket claim comes back as a contest on

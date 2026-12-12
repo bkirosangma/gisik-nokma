@@ -43,10 +43,13 @@ import {
   ticketClosedPayload,
   ticketCollaboratorPayload,
   ticketCreatedPayload,
+  ticketDecidedPayload,
   ticketDeletedPayload,
+  ticketDiscardedPayload,
   ticketFieldSetPayload,
   ticketLinkAddedPayload,
   ticketLinkRemovedPayload,
+  ticketPublishedPayload,
   ticketRankedPayload,
   ticketReopenedPayload,
   ticketReparentedPayload,
@@ -285,6 +288,28 @@ domainRegistry.register({
   version: 1,
   entityKind: 'ticket',
   payloadSchema: ticketLinkRemovedPayload,
+});
+
+/** `ticket.decided` (Workflow and Timeline graphs DC-4): FOLDS into `outcome` and `passes`, so it is in `TICKET_EVENT_TYPES` and deliberately not backfilled below a snapshot. Whether the ticket is a Decision, and whether the outcome is one of its branch labels and current, is the engine's door (`rule-engine` `checks/decision.ts`, wtg2 T6). */
+domainRegistry.register({ type: 'ticket.decided', version: 1, entityKind: 'ticket', payloadSchema: ticketDecidedPayload });
+
+/**
+ * The draft pair (drafts spec §2.2): filed against the draft/ticket itself. Both FOLD (`TicketState.draft`),
+ * so both are in `TICKET_EVENT_TYPES` and neither is backfilled below a snapshot. Entity kind stays
+ * `ticket`: a draft is a ticket with a flag, not a new kind (`ENTITY_KINDS` is unchanged).
+ */
+domainRegistry.register({
+  type: 'ticket.published',
+  version: 1,
+  entityKind: 'ticket',
+  payloadSchema: ticketPublishedPayload,
+});
+
+domainRegistry.register({
+  type: 'ticket.discarded',
+  version: 1,
+  entityKind: 'ticket',
+  payloadSchema: ticketDiscardedPayload,
 });
 
 /**
