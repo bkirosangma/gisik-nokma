@@ -1525,7 +1525,11 @@ rather than rewritten.
 - **16.113** ✅ The Details sections stand in the prototype order — Description, State, Assignee, Priority,
   Due, **Start**, **Estimate** (since wtg2 T4, between Start and Type), Type, Visibility, Subtasks, Comments — asserted PAIRWISE by `compareDocumentPosition`
   rather than by index into markup, which a whitespace or wrapper change would move. Includes
-  `field-start`, which the plan's draft array omitted; see the note above.
+  `field-start`, which the plan's draft array omitted; see the note above. **EXTENDED 2026-12-17:** a pairwise
+  walk over a named list cannot see an omission (a row added between two listed ones keeps every pair in order),
+  so the case also reads the grid's `<dt>` labels from the DOM in document order and asserts the leading eight are
+  exactly State, Assignee, Priority, Due, Start, Estimate, Type, Visibility. A row inserted among them fails the
+  case even if nobody updates the list. Ported from an unmerged September commit on `rel/priority-builtin`.
   `packages/app-core/test/views/ticket-sheet.test.tsx`.
 - **16.114** ✅ The State row holds the state chip, its provenance sentence and the `Move…` button, and
   carries **no `select` and no `combobox`**. The prototype's State row IS a `<select>` that sets a state
