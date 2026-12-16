@@ -3210,6 +3210,21 @@ describe('sheet prototype parity — the details body order and chrome', () => {
         `${ids[i - 1]} before ${ids[i]}`,
       ).toBeTruthy();
     }
+
+    // A pairwise walk over a named list cannot see an omission: a row added
+    // between two listed ones leaves every pair in order. Start and Estimate
+    // were each missing from a list like this once. So the grid's `<dt>`
+    // labels are also read from the DOM, in document order, and the leading
+    // fixed rows must be exactly these; a row inserted among them fails here
+    // whether or not anyone updates `ids`. Only the LEADING rows: the generic
+    // custom-field loop draws more rows after Visibility, by design.
+    const grid = document.querySelector('.gn-ticket-sheet__fields');
+    expect(grid).not.toBeNull();
+    const fixedRows = ['State', 'Assignee', 'Priority', 'Due', 'Start', 'Estimate', 'Type', 'Visibility'];
+    const labels = [...(grid?.querySelectorAll(':scope > div > dt') ?? [])]
+      .slice(0, fixedRows.length)
+      .map((dt) => dt.textContent);
+    expect(labels).toEqual(fixedRows);
   });
 
   it('16.114 the State row holds the state chip, its provenance and the Move… button — no select', async () => {
